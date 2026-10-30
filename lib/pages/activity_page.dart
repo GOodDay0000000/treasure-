@@ -14,7 +14,6 @@ import 'search_page.dart';
 import 'my_page.dart';
 import 'bible_tracker_page.dart';
 import 'group_page.dart';
-import 'ccm_page.dart';
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key});
@@ -138,14 +137,6 @@ class _ActivityPageState extends State<ActivityPage> {
                 color: const Color(0xFF7B68EE),
                 isDark: isDark,
                 onTap: () => _push(const GroupPage()),
-              ),
-              _QuickCard(
-                icon: Icons.music_note_rounded,
-                label: 'CCM',
-                desc: '찬양 듣기 · 유튜브',
-                color: const Color(0xFFFF9800),
-                isDark: isDark,
-                onTap: () => _push(const CcmPage()),
               ),
               _QuickCard(
                 icon: Icons.child_care_rounded,
@@ -275,17 +266,6 @@ class _ActivityPageState extends State<ActivityPage> {
                   showDivider: true,
                   badge: null,
                   onTap: () => _push(const BibleTrackerPage()),
-                ),
-                _ToolTile(
-                  icon: Icons.headphones_rounded,
-                  iconColor: const Color(0xFFE91E63),
-                  title: 'CCM · 찬양',
-                  subtitle: '찬양/경배/기도/묵상 플레이리스트',
-                  isDark: isDark,
-                  divColor: div,
-                  showDivider: true,
-                  badge: null,
-                  onTap: () => _push(const CcmPage()),
                 ),
                 _ToolTile(
                   icon: Icons.child_care_rounded,

@@ -15,6 +15,7 @@ import '../l10n/app_strings.dart';
 import '../services/experience_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
+import '../models/verse_ref.dart';
 
 // ── 플랜 정의 ────────────────────────────────────────────────
 class TrackerPlan {
@@ -154,7 +155,7 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
   DateTime? _startDate;
   Set<String> _readDates = {}; // 'YYYY-MM-DD'
   Set<String> _completedQuests = {};
-  String _version = 'krv';
+  String _version = kDefaultVersion;
 
   TrackerSnapshot? _snap;
 
@@ -192,7 +193,7 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
       _completedQuests =
           (prefs.getStringList('tracker_quests_completed') ?? <String>[])
               .toSet();
-      _version = prefs.getString('last_version') ?? 'krv';
+      _version = prefs.getString('last_version') ?? kDefaultVersion;
       _snap = TrackerSnapshot(
         readChapters: readCh,
         readBooks: readBooks,

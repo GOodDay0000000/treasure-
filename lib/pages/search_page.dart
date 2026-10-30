@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
 import '../l10n/app_strings.dart';
+import '../models/verse_ref.dart';
 
 // ── 검색 범위 ─────────────────────────────────────────────────
 class _Scope {
@@ -55,20 +56,18 @@ class _SearchPageState extends State<SearchPage> {
   bool   _isSearching = false;
   bool   _hasSearched = false;
   String _lastQuery   = '';
-  String _version     = 'krv';
+  String _version     = kDefaultVersion;
   int    _scopeIndex  = 0;
   String _sortBy      = 'book';
 
   // BookSelectPage.versions에서 available:true인 것만 (일치 유지)
   static const _versionNames = {
-    'krv':   '개역개정',
     'korv':  '개역성경',
     'kjv':   'KJV',
     'chiun': '和合本',
-    'chisb': '思高本',
   };
   // 실제 데이터가 있는 번역본만 (메인화면과 동일)
-  static const _availableVersions = ['krv', 'korv', 'kjv', 'chiun', 'chisb'];
+  static const _availableVersions = ['korv', 'kjv', 'chiun'];
 
   @override
   void initState() {
@@ -86,7 +85,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _loadVersion() async {
     final p = await SharedPreferences.getInstance();
-    setState(() => _version = p.getString('last_version') ?? 'krv');
+    setState(() => _version = p.getString('last_version') ?? kDefaultVersion);
   }
 
   List<Map<String, dynamic>> get _scopeBooks {

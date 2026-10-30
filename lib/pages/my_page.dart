@@ -6,6 +6,7 @@ import '../main.dart';
 import '../l10n/app_strings.dart';
 import '../services/experience_service.dart';
 import 'book_select_page.dart';
+import '../models/verse_ref.dart';
 
 class MyPage extends StatefulWidget {
   const MyPage({super.key});
@@ -15,7 +16,7 @@ class MyPage extends StatefulWidget {
 }
 
 class _MyPageState extends State<MyPage> {
-  String _currentVersion = 'krv';
+  String _currentVersion = kDefaultVersion;
   double _fontSize        = 20.0;
 
   // 항해자 프로필
@@ -33,7 +34,7 @@ class _MyPageState extends State<MyPage> {
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _currentVersion = prefs.getString('last_version') ?? 'krv';
+      _currentVersion = prefs.getString('last_version') ?? kDefaultVersion;
       _fontSize       = prefs.getDouble('font_size') ?? 20.0;
     });
   }

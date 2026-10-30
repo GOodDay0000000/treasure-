@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
-import 'treasure_map_page.dart';
 import 'lab_page.dart';
 import 'activity_page.dart';
 
@@ -11,7 +10,7 @@ class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
 
   /// 하위 위젯에서 탭 전환하기 위한 진입점.
-  /// 예: `MainNavigationPage.of(context)?.goToTab(2);` // 보물지도
+  /// 예: `MainNavigationPage.of(context)?.goToTab(1);` // 연구소
   static MainNavigationPageState? of(BuildContext context) =>
       context.findAncestorStateOfType<MainNavigationPageState>();
 
@@ -32,7 +31,6 @@ class MainNavigationPageState extends State<MainNavigationPage> {
   final List<Widget> _pages = const [
     BookSelectPage(),
     LabPage(),
-    TreasureMapPage(),
     ActivityPage(),
   ];
 
@@ -84,20 +82,12 @@ class MainNavigationPageState extends State<MainNavigationPage> {
                   onTap: () => setState(() => _currentIndex = 1),
                 ),
                 _NavItem(
-                  icon: Icons.map_rounded,
-                  label: '보물지도',
+                  icon: Icons.grid_view_rounded,
+                  label: AppLocale.s.navActivity,
                   isSelected: _currentIndex == 2,
                   activeColor: primary,
                   inactiveColor: inactive,
                   onTap: () => setState(() => _currentIndex = 2),
-                ),
-                _NavItem(
-                  icon: Icons.grid_view_rounded,
-                  label: AppLocale.s.navActivity,
-                  isSelected: _currentIndex == 3,
-                  activeColor: primary,
-                  inactiveColor: inactive,
-                  onTap: () => setState(() => _currentIndex = 3),
                 ),
               ],
             ),

@@ -16,7 +16,7 @@ class BookInfo {
   final String summary;
   final int chapters;
   final String testament;  // 'old' | 'new'
-  final String region;     // MapRegion.id
+  final String region;
   final String originalLang;
   final List<String> tags;
 

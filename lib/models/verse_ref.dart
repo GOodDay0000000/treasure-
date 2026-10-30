@@ -1,8 +1,17 @@
 // lib/models/verse_ref.dart
 // 북마크, 형광펜, 메모가 공통으로 사용하는 구절 정보
 
+/// 번역본이 지정되지 않았을 때 쓰는 기본 번역본.
+const String kDefaultVersion = 'korv';
+
+/// 앱에서 제외된 번역본은 기본 번역본으로 대체.
+String resolveVersion(String? version) =>
+    version == null || version == 'krv' || version == 'chisb'
+        ? kDefaultVersion
+        : version;
+
 class VerseRef {
-  final String version;   // 'krv', 'niv' 등
+  final String version;   // 'korv', 'kjv' 등
   final String bookKey;   // 'genesis'
   final String bookName;  // '창세기'
   final int chapter;      // 1
@@ -34,7 +43,7 @@ class VerseRef {
       };
 
   factory VerseRef.fromJson(Map<String, dynamic> json) => VerseRef(
-        version: json['version'] as String? ?? 'krv',
+        version: resolveVersion(json['version'] as String?),
         bookKey: json['bookKey'] as String,
         bookName: json['bookName'] as String,
         chapter: (json['chapter'] as num).toInt(),

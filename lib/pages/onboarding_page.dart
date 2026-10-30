@@ -9,6 +9,7 @@ import '../l10n/app_strings.dart';
 import '../main.dart';
 import 'book_select_page.dart';
 import 'main_navigation_page.dart';
+import '../models/verse_ref.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
@@ -22,7 +23,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   int _step = 0;
 
   AppLanguage _selectedLang = AppLanguage.ko;
-  String _selectedVersion = 'krv';
+  String _selectedVersion = kDefaultVersion;
   bool _notifAllow = true;
 
   @override

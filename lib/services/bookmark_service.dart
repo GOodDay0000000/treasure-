@@ -30,7 +30,7 @@ class BookmarkService {
       try {
         final map = Map<String, dynamic>.from(json.decode(raw));
         final ref = VerseRef(
-          version: map['version'] as String? ?? 'krv',
+          version: resolveVersion(map['version'] as String?),
           bookKey: (map['bookKey'] ?? map['key'] ?? '') as String,
           bookName: (map['bookName'] ?? map['name'] ?? '') as String,
           chapter: (map['chapter'] as num).toInt(),

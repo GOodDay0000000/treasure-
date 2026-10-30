@@ -1,13 +1,12 @@
 // lib/data/bible_timeline.dart
 //
 // 성경 연대기 이벤트.
-// 지역(region) id는 [treasure_map_page.dart]의 MapRegion.id와 일치해야 함.
 // 연도는 서력 기준 (BC는 음수, AD는 양수).
 
 class BibleEvent {
   final int year;
   final String event;
-  final String region;      // MapRegion.id 와 매칭
+  final String region;
   final List<String> books; // BookSelectPage.allBooks 의 key와 매칭
   final String desc;
 

@@ -1,5 +1,5 @@
 # 보물 (Treasure) - 성경 앱 Claude Code 컨텍스트
-> 마지막 업데이트: 2026-04-17
+> 마지막 업데이트: 2026-10-30
 
 ---
 
@@ -41,24 +41,20 @@
 lib/
 ├── l10n/app_strings.dart         (15개 언어, BibleBookNames 66권)
 ├── data/
-│   ├── map_regions.dart          (보물지도 지역 - 공용)
 │   └── bible_timeline.dart       (40개 연대기 이벤트)
 ├── main.dart
 ├── pages/
-│   ├── main_navigation_page.dart (4탭: 성경|보물지도|연구소|활동)
+│   ├── main_navigation_page.dart (3탭: 성경|연구소|활동)
 │   │   MainNavigationPageState.goToTab(index) → 탭전환 공용 API
 │   ├── book_select_page.dart     (메인 홈)
 │   ├── bible_read_page.dart      (성경 읽기)
 │   ├── search_page.dart          (구절 검색)
-│   ├── treasure_map_page.dart    (보물지도)
-│   ├── lab_page.dart             (연구소 - 9섹션)
+│   ├── lab_page.dart             (연구소 - 8섹션)
 │   ├── book_info_page.dart       (성경 66권 상세)
-│   ├── hymn_page.dart            (찬송가)
 │   ├── my_page.dart              (마이페이지)
 │   ├── activity_page.dart        (활동)
 │   └── dictionary_page.dart      (원어사전 - 4탭)
 └── services/
-    ├── hymn_service.dart
     ├── bookmark_service.dart / highlight_service.dart / memo_service.dart
     ├── commentary_service.dart   (교부 주석)
     ├── cross_reference_service.dart
@@ -70,19 +66,19 @@ lib/
 ## 에셋 구조
 ```
 assets/
-├── bible/{version}/{bookKey}/{chapter}.json
+├── bible/{version}/{bookKey}/{chapter}.json  (korv, kjv, chiun · 폴더명은 bookKey 전체 이름)
 ├── data/
-│   ├── hebrew_dict.json      (1.9MB - Strong's 100%)
-│   ├── greek_dict.json       (1.3MB - Strong's 99%)
+│   ├── hebrew_dict.json      (1.9MB - 8,274항목, 번호 404개 없음)
+│   ├── greek_dict.json       (1.3MB - 5,689항목, 번호 116개 없음)
 │   ├── hebrew_alphabet.json  (22자)
 │   ├── greek_alphabet.json   (24자)
-│   ├── cross_references.json (6.2MB - 386,905 참조)
+│   ├── cross_references.json (6.2MB - 386,518 참조)
 │   ├── book_info.json        (66권 메타)
 │   ├── topics.json           (20주제 + 원어)
 │   ├── background.json       (49항목)
 │   └── bible_stats.json      (22개 통계)
-├── commentary/{bookKey}/{chapter}.json (14MB - 교부주석, 창세기1장만 한글)
-└── images/bible_map.png      (GPT 생성 고대지도)
+│   └── commentary/{bookKey}/{chapter}.json (1,109장 - 교부주석, 창세기 1장만 한글)
+└── images/ (스플래시)
 ```
 
 ---
@@ -98,35 +94,21 @@ assets/
 - 주석: CommentarySheet (교부 공개도메인)
 - 마지막 읽은 구절 저장
 
-### 보물지도 (treasure_map_page.dart)
-- GPT 생성 실제 지도 이미지 위에 인터랙션 레이어
-- 안개 효과 (FogPainter - saveLayer + BlendMode.dstOut)
-- 15개 지역 / 66권 매핑
-- 골드 마커 + 펄스 애니메이션
-- 지역 탭 → 상세 패널 (story/reward 포함)
-- 미니맵 + 진행률 뱃지
-- data/map_regions.dart로 공용 분리
-
-### 연구소 (lab_page.dart) - 9섹션
+### 연구소 (lab_page.dart) - 8섹션
 모든 섹션: 미리보기 2~3개 + "더 알아보기 →" 패턴
 1. 📖 성경 66권 정보
 2. 🔤 원어 사전
 3. 📝 주석 미리보기
 4. 🔗 교차참조 미리보기
 5. ⏰ 타임라인
-6. 🗺️ 지도 탐험 (보물지도 탭 연동)
-7. 📊 통계 22개
-8. 🔍 주제별 탐구 20주제
-9. 🏛️ 배경 백과 49항목
+6. 📊 통계 22개
+7. 🔍 주제별 탐구 20주제
+8. 🏛️ 배경 백과 49항목
 
 ### 원어 사전 (dictionary_page.dart)
 - 4탭: 히브리어 / 헬라어 / 히브리알파벳 / 헬라알파벳
 - 원어 32sp + 음역 + 한글뜻 + 정의 + KJV 용례
 - 카드 탭 → 확장, 알파벳 탭 → 96sp 상세
-
-### 찬송가 (hymn_page.dart)
-- 새찬송가 645장 / Image.memory 방식 (검은화면 해결)
-- 저작권 안내 / 영문탭 다이얼로그
 
 ---
 
@@ -173,12 +155,6 @@ assets/
    - 퀘스트 시스템
    - 항해자 등급과 연동
 
-8. 보물지도 강화
-   - 미점령 지역 밝기 조정 (너무 어두움)
-   - 다크/라이트 모드별 안개 차별화
-   - 모험 게임 느낌 강화
-   - 지역 퀘스트 연동
-
 9. 활동 탭 기능 구현
    - 그룹 기능
    - CCM 플레이리스트 (심플 UI, 유튜브뮤직 참고)
@@ -217,6 +193,8 @@ assets/
 - flutter analyze 에러 0건 필수
 - 다크모드 항상 고려
 - 모든 데이터는 GitHub 오픈소스 우선 활용
+- 저작권 있는 데이터는 정식 출시 전까지 넣지 않음 (보물지도, 개역개정, 思高本, 찬송가, CCM은 2026-10-30 제거)
+- 기본 번역본은 lib/models/verse_ref.dart의 kDefaultVersion 한 곳에서 관리
 - Google Fonts Dancing Script 로고 유지
 
 ## 웹 배포

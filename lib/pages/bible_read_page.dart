@@ -26,9 +26,14 @@ import '../services/cross_reference_service.dart';
 import '../services/experience_service.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
+const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
+
 List<String> _parseChapterJson(String raw) {
   final data = json.decode(raw) as List<dynamic>;
-  return data.map((e) => e.toString()).toList();
+  return data.map((e) {
+    final verse = e.toString();
+    return verse.trim().isEmpty ? _emptyVerseNotice : verse;
+  }).toList();
 }
 
 class BibleReadPage extends StatefulWidget {

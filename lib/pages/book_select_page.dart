@@ -13,8 +13,8 @@ import 'my_page.dart';
 import 'dictionary_page.dart';
 import 'bookmark_page.dart';
 import 'highlight_list_page.dart';
-import 'hymn_page.dart';
 import '../main.dart';
+import '../models/verse_ref.dart';
 
 // ── 번역본 모델 ────────────────────────────────────────────────
 class BibleVersion {
@@ -40,11 +40,9 @@ class BookSelectPage extends StatefulWidget {
   const BookSelectPage({super.key});
 
   static const List<BibleVersion> versions = [
-    BibleVersion(key:'krv',   name:'개역개정', nameEn:'KRV',  desc:'대한성서공회 (1998)',        available:true,  lang:'ko'),
     BibleVersion(key:'korv',  name:'개역성경', nameEn:'KORV', desc:'개역한글 (1952)',            available:true,  lang:'ko'),
     BibleVersion(key:'kjv',   name:'KJV',      nameEn:'KJV',  desc:'King James Version (1769)', available:true,  lang:'en'),
     BibleVersion(key:'chiun', name:'和合本',   nameEn:'CUV',  desc:'중국어 번체 (1919)',         available:true,  lang:'zh'),
-    BibleVersion(key:'chisb', name:'思高本',   nameEn:'CSB',  desc:'중국어 사고성경',            available:true,  lang:'zh'),
     BibleVersion(key:'niv',   name:'NIV',      nameEn:'NIV',  desc:'준비 중',                   available:false, lang:'en'),
     BibleVersion(key:'esv',   name:'ESV',      nameEn:'ESV',  desc:'준비 중',                   available:false, lang:'en'),
   ];
@@ -140,12 +138,12 @@ class BookSelectPage extends StatefulWidget {
 
 // ── State ──────────────────────────────────────────────────────
 class _BookSelectPageState extends State<BookSelectPage> {
-  String _version     = 'krv';
+  String _version     = kDefaultVersion;
   String _bookKey     = 'genesis';
   String _bookName    = '창세기';
   int    _chapter     = 1;
   String _previewText = '';
-  List<String> _shortcuts = ['search', 'memo', 'bookmark', 'hymn'];
+  List<String> _shortcuts = ['search', 'memo', 'bookmark', 'dictionary'];
 
   @override
   void initState() {
@@ -155,13 +153,13 @@ class _BookSelectPageState extends State<BookSelectPage> {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedVersion = prefs.getString('last_version') ?? 'krv';
-    final version  = _version.isNotEmpty ? _version : savedVersion;
+    final savedVersion = prefs.getString('last_version') ?? kDefaultVersion;
+    final version  = savedVersion;
     final bookKey  = prefs.getString('last_book_key')  ?? 'genesis';
     final bookName = prefs.getString('last_book_name') ?? '창세기';
     final chapter  = prefs.getInt('last_chapter')      ?? 1;
     final shortcuts = prefs.getStringList('main_shortcuts')
-        ?? ['search', 'memo', 'bookmark', 'hymn'];
+        ?? ['search', 'memo', 'bookmark', 'dictionary'];
 
     String preview = '';
     try {
@@ -181,8 +179,10 @@ class _BookSelectPageState extends State<BookSelectPage> {
         _bookName     = bookName;
         _chapter      = chapter;
         _previewText  = preview;
-        _shortcuts    = shortcuts.length == 4 ? shortcuts
-            : ['search', 'memo', 'bookmark', 'hymn'];
+        _shortcuts    = shortcuts.length == 4 &&
+                shortcuts.every(_QuickActions.allShortcuts.containsKey)
+            ? shortcuts
+            : ['search', 'memo', 'bookmark', 'dictionary'];
       });
     }
   }
@@ -245,10 +245,6 @@ class _BookSelectPageState extends State<BookSelectPage> {
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => MyPage()));
         break;
-      case 'hymn':
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const HymnPage()));
-        break;
     }
   }
 
@@ -260,6 +256,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
       backgroundColor: Colors.transparent,
       builder: (_) => _BookPickerSheet(
         version: _version,
+        recentKey: _bookKey,
         onSelect: (bookKey, bookName, chapter, {int? verse}) {
           Navigator.pop(context);
           _openReading(
@@ -904,12 +901,10 @@ class _QuickActions extends StatelessWidget {
     'search':     {'label': '검색',   'icon': Icons.search_rounded,             'available': true},
     'memo':       {'label': '메모',   'icon': Icons.edit_note_rounded,          'available': true},
     'bookmark':   {'label': '북마크', 'icon': Icons.bookmark_rounded,           'available': true},
-    'hymn':       {'label': '찬송가', 'icon': Icons.music_note_rounded,         'available': true},
     'dictionary': {'label': '사전',   'icon': Icons.chrome_reader_mode_rounded, 'available': true},
     'highlight':  {'label': '형광펜', 'icon': Icons.highlight_rounded,          'available': true},
     'mypage':     {'label': '마이',   'icon': Icons.person_rounded,             'available': true},
     'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': false},
-    'ccm':        {'label': 'CCM',    'icon': Icons.headphones_rounded,         'available': false},
     'group':      {'label': '그룹',   'icon': Icons.groups_rounded,             'available': false},
     'sermon':     {'label': '설교',   'icon': Icons.podcasts_rounded,           'available': false},
     'darkmode':   {'label': '다크모드', 'icon': Icons.dark_mode_rounded,           'available': true},
@@ -1012,10 +1007,12 @@ class _QBtn extends StatelessWidget {
 // ── 책 선택 Bottom Sheet ───────────────────────────────────────
 class _BookPickerSheet extends StatefulWidget {
   final String version;
+  final String recentKey;
   final void Function(String, String, int, {int? verse}) onSelect;
 
   const _BookPickerSheet({
     required this.version,
+    required this.recentKey,
     required this.onSelect,
   });
 
@@ -1031,7 +1028,7 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
   Map<String, dynamic>?   _selectedBook;
   int?                    _selectedChapter;
   int                     _verseCount   = 0;
-  bool                    _showVerseTab = true;
+  bool                    _showVerseTab = false;
 
   @override
   void initState() {
@@ -1188,6 +1185,7 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
                   _BookTabWidget(
                       isDark: isDark,
                       selectedKey: _selectedBook?['key'],
+                      recentKey: widget.recentKey,
                       onSelect: _selectBook),
                   _selectedBook != null
                       ? _ChapterTabWidget(
@@ -1219,70 +1217,213 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
   }
 }
 
-// ── 책 그리드 ──────────────────────────────────────────────────
-class _BookTabWidget extends StatelessWidget {
+// ── 책 목록 ──────────────────────────────────────────────────
+const _chosungTable = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+
+/// 한글 음절을 초성으로 변환. 나머지 문자는 그대로 둔다.
+String _toChosung(String text) => text.runes.map((c) {
+      if (c < 0xAC00 || c > 0xD7A3) return String.fromCharCode(c);
+      return _chosungTable[(c - 0xAC00) ~/ 588];
+    }).join();
+
+class _BookTabWidget extends StatefulWidget {
   final bool isDark;
   final String? selectedKey;
+  final String? recentKey;
   final ValueChanged<Map<String, dynamic>> onSelect;
   const _BookTabWidget({required this.isDark, required this.selectedKey,
-      required this.onSelect});
+      required this.recentKey, required this.onSelect});
+
+  @override
+  State<_BookTabWidget> createState() => _BookTabWidgetState();
+}
+
+class _BookTabWidgetState extends State<_BookTabWidget> {
+  String _query = '';
+  late bool _showNew;
+
+  static const _allBooks = [
+    ...BookSelectPage.oldTestament,
+    ...BookSelectPage.newTestament,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final key = widget.selectedKey ?? widget.recentKey;
+    _showNew = BookSelectPage.newTestament.any((b) => b['key'] == key);
+  }
+
+  String _nameOf(Map<String, dynamic> b) =>
+      BibleBookNames.get(b['key'] as String, AppLocale.current);
+
+  bool _matches(Map<String, dynamic> b, String q) {
+    final name  = _nameOf(b).toLowerCase().replaceAll(' ', '');
+    final korean = b['name'] as String;
+    return name.contains(q) ||
+        korean.contains(q) ||
+        (b['abbr'] as String).startsWith(q) ||
+        _toChosung(korean).startsWith(q);
+  }
+
+  void _select(Map<String, dynamic> book) {
+    FocusScope.of(context).unfocus();
+    widget.onSelect(book);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final secBg   = isDark ? const Color(0xFF16213E) : const Color(0xFFEEEEEE);
-    final secText = isDark ? Colors.grey.shade400 : Colors.grey.shade600;
-    return ListView(children: [
-      _secHeader('구약', secBg, secText),
-      _grid(context, BookSelectPage.oldTestament),
-      _secHeader('신약', secBg, secText),
-      _grid(context, BookSelectPage.newTestament),
-      const SizedBox(height: 40),
+    final isDark  = widget.isDark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final cardBg  = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final border  = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
+    final text    = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    const sub     = Color(0xFF8E8E93);
+
+    final q = _query.trim().toLowerCase().replaceAll(' ', '');
+    final searching = q.isNotEmpty;
+    final books = searching
+        ? _allBooks.where((b) => _matches(b, q)).toList()
+        : (_showNew ? BookSelectPage.newTestament : BookSelectPage.oldTestament);
+    final recent = searching
+        ? null
+        : _allBooks.where((b) => b['key'] == widget.recentKey).firstOrNull;
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: TextField(
+          onChanged: (v) => setState(() => _query = v),
+          onSubmitted: (_) {
+            if (books.isNotEmpty) _select(books.first);
+          },
+          textInputAction: TextInputAction.search,
+          style: TextStyle(fontSize: 16, color: text),
+          decoration: InputDecoration(
+            hintText: '성경 찾기 (예: 시편, ㅅㅍ)',
+            hintStyle: const TextStyle(fontSize: 16, color: sub),
+            prefixIcon: const Icon(Icons.search_rounded, color: sub),
+            filled: true,
+            fillColor: cardBg,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: primary),
+            ),
+          ),
+        ),
+      ),
+      if (!searching)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(children: [
+            Expanded(child: _testamentButton('구약', !_showNew, false, primary, cardBg, border, text)),
+            const SizedBox(width: 8),
+            Expanded(child: _testamentButton('신약', _showNew, true, primary, cardBg, border, text)),
+          ]),
+        ),
+      if (recent != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _select(recent),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: Row(children: [
+                Icon(Icons.history_rounded, size: 20, color: primary),
+                const SizedBox(width: 8),
+                const Text('최근 읽은 권', style: TextStyle(fontSize: 15, color: sub)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_nameOf(recent),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16,
+                        fontWeight: FontWeight.w600, color: primary))),
+              ]),
+            ),
+          ),
+        ),
+      Expanded(
+        child: books.isEmpty
+            ? const Center(child: Text('찾는 성경이 없어요',
+                style: TextStyle(fontSize: 16, color: sub)))
+            : GridView.builder(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(16, 0, 16,
+                    24 + MediaQuery.of(context).viewInsets.bottom),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisExtent: 56),
+                itemCount: books.length,
+                itemBuilder: (_, i) {
+                  final b   = books[i];
+                  final sel = b['key'] == widget.selectedKey;
+                  return Material(
+                    color: sel ? primary.withOpacity(0.12) : cardBg,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _select(b),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: sel ? primary : border, width: sel ? 1.5 : 0.5),
+                        ),
+                        child: Row(children: [
+                          Expanded(child: Text(_nameOf(b),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  color: sel ? primary : text))),
+                          const SizedBox(width: 6),
+                          Text('${b['chapters']}장',
+                              style: const TextStyle(fontSize: 13, color: sub)),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+      ),
     ]);
   }
 
-  Widget _secHeader(String t, Color bg, Color c) => Container(
-      color: bg,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(t, style: TextStyle(fontSize: 13,
-          fontWeight: FontWeight.w600, color: c)));
-
-  Widget _grid(BuildContext context, List<Map<String, dynamic>> books) {
-    final cellBg = isDark ? const Color(0xFF1A1A2E) : Colors.white;
-    final border = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
-    final primary = Theme.of(context).colorScheme.primary;
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 5, childAspectRatio: 1.0),
-      itemCount: books.length,
-      itemBuilder: (_, i) {
-        final b   = books[i];
-        final sel = b['key'] == selectedKey;
-        final abbr = b['abbr'] as String;
-        return GestureDetector(
-          onTap: () => onSelect(b),
-          child: Container(
-            decoration: BoxDecoration(
-              color: sel ? primary.withOpacity(0.08) : cellBg,
-              border: Border.all(color: border, width: 0.5),
-            ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(abbr, style: TextStyle(
-                  fontSize: abbr.length > 2 ? 13 : 18,
-                  fontWeight: FontWeight.bold,
-                  color: sel ? primary
-                      : (isDark ? Colors.white : Colors.black))),
-              const SizedBox(height: 2),
-              Text(BibleBookNames.get(b['key'] as String, AppLocale.current), style: TextStyle(
-                  fontSize: 9,
-                  color: sel ? primary : Colors.grey.shade500),
-                  textAlign: TextAlign.center,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
+  Widget _testamentButton(String label, bool selected, bool isNew,
+      Color primary, Color cardBg, Color border, Color text) {
+    return Material(
+      color: selected ? primary : cardBg,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() => _showNew = isNew),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: selected ? primary : border, width: 0.5),
           ),
-        );
-      },
+          child: Text(label, style: TextStyle(fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: selected
+                  ? (widget.isDark ? const Color(0xFF0D1B2A) : Colors.white)
+                  : text)),
+        ),
+      ),
     );
   }
 }
@@ -1304,7 +1445,7 @@ class _ChapterTabWidget extends StatelessWidget {
     final primary  = Theme.of(context).colorScheme.primary;
     return GridView.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 6, childAspectRatio: 1.0),
+          crossAxisCount: 5, childAspectRatio: 1.0),
       itemCount: chapters,
       itemBuilder: (_, i) {
         final ch  = i + 1;
@@ -1317,7 +1458,7 @@ class _ChapterTabWidget extends StatelessWidget {
               border: Border.all(color: border, width: 0.5),
             ),
             child: Center(child: Text('$ch', style: TextStyle(
-                fontSize: 16,
+                fontSize: 18,
                 fontWeight: sel ? FontWeight.bold : FontWeight.normal,
                 color: sel ? primary
                     : (isDark ? Colors.white : Colors.black)))),
@@ -1350,7 +1491,7 @@ class _VerseTabWidget extends StatelessWidget {
       Expanded(
         child: GridView.builder(
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 6, childAspectRatio: 1.0),
+              crossAxisCount: 5, childAspectRatio: 1.0),
           itemCount: verseCount,
           itemBuilder: (_, i) {
             final v = i + 1;
@@ -1362,7 +1503,7 @@ class _VerseTabWidget extends StatelessWidget {
                   border: Border.all(color: border, width: 0.5),
                 ),
                 child: Center(child: Text('$v', style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 18,
                     color: isDark ? Colors.white : Colors.black))),
               ),
             );

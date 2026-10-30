@@ -39,15 +39,11 @@ dependencies:
   hive_flutter: ^1.1.0
   uuid: ^4.3.3
   image_picker: ^1.0.7
-  flutter_quill: ^11.5.0
-  http: ^1.2.0
-  path_provider: ^2.1.2
-  archive: ^3.4.10
+  flutter_quill: ^11.5.1
   sqflite: ^2.3.0
   path: ^1.9.0
   google_fonts: ^6.2.1
   photo_view: ^0.15.0
-  url_launcher: ^6.2.6
 
 
 
@@ -109,72 +105,204 @@ flutter:
           weight: 700
 
   assets:
-    - assets/bible/krv/genesis/
-    - assets/bible/krv/exodus/
-    - assets/bible/krv/leviticus/
-    - assets/bible/krv/numbers/
-    - assets/bible/krv/deuteronomy/
-    - assets/bible/krv/joshua/
-    - assets/bible/krv/judges/
-    - assets/bible/krv/ruth/
-    - assets/bible/krv/1samuel/
-    - assets/bible/krv/2samuel/
-    - assets/bible/krv/1kings/
-    - assets/bible/krv/2kings/
-    - assets/bible/krv/1chronicles/
-    - assets/bible/krv/2chronicles/
-    - assets/bible/krv/ezra/
-    - assets/bible/krv/nehemiah/
-    - assets/bible/krv/esther/
-    - assets/bible/krv/job/
-    - assets/bible/krv/psalms/
-    - assets/bible/krv/proverbs/
-    - assets/bible/krv/ecclesiastes/
-    - assets/bible/krv/songofsolomon/
-    - assets/bible/krv/isaiah/
-    - assets/bible/krv/jeremiah/
-    - assets/bible/krv/lamentations/
-    - assets/bible/krv/ezekiel/
-    - assets/bible/krv/daniel/
-    - assets/bible/krv/hosea/
-    - assets/bible/krv/joel/
-    - assets/bible/krv/amos/
-    - assets/bible/krv/obadiah/
-    - assets/bible/krv/jonah/
-    - assets/bible/krv/micah/
-    - assets/bible/krv/nahum/
-    - assets/bible/krv/habakkuk/
-    - assets/bible/krv/zephaniah/
-    - assets/bible/krv/haggai/
-    - assets/bible/krv/zechariah/
-    - assets/bible/krv/malachi/
-    - assets/bible/krv/matthew/
-    - assets/bible/krv/mark/
-    - assets/bible/krv/luke/
-    - assets/bible/krv/john/
-    - assets/bible/krv/acts/
-    - assets/bible/krv/romans/
-    - assets/bible/krv/1corinthians/
-    - assets/bible/krv/2corinthians/
-    - assets/bible/krv/galatians/
-    - assets/bible/krv/ephesians/
-    - assets/bible/krv/philippians/
-    - assets/bible/krv/colossians/
-    - assets/bible/krv/1thessalonians/
-    - assets/bible/krv/2thessalonians/
-    - assets/bible/krv/1timothy/
-    - assets/bible/krv/2timothy/
-    - assets/bible/krv/titus/
-    - assets/bible/krv/philemon/
-    - assets/bible/krv/hebrews/
-    - assets/bible/krv/james/
-    - assets/bible/krv/1peter/
-    - assets/bible/krv/2peter/
-    - assets/bible/krv/1john/
-    - assets/bible/krv/2john/
-    - assets/bible/krv/3john/
-    - assets/bible/krv/jude/
-    - assets/bible/krv/revelation/
+    - assets/bible/korv/genesis/
+    - assets/bible/korv/exodus/
+    - assets/bible/korv/leviticus/
+    - assets/bible/korv/numbers/
+    - assets/bible/korv/deuteronomy/
+    - assets/bible/korv/joshua/
+    - assets/bible/korv/judges/
+    - assets/bible/korv/ruth/
+    - assets/bible/korv/1samuel/
+    - assets/bible/korv/2samuel/
+    - assets/bible/korv/1kings/
+    - assets/bible/korv/2kings/
+    - assets/bible/korv/1chronicles/
+    - assets/bible/korv/2chronicles/
+    - assets/bible/korv/ezra/
+    - assets/bible/korv/nehemiah/
+    - assets/bible/korv/esther/
+    - assets/bible/korv/job/
+    - assets/bible/korv/psalms/
+    - assets/bible/korv/proverbs/
+    - assets/bible/korv/ecclesiastes/
+    - assets/bible/korv/songofsolomon/
+    - assets/bible/korv/isaiah/
+    - assets/bible/korv/jeremiah/
+    - assets/bible/korv/lamentations/
+    - assets/bible/korv/ezekiel/
+    - assets/bible/korv/daniel/
+    - assets/bible/korv/hosea/
+    - assets/bible/korv/joel/
+    - assets/bible/korv/amos/
+    - assets/bible/korv/obadiah/
+    - assets/bible/korv/jonah/
+    - assets/bible/korv/micah/
+    - assets/bible/korv/nahum/
+    - assets/bible/korv/habakkuk/
+    - assets/bible/korv/zephaniah/
+    - assets/bible/korv/haggai/
+    - assets/bible/korv/zechariah/
+    - assets/bible/korv/malachi/
+    - assets/bible/korv/matthew/
+    - assets/bible/korv/mark/
+    - assets/bible/korv/luke/
+    - assets/bible/korv/john/
+    - assets/bible/korv/acts/
+    - assets/bible/korv/romans/
+    - assets/bible/korv/1corinthians/
+    - assets/bible/korv/2corinthians/
+    - assets/bible/korv/galatians/
+    - assets/bible/korv/ephesians/
+    - assets/bible/korv/philippians/
+    - assets/bible/korv/colossians/
+    - assets/bible/korv/1thessalonians/
+    - assets/bible/korv/2thessalonians/
+    - assets/bible/korv/1timothy/
+    - assets/bible/korv/2timothy/
+    - assets/bible/korv/titus/
+    - assets/bible/korv/philemon/
+    - assets/bible/korv/hebrews/
+    - assets/bible/korv/james/
+    - assets/bible/korv/1peter/
+    - assets/bible/korv/2peter/
+    - assets/bible/korv/1john/
+    - assets/bible/korv/2john/
+    - assets/bible/korv/3john/
+    - assets/bible/korv/jude/
+    - assets/bible/korv/revelation/
+    - assets/bible/kjv/genesis/
+    - assets/bible/kjv/exodus/
+    - assets/bible/kjv/leviticus/
+    - assets/bible/kjv/numbers/
+    - assets/bible/kjv/deuteronomy/
+    - assets/bible/kjv/joshua/
+    - assets/bible/kjv/judges/
+    - assets/bible/kjv/ruth/
+    - assets/bible/kjv/1samuel/
+    - assets/bible/kjv/2samuel/
+    - assets/bible/kjv/1kings/
+    - assets/bible/kjv/2kings/
+    - assets/bible/kjv/1chronicles/
+    - assets/bible/kjv/2chronicles/
+    - assets/bible/kjv/ezra/
+    - assets/bible/kjv/nehemiah/
+    - assets/bible/kjv/esther/
+    - assets/bible/kjv/job/
+    - assets/bible/kjv/psalms/
+    - assets/bible/kjv/proverbs/
+    - assets/bible/kjv/ecclesiastes/
+    - assets/bible/kjv/songofsolomon/
+    - assets/bible/kjv/isaiah/
+    - assets/bible/kjv/jeremiah/
+    - assets/bible/kjv/lamentations/
+    - assets/bible/kjv/ezekiel/
+    - assets/bible/kjv/daniel/
+    - assets/bible/kjv/hosea/
+    - assets/bible/kjv/joel/
+    - assets/bible/kjv/amos/
+    - assets/bible/kjv/obadiah/
+    - assets/bible/kjv/jonah/
+    - assets/bible/kjv/micah/
+    - assets/bible/kjv/nahum/
+    - assets/bible/kjv/habakkuk/
+    - assets/bible/kjv/zephaniah/
+    - assets/bible/kjv/haggai/
+    - assets/bible/kjv/zechariah/
+    - assets/bible/kjv/malachi/
+    - assets/bible/kjv/matthew/
+    - assets/bible/kjv/mark/
+    - assets/bible/kjv/luke/
+    - assets/bible/kjv/john/
+    - assets/bible/kjv/acts/
+    - assets/bible/kjv/romans/
+    - assets/bible/kjv/1corinthians/
+    - assets/bible/kjv/2corinthians/
+    - assets/bible/kjv/galatians/
+    - assets/bible/kjv/ephesians/
+    - assets/bible/kjv/philippians/
+    - assets/bible/kjv/colossians/
+    - assets/bible/kjv/1thessalonians/
+    - assets/bible/kjv/2thessalonians/
+    - assets/bible/kjv/1timothy/
+    - assets/bible/kjv/2timothy/
+    - assets/bible/kjv/titus/
+    - assets/bible/kjv/philemon/
+    - assets/bible/kjv/hebrews/
+    - assets/bible/kjv/james/
+    - assets/bible/kjv/1peter/
+    - assets/bible/kjv/2peter/
+    - assets/bible/kjv/1john/
+    - assets/bible/kjv/2john/
+    - assets/bible/kjv/3john/
+    - assets/bible/kjv/jude/
+    - assets/bible/kjv/revelation/
+    - assets/bible/chiun/genesis/
+    - assets/bible/chiun/exodus/
+    - assets/bible/chiun/leviticus/
+    - assets/bible/chiun/numbers/
+    - assets/bible/chiun/deuteronomy/
+    - assets/bible/chiun/joshua/
+    - assets/bible/chiun/judges/
+    - assets/bible/chiun/ruth/
+    - assets/bible/chiun/1samuel/
+    - assets/bible/chiun/2samuel/
+    - assets/bible/chiun/1kings/
+    - assets/bible/chiun/2kings/
+    - assets/bible/chiun/1chronicles/
+    - assets/bible/chiun/2chronicles/
+    - assets/bible/chiun/ezra/
+    - assets/bible/chiun/nehemiah/
+    - assets/bible/chiun/esther/
+    - assets/bible/chiun/job/
+    - assets/bible/chiun/psalms/
+    - assets/bible/chiun/proverbs/
+    - assets/bible/chiun/ecclesiastes/
+    - assets/bible/chiun/songofsolomon/
+    - assets/bible/chiun/isaiah/
+    - assets/bible/chiun/jeremiah/
+    - assets/bible/chiun/lamentations/
+    - assets/bible/chiun/ezekiel/
+    - assets/bible/chiun/daniel/
+    - assets/bible/chiun/hosea/
+    - assets/bible/chiun/joel/
+    - assets/bible/chiun/amos/
+    - assets/bible/chiun/obadiah/
+    - assets/bible/chiun/jonah/
+    - assets/bible/chiun/micah/
+    - assets/bible/chiun/nahum/
+    - assets/bible/chiun/habakkuk/
+    - assets/bible/chiun/zephaniah/
+    - assets/bible/chiun/haggai/
+    - assets/bible/chiun/zechariah/
+    - assets/bible/chiun/malachi/
+    - assets/bible/chiun/matthew/
+    - assets/bible/chiun/mark/
+    - assets/bible/chiun/luke/
+    - assets/bible/chiun/john/
+    - assets/bible/chiun/acts/
+    - assets/bible/chiun/romans/
+    - assets/bible/chiun/1corinthians/
+    - assets/bible/chiun/2corinthians/
+    - assets/bible/chiun/galatians/
+    - assets/bible/chiun/ephesians/
+    - assets/bible/chiun/philippians/
+    - assets/bible/chiun/colossians/
+    - assets/bible/chiun/1thessalonians/
+    - assets/bible/chiun/2thessalonians/
+    - assets/bible/chiun/1timothy/
+    - assets/bible/chiun/2timothy/
+    - assets/bible/chiun/titus/
+    - assets/bible/chiun/philemon/
+    - assets/bible/chiun/hebrews/
+    - assets/bible/chiun/james/
+    - assets/bible/chiun/1peter/
+    - assets/bible/chiun/2peter/
+    - assets/bible/chiun/1john/
+    - assets/bible/chiun/2john/
+    - assets/bible/chiun/3john/
+    - assets/bible/chiun/jude/
+    - assets/bible/chiun/revelation/
     - assets/data/hebrew_dict.json
     - assets/data/greek_dict.json
     - assets/data/hebrew_alphabet.json
@@ -250,19 +378,8 @@ flutter:
     - assets/data/commentary/3john/
     - assets/data/commentary/jude/
     - assets/data/commentary/revelation/
-    - assets/bible/krv/
-    - assets/bible/korv/
-    - assets/bible/kjv/
-    - assets/bible/chiun/
-    - assets/bible/chisb/
     - assets/images/splash_dark.png
     - assets/images/splash_light.png
-    # 옛 보물지도 (Phase 1-2 마무리 시 _archive로 이동 예정)
-    - assets/images/treasure_map_main.png
-    - assets/images/canaan_detail.png
-    # 신규 11장 양피지 지도
-    - assets/images/maps/
-
 
 
   # To add assets to your application, add an assets section, like this:

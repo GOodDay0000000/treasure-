@@ -9,7 +9,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'pages/splash_page.dart';
 import 'l10n/app_strings.dart';
-import 'router/map_routes.dart';
+import 'models/verse_ref.dart';
 import 'services/bookmark_service.dart';
 import 'services/cross_reference_service.dart';
 import 'services/highlight_service.dart';
@@ -18,8 +18,7 @@ import 'services/memo_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 앱 기본은 세로 고정. 풀스크린 보물지도 등 필요한 페이지만 LandscapeMixin으로
-  // 일시 전환. 페이지 dispose 시 이 값으로 복귀됨.
+  // 앱은 세로 고정.
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);
@@ -36,6 +35,12 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
   final isDark = prefs.getBool('dark_mode') ?? false;
+
+  // 앱에서 제외된 번역본이 저장돼 있으면 기본 번역본으로 교체
+  final savedVersion = prefs.getString('last_version');
+  if (savedVersion != null && savedVersion != resolveVersion(savedVersion)) {
+    await prefs.setString('last_version', resolveVersion(savedVersion));
+  }
 
   // 언어 초기화
   await AppLocale.instance.load();
@@ -224,8 +229,6 @@ class _BibleAppState extends State<BibleApp> {
         ),
       ),
       home: const SplashPage(),
-      // 보물지도 V2 라우팅 (지역/여정 페이지 라우트).
-      onGenerateRoute: mapOnGenerateRoute,
     );
   }
 }

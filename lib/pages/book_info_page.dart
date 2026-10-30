@@ -6,6 +6,7 @@ import '../l10n/app_strings.dart';
 import '../services/book_info_service.dart';
 import 'book_select_page.dart';
 import 'bible_read_page.dart';
+import '../models/verse_ref.dart';
 
 /// 66권 전체 목록 페이지. 각 카드를 탭하면 상세 다이얼로그/시트.
 class BookInfoPage extends StatefulWidget {
@@ -395,7 +396,7 @@ class BookInfoSheet extends StatelessWidget {
 
   Future<void> _openReading(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
-    final version = prefs.getString('last_version') ?? 'krv';
+    final version = prefs.getString('last_version') ?? kDefaultVersion;
     final name = BibleBookNames.get(info.key, AppLocale.current);
     if (!context.mounted) return;
     Navigator.push(
@@ -419,7 +420,7 @@ class BookInfoSheet extends StatelessWidget {
     final chapter = int.parse(m.group(1)!);
     final verse = int.parse(m.group(2)!);
     final prefs = await SharedPreferences.getInstance();
-    final version = prefs.getString('last_version') ?? 'krv';
+    final version = prefs.getString('last_version') ?? kDefaultVersion;
     final name = BibleBookNames.get(info.key, AppLocale.current);
     if (!context.mounted) return;
     Navigator.pop(context); // 시트 닫기

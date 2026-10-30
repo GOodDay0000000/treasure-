@@ -1,7 +1,7 @@
 // lib/pages/lab_page.dart
 //
-// 연구소 — 9개 섹션 + 공통 UX 패턴
-// 섹션 순서: 66권 → 원어 사전 → 주석 → 교차참조 → 타임라인 → 지도 탐험
+// 연구소 — 8개 섹션 + 공통 UX 패턴
+// 섹션 순서: 66권 → 원어 사전 → 주석 → 교차참조 → 타임라인
 //           → 통계 → 주제별 탐구 → 배경 백과
 //
 // 각 섹션: [제목 · 더 알아보기 →] / 미리보기 카드·칩 2~3개
@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/bible_timeline.dart';
-import '../data/map_regions.dart';
 import '../l10n/app_strings.dart';
 import '../services/commentary_service.dart';
 import '../services/cross_reference_service.dart';
@@ -20,10 +19,10 @@ import 'bible_read_page.dart';
 import 'book_info_page.dart';
 import 'book_select_page.dart';
 import 'dictionary_page.dart';
-import 'main_navigation_page.dart';
 import 'memo_list_page.dart';
 import 'sheets/commentary_sheet.dart';
 import 'sheets/cross_reference_sheet.dart';
+import '../models/verse_ref.dart';
 
 class LabPage extends StatefulWidget {
   const LabPage({super.key});
@@ -36,7 +35,7 @@ class _LabPageState extends State<LabPage> {
   String? _lastBook;
   int? _lastChapter;
   int? _lastVerse;
-  String _version = 'krv';
+  String _version = kDefaultVersion;
 
   @override
   void initState() {
@@ -48,7 +47,7 @@ class _LabPageState extends State<LabPage> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _version = prefs.getString('last_version') ?? 'krv';
+      _version = prefs.getString('last_version') ?? kDefaultVersion;
       _lastBook = prefs.getString('last_read_book') ??
           prefs.getString('last_book_key');
       _lastChapter = prefs.getInt('last_read_chapter') ??
@@ -181,31 +180,6 @@ class _LabPageState extends State<LabPage> {
                     isDark: isDark,
                     primary: primary,
                   ),
-                ),
-              ),
-            ),
-
-            _section(
-              icon: Icons.map_rounded,
-              title: '성경 지도 탐험',
-              subtitle: '${bibleMapRegions.length}개 지역',
-              onMore: _openAllRegions,
-              child: SizedBox(
-                height: 130,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: EdgeInsets.zero,
-                  itemCount: 3,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (_, i) {
-                    final r = bibleMapRegions[i];
-                    return _RegionCard(
-                      region: r,
-                      isDark: isDark,
-                      primary: primary,
-                      onTap: () => _openRegion(r),
-                    );
-                  },
                 ),
               ),
             ),
@@ -483,15 +457,6 @@ class _LabPageState extends State<LabPage> {
     )).then((_) => _loadLast());
   }
 
-  void _openRegion(MapRegion r) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => _RegionSheet(region: r),
-    );
-  }
-
   void _openTopic(_Topic t) {
     showModalBottomSheet(
       context: context,
@@ -529,15 +494,6 @@ class _LabPageState extends State<LabPage> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (_) => const _AllTimelineSheet(),
-    );
-  }
-
-  void _openAllRegions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => _AllRegionsSheet(onTap: _openRegion),
     );
   }
 
@@ -852,263 +808,6 @@ class _CrossRefPreview extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-// ── 지역 카드 ──────────────────────────────────────────────
-class _RegionCard extends StatelessWidget {
-  final MapRegion region;
-  final bool isDark;
-  final Color primary;
-  final VoidCallback onTap;
-  const _RegionCard({
-    required this.region, required this.isDark,
-    required this.primary, required this.onTap,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    return SizedBox(
-      width: 150,
-      child: Material(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Text(region.emoji, style: const TextStyle(fontSize: 20)),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: primary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text('${region.bookKeys.length}권',
-                        style: TextStyle(
-                            fontSize: 9,
-                            color: primary,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                ]),
-                const SizedBox(height: 6),
-                Text(region.name,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: text)),
-                const SizedBox(height: 2),
-                Text(region.period,
-                    style: TextStyle(fontSize: 10, color: sub),
-                    maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 4),
-                Expanded(child: Text(region.desc,
-                    style: TextStyle(fontSize: 11, color: sub, height: 1.4),
-                    maxLines: 3, overflow: TextOverflow.ellipsis)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RegionSheet extends StatelessWidget {
-  final MapRegion region;
-  const _RegionSheet({required this.region});
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
-    final primary = Theme.of(context).colorScheme.primary;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (_, ctrl) => Container(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: ListView(
-          controller: ctrl,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          children: [
-            Center(child: Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(
-                color: sub.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            )),
-            const SizedBox(height: 18),
-            Row(children: [
-              Text(region.emoji, style: const TextStyle(fontSize: 36)),
-              const SizedBox(width: 12),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(region.name,
-                      style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: text)),
-                  Text(region.period,
-                      style: TextStyle(fontSize: 13, color: sub)),
-                ],
-              )),
-            ]),
-            const SizedBox(height: 18),
-            Text(region.desc,
-                style: TextStyle(fontSize: 14, color: text, height: 1.6)),
-            if (region.story.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: primary.withOpacity(0.2)),
-                ),
-                child: Text(region.story,
-                    style: TextStyle(fontSize: 13, color: text, height: 1.7)),
-              ),
-            ],
-            const SizedBox(height: 18),
-            Text('관련 성경 ${region.bookKeys.length}권',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: primary)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8, runSpacing: 8,
-              children: region.bookKeys.map((k) {
-                final name = BibleBookNames.get(k, AppLocale.current);
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: primary.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(name,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: primary,
-                          fontWeight: FontWeight.w600)),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  // MainNavigationPage의 보물지도 탭(index=2)으로 전환
-                  MainNavigationPage.of(context)?.goToTab(2);
-                },
-                icon: const Icon(Icons.map_rounded, size: 18),
-                label: const Text('보물지도에서 보기',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── 전체 지역 시트 ──────────────────────────────────────────
-class _AllRegionsSheet extends StatelessWidget {
-  final void Function(MapRegion) onTap;
-  const _AllRegionsSheet({required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
-    final primary = Theme.of(context).colorScheme.primary;
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    return DraggableScrollableSheet(
-      initialChildSize: 0.85,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
-      expand: false,
-      builder: (_, ctrl) => Container(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 40, height: 4,
-            decoration: BoxDecoration(
-              color: sub.withOpacity(0.4),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(children: [
-              Icon(Icons.map_rounded, color: primary, size: 20),
-              const SizedBox(width: 8),
-              Text('성경 지도 탐험 — ${bibleMapRegions.length}개 지역',
-                  style: TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.bold, color: text)),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          Expanded(
-            child: GridView.builder(
-              controller: ctrl,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.15,
-              ),
-              itemCount: bibleMapRegions.length,
-              itemBuilder: (_, i) => _RegionCard(
-                region: bibleMapRegions[i],
-                isDark: isDark,
-                primary: primary,
-                onTap: () {
-                  Navigator.pop(context);
-                  onTap(bibleMapRegions[i]);
-                },
-              ),
-            ),
-          ),
-        ]),
-      ),
     );
   }
 }
