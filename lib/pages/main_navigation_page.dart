@@ -11,7 +11,7 @@ class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
 
   /// 하위 위젯에서 탭 전환하기 위한 진입점.
-  /// 예: `MainNavigationPage.of(context)?.goToTab(1);`
+  /// 예: `MainNavigationPage.of(context)?.goToTab(2);` // 보물지도
   static MainNavigationPageState? of(BuildContext context) =>
       context.findAncestorStateOfType<MainNavigationPageState>();
 
@@ -31,8 +31,8 @@ class MainNavigationPageState extends State<MainNavigationPage> {
 
   final List<Widget> _pages = const [
     BookSelectPage(),
-    TreasureMapPage(),
     LabPage(),
+    TreasureMapPage(),
     ActivityPage(),
   ];
 
@@ -76,16 +76,16 @@ class MainNavigationPageState extends State<MainNavigationPage> {
                   onTap: () => setState(() => _currentIndex = 0),
                 ),
                 _NavItem(
-                  icon: Icons.map_rounded,
-                  label: '보물지도',
+                  icon: Icons.science_rounded,
+                  label: '연구소',
                   isSelected: _currentIndex == 1,
                   activeColor: primary,
                   inactiveColor: inactive,
                   onTap: () => setState(() => _currentIndex = 1),
                 ),
                 _NavItem(
-                  icon: Icons.science_rounded,
-                  label: '연구소',
+                  icon: Icons.map_rounded,
+                  label: '보물지도',
                   isSelected: _currentIndex == 2,
                   activeColor: primary,
                   inactiveColor: inactive,

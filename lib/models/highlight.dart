@@ -17,34 +17,36 @@ class HighlightColor {
     required this.label,
   });
 
+  // 양피지 톤 팔레트: 기존 대비 채도 ~12% 낮춰 본문 배경과 조화.
+  // 저장된 하이라이트는 key로 매핑되므로 값만 변경해도 자동 재렌더.
   static const List<HighlightColor> values = [
     HighlightColor(
       key: 'yellow',
-      color: Color(0xFFFFEF62),
+      color: Color(0xFFF0D45A), // 금빛 노랑
       textColor: Color(0xFF1A1A1A),
       label: '노랑',
     ),
     HighlightColor(
       key: 'green',
-      color: Color(0xFF90EE90),
+      color: Color(0xFFA8D89F), // 이끼 연두
       textColor: Color(0xFF1A1A1A),
       label: '초록',
     ),
     HighlightColor(
       key: 'blue',
-      color: Color(0xFFADD8E6),
+      color: Color(0xFF9EC5D9), // 차분한 하늘
       textColor: Color(0xFF1A1A1A),
       label: '파랑',
     ),
     HighlightColor(
       key: 'pink',
-      color: Color(0xFFFFB6C1),
+      color: Color(0xFFE8A8B0), // 빛바랜 분홍
       textColor: Color(0xFF1A1A1A),
       label: '분홍',
     ),
     HighlightColor(
       key: 'orange',
-      color: Color(0xFFFFCC80),
+      color: Color(0xFFE8B878), // 황토 주황
       textColor: Color(0xFF1A1A1A),
       label: '주황',
     ),

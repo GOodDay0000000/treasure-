@@ -1,6 +1,7 @@
 // lib/pages/bible_read_page.dart
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +13,9 @@ import '../services/bookmark_service.dart';
 import '../services/highlight_service.dart';
 import '../services/memo_service.dart';
 import 'memo_detail_page.dart';
+import 'memo_list_page.dart';
+import 'bookmark_page.dart';
+import 'highlight_list_page.dart';
 import 'dictionary_page.dart';
 import 'search_page.dart';
 import '../l10n/app_strings.dart';
@@ -20,6 +24,12 @@ import 'sheets/commentary_sheet.dart';
 import 'sheets/cross_reference_sheet.dart';
 import '../services/cross_reference_service.dart';
 import '../services/experience_service.dart';
+
+/// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
+List<String> _parseChapterJson(String raw) {
+  final data = json.decode(raw) as List<dynamic>;
+  return data.map((e) => e.toString()).toList();
+}
 
 class BibleReadPage extends StatefulWidget {
   final String version;
@@ -59,9 +69,6 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 폰트 ───────────────────────────────────────────────────
   double _fontSize = 20.0;
-
-  // ── 절 탭 on/off ──────────────────────────────────────────
-  bool _verseTapEnabled = true;
 
   // ── 북마크/형광펜/메모 ────────────────────────────────────
   Map<int, Bookmark>  _bookmarksByVerse  = {};
@@ -127,17 +134,17 @@ class _BibleReadPageState extends State<BibleReadPage>
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _fontSize        = prefs.getDouble('font_size')        ?? 20.0;
-      _classicMode     = prefs.getBool('classic_mode')       ?? false;
-      _verseTapEnabled = prefs.getBool('verse_tap_enabled')  ?? true;
+      _fontSize    = prefs.getDouble('font_size') ?? 20.0;
+      _classicMode = prefs.getBool('classic_mode') ?? false;
+      // 'verse_tap_enabled' 키는 더 이상 사용하지 않음.
+      // 기존 사용자 저장값은 방치 (충돌 없음, 나중에 정리 가능).
     });
   }
 
   Future<void> _savePrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('font_size',         _fontSize);
-    await prefs.setBool  ('classic_mode',      _classicMode);
-    await prefs.setBool  ('verse_tap_enabled', _verseTapEnabled);
+    await prefs.setDouble('font_size', _fontSize);
+    await prefs.setBool('classic_mode', _classicMode);
   }
 
   Future<void> _saveLastRead() async {
@@ -170,16 +177,17 @@ class _BibleReadPageState extends State<BibleReadPage>
     if (cached != null) return cached;
     final path = 'assets/bible/${widget.version}/${widget.bookKey}/$chapter.json';
     final raw  = await rootBundle.loadString(path);
-    final data = json.decode(raw) as List<dynamic>;
-    final list = data.map((e) => e.toString()).toList();
+    // jsonDecode를 isolate에서 실행 — 메인 스레드 프레임 드롭 방지
+    final list = await compute(_parseChapterJson, raw);
     _chapterCache[chapter] = list;
-    // 현재 장에서 ±2 범위 밖은 메모리 정리
-    _chapterCache.removeWhere((k, _) => (k - _currentChapter).abs() > 2);
+    // 현재 장에서 ±3 범위 밖은 메모리 정리 (프리로드 범위 확대)
+    _chapterCache.removeWhere((k, _) => (k - _currentChapter).abs() > 3);
     return list;
   }
 
   void _preloadNeighbors(int chapter) {
-    for (final n in [chapter - 1, chapter + 1]) {
+    // ±2 장을 선제 로드 — 스와이프 연속 시 체감 지연 제거
+    for (final n in [chapter - 2, chapter - 1, chapter + 1, chapter + 2]) {
       if (n < 1 || n > widget.totalChapters) continue;
       if (_chapterCache.containsKey(n)) continue;
       // 실패는 조용히 무시 (선제 로드일 뿐)
@@ -196,7 +204,12 @@ class _BibleReadPageState extends State<BibleReadPage>
         isLoading = false;
         _verseKeys.clear();
         _highlightExpired = false;
+        // 방어적 초기화 — chapter가 바뀐 직후 선택 잔존 방지
+        if (chapter != _currentChapter || _selectedVerses.isNotEmpty) {
+          _selectedVerses = <int>{};
+        }
       });
+      if (_selectedVerses.isEmpty) _barController.reverse();
       // 첫 방문 장만 +10 EXP (중복 방지는 서비스가 처리)
       ExperienceService.markChapterRead(widget.bookKey, chapter);
       if (widget.highlightVerse != null && chapter == widget.chapter) {
@@ -209,7 +222,14 @@ class _BibleReadPageState extends State<BibleReadPage>
       return;
     }
 
-    setState(() { isLoading = true; _verseKeys.clear(); _highlightExpired = false; });
+    setState(() {
+      isLoading = true;
+      _verseKeys.clear();
+      _highlightExpired = false;
+      // 방어적 초기화
+      _selectedVerses = <int>{};
+    });
+    _barController.reverse();
     try {
       final list = await _fetchChapter(chapter);
       if (!mounted) return;
@@ -256,12 +276,16 @@ class _BibleReadPageState extends State<BibleReadPage>
     final cached = _chapterCache[newChapter];
     setState(() {
       _currentChapter = newChapter;
-      _selectedVerses = {};
+      // 선택 · 키 · 하이라이트 만료 · 하단바 표시 상태 전부 초기화
+      _selectedVerses = <int>{};
       _verseKeys.clear();
+      _highlightExpired = false;
+      _bottomBarVisible = true;
       // 캐시 히트면 즉시 새 장 텍스트로, 아니면 잠시 빈 채로
-      verses = cached ?? [];
+      verses = cached ?? <String>[];
       isLoading = cached == null;
     });
+    // 액션바 강제 숨김
     _barController.reverse();
     _loadBibleText(newChapter);
     _loadChapterData(newChapter);
@@ -270,7 +294,7 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 절 선택 (토글) ─────────────────────────────────────────
   void _selectVerse(int verseNum) {
-    if (!_verseTapEnabled || verses.isEmpty) return;
+    if (verses.isEmpty) return;
     final idx = verseNum - 1;
     if (idx < 0 || idx >= verses.length) return;
 
@@ -298,23 +322,6 @@ class _BibleReadPageState extends State<BibleReadPage>
     if (_selectedVerses.isEmpty) return;
     setState(() => _selectedVerses = {});
     _barController.reverse();
-  }
-
-  void _toggleVerseTap() {
-    // verses가 아직 준비 안됐으면 선택 상태 접근이 위험 → 선택은 무조건 비우고,
-    // 실제 rebuild는 다음 프레임으로 미뤄 PageView의 진행 중 빌드와 충돌 방지
-    HapticFeedback.selectionClick();
-    final nextEnabled = !_verseTapEnabled;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        _verseTapEnabled = nextEnabled;
-        _selectedVerses = {};
-      });
-      _barController.reverse();
-      _savePrefs();
-      _snack(nextEnabled ? '절 탭이 켜졌어요' : '절 탭이 꺼졌어요');
-    });
   }
 
   // 스테일 verseNum이 섞이지 않도록 현재 verses.length 기준으로 걸러줌.
@@ -425,6 +432,35 @@ class _BibleReadPageState extends State<BibleReadPage>
         bookKey: widget.bookKey,
         chapter: _currentChapter,
         highlightVerse: focusVerse,
+      ),
+    );
+  }
+
+  // ── 형광펜 색 선택 모달 ────────────────────────────────────
+  // 플로팅 액션바의 🖍️ 아이콘 탭 시 호출.
+  // 색 탭 → _applyHighlight(key) (토글 동작 — 같은 색 다시 누르면 해제).
+  // "지우기" 버튼 → 공유색(sharedHighlightKey) 있을 때만 활성, 탭 시 그 색으로
+  // _applyHighlight 호출 → 내부 토글로 제거됨.
+  void _showHighlightModal() {
+    final shared = _computeSharedHighlight(_prunedSelection());
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _HighlightModal(
+        sharedKey: shared,
+        isDark: Theme.of(context).brightness == Brightness.dark,
+        onPick: (key) {
+          Navigator.pop(context);
+          _applyHighlight(key);
+        },
+        onClear: shared == null
+            ? null
+            : () {
+                Navigator.pop(context);
+                // 토글 로직: 같은 색으로 save 호출 → 내부에서 delete됨
+                _applyHighlight(shared);
+              },
       ),
     );
   }
@@ -561,6 +597,136 @@ class _BibleReadPageState extends State<BibleReadPage>
     ));
   }
 
+  // ── ⋯ 메뉴 핸들러 ──────────────────────────────────────────
+  void _onMenuSelected(_ReadMenuAction action) {
+    switch (action) {
+      case _ReadMenuAction.classicMode:
+        setState(() => _classicMode = !_classicMode);
+        _savePrefs();
+        break;
+      case _ReadMenuAction.commentary:
+        _openCommentary();
+        break;
+      case _ReadMenuAction.bookmarks:
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const BookmarkPage()));
+        break;
+      case _ReadMenuAction.highlights:
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const HighlightListPage()));
+        break;
+      case _ReadMenuAction.memos:
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const MemoListPage()));
+        break;
+      case _ReadMenuAction.help:
+        _showReadingHelp();
+        break;
+    }
+  }
+
+  void _showReadingHelp() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final textColor =
+        isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final subColor =
+        isDark ? const Color(0xFF7A90A4) : Colors.grey.shade600;
+    final bg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+
+    Widget section(String title, List<Widget> items) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.play_arrow_rounded, size: 14, color: primary),
+              const SizedBox(width: 4),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: primary)),
+            ]),
+            const SizedBox(height: 6),
+            ...items,
+            const SizedBox(height: 14),
+          ],
+        );
+
+    Widget bullet(String t) => Padding(
+          padding: const EdgeInsets.only(left: 16, bottom: 4),
+          child: Text('• $t',
+              style: TextStyle(
+                  fontSize: 12.5, color: textColor, height: 1.55)),
+        );
+
+    Widget note(String t) => Padding(
+          padding: const EdgeInsets.only(left: 16, top: 2, bottom: 2),
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: 11.5,
+                  color: subColor,
+                  fontStyle: FontStyle.italic,
+                  height: 1.5)),
+        );
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: bg,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.help_outline_rounded,
+                      color: primary, size: 22),
+                  const SizedBox(width: 8),
+                  Text('본문 읽기 도움말',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: textColor)),
+                ]),
+                const SizedBox(height: 16),
+                section('읽기', [
+                  bullet('← → 좌우 스와이프로 장 이동'),
+                  bullet('📜 클래식 모드: 장 전체를 이어진 글처럼 읽기'),
+                ]),
+                section('복사하는 법', [
+                  bullet('일반 모드: 절을 탭해서 선택 → 하단 바에서 복사'),
+                  bullet('클래식 모드: 원하는 부분을 꾹 눌러 드래그 → 복사'),
+                ]),
+                section('선택한 절로 할 수 있는 것', [
+                  bullet('복사 / 형광펜 / 보물 표시 / 메모 / 참조'),
+                  note('화면 하단 바에서 선택'),
+                ]),
+                section('관리', [
+                  bullet('⋯ 메뉴에서 북마크 / 형광펜 / 메모 목록 확인'),
+                ]),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text('닫기',
+                        style: TextStyle(
+                            color: primary,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Build ───────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
@@ -577,20 +743,6 @@ class _BibleReadPageState extends State<BibleReadPage>
             style: const TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         actions: [
-          // ── 절 탭 on/off (고정 위치: 첫 번째) ──
-          IconButton(
-            icon: Icon(
-              _verseTapEnabled
-                  ? Icons.touch_app_rounded
-                  : Icons.do_not_touch_rounded,
-              size: 20,
-              color: _verseTapEnabled
-                  ? primary
-                  : (isDark ? Colors.grey.shade500 : Colors.grey.shade400),
-            ),
-            tooltip: _verseTapEnabled ? '절 탭 끄기' : '절 탭 켜기',
-            onPressed: _toggleVerseTap,
-          ),
           // 폰트 축소 / 확대
           IconButton(
             icon: const Icon(Icons.text_decrease, size: 20),
@@ -602,30 +754,65 @@ class _BibleReadPageState extends State<BibleReadPage>
             tooltip: '글자 크게',
             onPressed: () => _changeFontSize(2),
           ),
-          // 클래식 모드 토글 (독립 버튼)
-          IconButton(
-            icon: Icon(
-              _classicMode
-                  ? Icons.format_list_numbered_rounded
-                  : Icons.menu_book_rounded,
-              size: 20,
-              color: _classicMode
-                  ? primary
-                  : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-            ),
-            tooltip: _classicMode ? '일반 모드로' : '클래식 모드로',
-            onPressed: () {
-              setState(() => _classicMode = !_classicMode);
-              _savePrefs();
-            },
-          ),
-          // 주석 (독립 버튼)
-          IconButton(
-            icon: Icon(Icons.comment_rounded,
-                size: 20,
-                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-            tooltip: '주석',
-            onPressed: _openCommentary,
+          // ⋯ 메뉴: 모드/주석/관리/도움말 통합
+          PopupMenuButton<_ReadMenuAction>(
+            tooltip: '더보기',
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            onSelected: _onMenuSelected,
+            itemBuilder: (_) => [
+              // 클래식 모드 (체크 표시)
+              CheckedPopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.classicMode,
+                checked: _classicMode,
+                child: Row(children: const [
+                  Icon(Icons.menu_book_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('클래식 모드'),
+                ]),
+              ),
+              PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.commentary,
+                child: Row(children: const [
+                  Icon(Icons.comment_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('주석 보기'),
+                ]),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.bookmarks,
+                child: Row(children: const [
+                  Icon(Icons.bookmark_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('북마크 관리'),
+                ]),
+              ),
+              PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.highlights,
+                child: Row(children: const [
+                  Icon(Icons.brush_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('형광펜 관리'),
+                ]),
+              ),
+              PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.memos,
+                child: Row(children: const [
+                  Icon(Icons.edit_note_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('메모 관리'),
+                ]),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.help,
+                child: Row(children: const [
+                  Icon(Icons.help_outline_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('본문 읽기 도움말'),
+                ]),
+              ),
+            ],
           ),
           const SizedBox(width: 4),
         ],
@@ -641,15 +828,50 @@ class _BibleReadPageState extends State<BibleReadPage>
               itemCount:     widget.totalChapters,
               physics:       const PageScrollPhysics(),
               itemBuilder: (_, pageIndex) {
-                final isCurrent = pageIndex + 1 == _currentChapter;
-                // verses 비었거나 로딩 중이면 스피너만 (빈 리스트 접근 방지)
-                final showLoading = isCurrent && (isLoading || verses.isEmpty);
+                final ch = pageIndex + 1;
+                final isCurrent = ch == _currentChapter;
+                // 페이지별 독립 데이터 조회 — 캐시 hit면 즉시 렌더
+                final List<String>? cached = _chapterCache[ch];
+                final List<String>? pageVerses = isCurrent
+                    ? (verses.isNotEmpty ? verses : cached)
+                    : cached;
+                // 이웃 페이지 캐시 miss → 백그라운드 로드 (fire-and-forget)
+                if (pageVerses == null && !isCurrent) {
+                  _fetchChapter(ch).then((_) {
+                    if (mounted) setState(() {});
+                  }).catchError((_) {});
+                }
+                final ready =
+                    pageVerses != null && pageVerses.isNotEmpty;
                 return GestureDetector(
-                  onTap: _clearSelection,
+                  onTap: isCurrent ? _clearSelection : null,
                   behavior: HitTestBehavior.opaque,
-                  child: showLoading
-                      ? const Center(child: CircularProgressIndicator())
-                      : _buildVerseList(isDark, textColor, primary),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOut,
+                    switchOutCurve: Curves.easeIn,
+                    child: !ready
+                        ? _VerseSkeleton(
+                            key: ValueKey('sk-$ch'),
+                            isDark: isDark,
+                            fontSize: _fontSize,
+                          )
+                        : (isCurrent
+                            ? KeyedSubtree(
+                                key: ValueKey('cur-$ch'),
+                                child: _buildVerseList(
+                                    isDark, textColor, primary),
+                              )
+                            : KeyedSubtree(
+                                key: ValueKey('nb-$ch'),
+                                child: _buildNeighborVerseList(
+                                    pageVerses,
+                                    ch,
+                                    isDark,
+                                    textColor,
+                                    primary),
+                              )),
+                  ),
                 );
               },
             ),
@@ -672,7 +894,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   sharedHighlightKey: _computeSharedHighlight(pruned),
                   anyMemo: pruned.any(_memoVerseNumbers.contains),
                   onClose: _clearSelection,
-                  onHighlight: _applyHighlight,
+                  onHighlight: _showHighlightModal,
                   onBookmark: _toggleBookmark,
                   onCopy: _copyVerse,
                   onMemo: _goToMemo,
@@ -708,6 +930,98 @@ class _BibleReadPageState extends State<BibleReadPage>
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  // ── 이웃 페이지 렌더 (스와이프 중 미리보기) ─────────────────
+  // 비인터랙티브 · 장식 없음 · 스냅 즉시 _buildVerseList로 교체됨
+  Widget _buildNeighborVerseList(
+    List<String> vs,
+    int chapter,
+    bool isDark,
+    Color textColor,
+    Color primary,
+  ) {
+    if (_classicMode) {
+      return IgnorePointer(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 130),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 20),
+                child: Text('$chapter장',
+                    style: TextStyle(
+                        fontSize: _fontSize * 1.1,
+                        fontWeight: FontWeight.bold,
+                        color: primary)),
+              ),
+              RichText(
+                text: TextSpan(
+                  style: TextStyle(
+                      fontSize: _fontSize, height: 2.0, color: textColor),
+                  children: List.generate(vs.length, (i) {
+                    final n = i + 1;
+                    return TextSpan(children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 3),
+                          child: Text('$n ',
+                              style: TextStyle(
+                                  fontSize: _fontSize * 0.6,
+                                  color: primary.withOpacity(0.7),
+                                  fontWeight: FontWeight.bold,
+                                  height: 1)),
+                        ),
+                      ),
+                      TextSpan(text: '${vs[i]} '),
+                    ]);
+                  }),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return IgnorePointer(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(
+            left: 20, right: 20, top: 12, bottom: 130),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(vs.length, (i) {
+            final n = i + 1;
+            return Padding(
+              padding: const EdgeInsets.only(
+                  right: 8, top: 10, bottom: 10),
+              child: RichText(
+                text: TextSpan(children: [
+                  TextSpan(
+                    text: '$n  ',
+                    style: TextStyle(
+                      fontSize: _fontSize * 0.7,
+                      color: Colors.grey.shade500,
+                      height: 1.9,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  TextSpan(
+                    text: vs[i],
+                    style: TextStyle(
+                      fontSize: _fontSize,
+                      height: 1.9,
+                      color: textColor,
+                    ),
+                  ),
+                ]),
+              ),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -757,6 +1071,8 @@ class _BibleReadPageState extends State<BibleReadPage>
           if (isSelected || hasMemo || isTarget) numColor = primary;
           else if (isBookmarked) numColor = treasureGold;
 
+          // 일반 모드는 탭=절 선택 단일 행동. 선택된 절은 하단 플로팅 바에서
+          // 복사/형광펜/북마크/메모/교차참조. 꾹 누르기 복사는 클래식 모드에서.
           return KeyedSubtree(
             key: key,
             child: GestureDetector(
@@ -780,6 +1096,9 @@ class _BibleReadPageState extends State<BibleReadPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
+                      // 일반 모드는 탭-선택 전용 → RichText (GestureDetector가
+                      // 탭 이벤트를 안정적으로 받도록). 꾹 눌러 복사는
+                      // 클래식 모드 SelectableText에서만 가능.
                       child: RichText(
                         text: TextSpan(children: [
                           TextSpan(
@@ -825,7 +1144,7 @@ extension _ClassicView on _BibleReadPageState {
     final bg = isDark ? const Color(0xFF1A2535) : const Color(0xFFFFF8F0);
 
     // 제목 줄 (장 번호)
-    final chapterTitle = '${widget.chapter}장';
+    final chapterTitle = '$_currentChapter장';
 
     return SingleChildScrollView(
       controller: _scrollController,
@@ -845,9 +1164,10 @@ extension _ClassicView on _BibleReadPageState {
               ),
             ),
           ),
-          // 본문: 절번호 인라인, 연속 텍스트
-          RichText(
-            text: TextSpan(
+          // 본문: 절번호 인라인, 연속 텍스트.
+          // 클래식 모드는 탭 선택 기능 없이 읽기 중심 → selection 항상 활성.
+          SelectableText.rich(
+            TextSpan(
               style: TextStyle(
                 fontSize: _fontSize,
                 height: 2.0,
@@ -877,8 +1197,124 @@ extension _ClassicView on _BibleReadPageState {
                 ]);
               }),
             ),
+            contextMenuBuilder: (ctx, state) =>
+                AdaptiveTextSelectionToolbar.editableText(
+              editableTextState: state,
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── 로딩 스켈레톤 (shimmer) ───────────────────────────────────
+class _VerseSkeleton extends StatefulWidget {
+  final bool isDark;
+  final double fontSize;
+  const _VerseSkeleton({
+    super.key,
+    required this.isDark,
+    required this.fontSize,
+  });
+
+  @override
+  State<_VerseSkeleton> createState() => _VerseSkeletonState();
+}
+
+class _VerseSkeletonState extends State<_VerseSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1300),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.isDark
+        ? Colors.white.withOpacity(0.08)
+        : Colors.black.withOpacity(0.06);
+    final highlight = widget.isDark
+        ? Colors.white.withOpacity(0.18)
+        : Colors.black.withOpacity(0.12);
+    final lineH = widget.fontSize * 1.4;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(left: 20, right: 20, top: 12, bottom: 130),
+      physics: const NeverScrollableScrollPhysics(),
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (_, __) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: List.generate(12, (i) {
+              // 줄마다 길이가 다르도록 (자연스러움)
+              final widths = const [0.95, 0.82, 0.72, 0.90, 0.60, 0.88, 0.78];
+              final wFactor1 = widths[i % widths.length];
+              final wFactor2 = widths[(i + 3) % widths.length];
+
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _shimmerBar(
+                      widthFactor: wFactor1,
+                      height: lineH * 0.55,
+                      base: base,
+                      highlight: highlight,
+                    ),
+                    const SizedBox(height: 6),
+                    _shimmerBar(
+                      widthFactor: wFactor2,
+                      height: lineH * 0.55,
+                      base: base,
+                      highlight: highlight,
+                    ),
+                  ],
+                ),
+              );
+            }),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _shimmerBar({
+    required double widthFactor,
+    required double height,
+    required Color base,
+    required Color highlight,
+  }) {
+    // Gradient stops 이동으로 shimmer 효과
+    final t = _ctrl.value;
+    return FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: widthFactor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4),
+          gradient: LinearGradient(
+            begin: Alignment(-1 + t * 2, 0),
+            end: Alignment(1 + t * 2, 0),
+            colors: [base, highlight, base],
+            stops: const [0.0, 0.5, 1.0],
+          ),
+        ),
       ),
     );
   }
@@ -986,19 +1422,19 @@ const Map<String, String> _hlMeaning = {
   'orange': '기도',
 };
 
-// ── 절 액션바 (다중 선택 지원) ────────────────────────────────
+// ── 절 액션바 (한 줄 심플 바) ────────────────────────────────
 class _VerseActionBar extends StatelessWidget {
   final List<VerseRef> verseRefs;
   final bool           isDark;
   final bool           allBookmarked;
   final String?        sharedHighlightKey; // 모두 동일 색이면 그 키, 아니면 null
   final bool           anyMemo;
-  final VoidCallback         onClose;
-  final ValueChanged<String> onHighlight;
-  final VoidCallback         onBookmark;
-  final VoidCallback         onCopy;
-  final VoidCallback         onMemo;
-  final VoidCallback         onCrossRef;
+  final VoidCallback onClose;
+  final VoidCallback onHighlight; // 색 선택 모달 열기
+  final VoidCallback onBookmark;
+  final VoidCallback onCopy;
+  final VoidCallback onMemo;
+  final VoidCallback onCrossRef;
 
   const _VerseActionBar({
     required this.verseRefs, required this.isDark,
@@ -1009,200 +1445,289 @@ class _VerseActionBar extends StatelessWidget {
     required this.onCrossRef,
   });
 
-  // 범위 라벨: 단일 "창세기 1:3", 다중 "창세기 1:3-7"
+  // 범위 라벨: 단일 "창세기 1:3", 다중 "창세기 1:3-7 · 5절"
   String get _rangeLabel {
     if (verseRefs.isEmpty) return '';
     final first = verseRefs.first;
     if (verseRefs.length == 1) return first.label;
     final last = verseRefs.last;
-    return '${first.bookName} ${first.chapter}:${first.verse}-${last.verse}';
+    return '${first.bookName} ${first.chapter}:${first.verse}-${last.verse} · ${verseRefs.length}절';
   }
 
   @override
   Widget build(BuildContext context) {
-    final bg      = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final text    = isDark ? Colors.white : Colors.black;
-    final sub     = const Color(0xFF8E8E93);
-    final div     = isDark ? const Color(0xFF38383A) : const Color(0xFFE8E8E8);
+    // 양피지 톤 팔레트:
+    //   라이트 = 흰색 (본문 #FFF8F0이 이미 크림이라 바까지 크림이면 둔탁)
+    //   다크   = 딥오션 카드 #1B2D3F (테마 공용)
+    final bg = isDark
+        ? const Color(0xFF1B2D3F)
+        : Colors.white;
+    final topBorder = isDark
+        ? const Color(0xFF2A3F52)
+        : const Color(0xFFE8DFC5);
+    final labelColor = isDark
+        ? const Color(0xFFC9A84C) // 골드
+        : const Color(0xFF1B4F72); // 네이비
+    final sub = isDark
+        ? const Color(0xFF7A90A4)
+        : const Color(0xFF8E8E93);
     final primary = Theme.of(context).colorScheme.primary;
-    final count   = verseRefs.length;
+    const treasureGold = Color(0xFFC9A84C);
+    final count = verseRefs.length;
+    final canCrossRef = count == 1;
+
+    // 형광펜 아이콘 색 힌트: 공유색 있으면 그 색, 없으면 null → 기본색
+    final highlightTint = sharedHighlightKey != null
+        ? HighlightColor.fromKey(sharedHighlightKey!).color
+        : null;
 
     return Container(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        border: Border(top: BorderSide(color: topBorder, width: 0.8)),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black45 : Colors.black.withOpacity(0.12),
-            blurRadius: 16, offset: const Offset(0, -4),
+            color: isDark ? Colors.black45 : Colors.black.withOpacity(0.08),
+            blurRadius: 14,
+            offset: const Offset(0, -3),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 36, height: 4,
-              decoration: BoxDecoration(
-                  color: sub.withOpacity(0.4), borderRadius: BorderRadius.circular(2)),
-            ),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_rangeLabel,
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: text),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 2),
-                        Text('$count절 선택됨',
-                            style: TextStyle(fontSize: 11, color: primary,
-                                fontWeight: FontWeight.w600)),
-                      ],
-                    ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+          child: Row(
+            children: [
+              // 범위 라벨 (1절: "창 1:3" / 다중: "창 1:3-7 · 5절")
+              Expanded(
+                child: Text(
+                  _rangeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: labelColor,
                   ),
-                  const SizedBox(width: 8),
-                  _TopBtn(
-                    icon: Icons.hub_rounded,
-                    label: '참조',
+                ),
+              ),
+              const SizedBox(width: 6),
+              _BarIconBtn(
+                icon: Icons.copy_rounded,
+                tooltip: '복사',
+                isDark: isDark,
+                onTap: onCopy,
+              ),
+              _BarIconBtn(
+                icon: Icons.format_color_fill_rounded,
+                tooltip: '형광펜',
+                isDark: isDark,
+                iconColor: highlightTint,
+                onTap: onHighlight,
+              ),
+              _BarIconBtn(
+                icon: allBookmarked
+                    ? Icons.diamond
+                    : Icons.diamond_outlined,
+                tooltip: allBookmarked ? '보물 해제' : '보물 표시',
+                isDark: isDark,
+                iconColor: allBookmarked ? treasureGold : null,
+                onTap: onBookmark,
+              ),
+              _BarIconBtn(
+                icon: anyMemo
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined,
+                tooltip: anyMemo ? '메모 수정' : '메모',
+                isDark: isDark,
+                iconColor: anyMemo ? primary : null,
+                onTap: onMemo,
+              ),
+              _BarIconBtn(
+                icon: Icons.account_tree_outlined,
+                tooltip: canCrossRef
+                    ? '참조'
+                    : '한 절만 선택하면 참조를 볼 수 있어요',
+                isDark: isDark,
+                disabled: !canCrossRef,
+                onTap: onCrossRef,
+              ),
+              // ✕ 닫기 (선택 해제) — 다른 아이콘과 동일한 플랫 스타일.
+              // secondary action이므로 색은 sub gray로 톤 다운.
+              _BarIconBtn(
+                icon: Icons.close_rounded,
+                tooltip: '선택 해제',
+                isDark: isDark,
+                iconColor: sub,
+                onTap: onClose,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 바 내부 단일 아이콘 버튼 ─────────────────────────────────
+class _BarIconBtn extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool isDark;
+  final bool disabled;
+  final Color? iconColor; // null이면 테마 기본
+  final VoidCallback onTap;
+
+  const _BarIconBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.isDark,
+    required this.onTap,
+    this.disabled = false,
+    this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // 양피지 톤 바에 어울리는 기본 아이콘 색
+    //   라이트 = 네이비 / 다크 = 골드
+    final defaultColor = isDark
+        ? const Color(0xFFC9A84C)
+        : const Color(0xFF1B4F72);
+    final color = disabled
+        ? defaultColor.withOpacity(0.28)
+        : (iconColor ?? defaultColor);
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        icon: Icon(icon, size: 22, color: color),
+        onPressed: disabled ? null : onTap,
+        splashRadius: 22,
+      ),
+    );
+  }
+}
+
+// ── 형광펜 색 선택 모달 ──────────────────────────────────────
+class _HighlightModal extends StatelessWidget {
+  final String? sharedKey; // 공유색 (없으면 null)
+  final bool isDark;
+  final ValueChanged<String> onPick;
+  final VoidCallback? onClear; // null이면 지우기 비활성
+
+  const _HighlightModal({
+    required this.sharedKey,
+    required this.isDark,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // 양피지 톤 모달 배경 — 라이트는 본문보다 진한 크림, 다크는 테마 카드
+    final bg = isDark
+        ? const Color(0xFF1B2D3F)
+        : const Color(0xFFFDF7E8);
+    final text = isDark
+        ? const Color(0xFFE8E3D8)
+        : const Color(0xFF1A1A1A);
+    final sub = isDark
+        ? const Color(0xFF7A90A4)
+        : const Color(0xFF8E8E93);
+    // 모달 타이틀 아이콘/텍스트 강조: 라이트 네이비 / 다크 골드
+    final accent = isDark
+        ? const Color(0xFFC9A84C)
+        : const Color(0xFF1B4F72);
+    final canClear = onClear != null;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // drag handle
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: sub.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                Icon(Icons.format_color_fill_rounded,
+                    size: 18, color: accent),
+                const SizedBox(width: 8),
+                Text('형광펜',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: text)),
+              ]),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 지우기 버튼
+                  _ClearBtn(
                     isDark: isDark,
-                    onTap: onCrossRef,
-                    disabled: count != 1,
-                    disabledTooltip:
-                        '한 절만 선택하면 교차참조를 볼 수 있어요',
+                    enabled: canClear,
+                    onTap: canClear ? onClear! : () {},
                   ),
                   const SizedBox(width: 6),
-                  _TopBtn(icon: Icons.copy_rounded, label: '복사',
-                      isDark: isDark, onTap: onCopy),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: onClose,
-                    child: Container(
-                      width: 30, height: 30,
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF3A3A3C) : Colors.grey.shade200,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.close_rounded, size: 16, color: sub),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Divider(height: 1, color: div),
-            const SizedBox(height: 12),
-            // ── 형광펜 섹션 (말씀 표시하기) ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Icon(Icons.format_color_fill_rounded, size: 13, color: primary),
-                  const SizedBox(width: 6),
-                  Text('말씀 표시',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: text.withOpacity(0.8),
-                          letterSpacing: 0.2)),
-                  const SizedBox(width: 8),
-                  if (sharedHighlightKey != null)
-                    Expanded(
-                      child: Text(
-                        _hlMeaning[sharedHighlightKey!] ?? '',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: primary,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Row(
-                children: [
-                  // 지우기 버튼 (현재 표시를 제거)
-                  GestureDetector(
-                    onTap: sharedHighlightKey != null
-                        ? () => onHighlight(sharedHighlightKey!)
-                        : null,
-                    child: Container(
-                      width: 40, height: 40,
-                      margin: const EdgeInsets.only(right: 10),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF2C2C2E)
-                            : Colors.grey.shade100,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: sharedHighlightKey != null
-                              ? sub.withOpacity(0.5)
-                              : Colors.transparent,
-                          width: 1,
-                        ),
-                      ),
-                      child: Icon(Icons.format_color_reset_rounded,
-                          size: 18,
-                          color: sharedHighlightKey != null
-                              ? sub
-                              : sub.withOpacity(0.3)),
-                    ),
-                  ),
-                  // 색 + 용도 라벨
+                  // 색상 목록
                   ...HighlightColor.values.map((hc) {
-                    final sel = sharedHighlightKey == hc.key;
+                    final sel = sharedKey == hc.key;
                     final meaning = _hlMeaning[hc.key] ?? '';
                     return Expanded(
                       child: GestureDetector(
-                        onTap: () => onHighlight(hc.key),
+                        onTap: () => onPick(hc.key),
                         behavior: HitTestBehavior.opaque,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 160),
-                              width: sel ? 34 : 28,
-                              height: sel ? 34 : 28,
+                              width: sel ? 38 : 32,
+                              height: sel ? 38 : 32,
                               decoration: BoxDecoration(
                                 color: hc.color,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: sel ? primary : Colors.transparent,
+                                  color: sel
+                                      ? accent
+                                      : Colors.transparent,
                                   width: 2.5,
                                 ),
                                 boxShadow: sel
                                     ? [
                                         BoxShadow(
-                                            color: hc.color.withOpacity(0.55),
-                                            blurRadius: 8),
+                                          color: hc.color.withOpacity(0.55),
+                                          blurRadius: 8,
+                                        ),
                                       ]
                                     : null,
                               ),
                               child: sel
                                   ? const Icon(Icons.check_rounded,
-                                      size: 14, color: Colors.black54)
+                                      size: 16, color: Colors.black54)
                                   : null,
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 6),
                             Text(meaning,
                                 style: TextStyle(
-                                    fontSize: 10,
-                                    color: sel ? primary : sub,
+                                    fontSize: 11,
+                                    color: sel ? accent : sub,
                                     fontWeight: sel
                                         ? FontWeight.w700
                                         : FontWeight.w500)),
@@ -1213,44 +1738,62 @@ class _VerseActionBar extends StatelessWidget {
                   }),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-            Divider(height: 1, color: div),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _ActionBtn(
-                    icon: Icons.edit_note_rounded,
-                    label: anyMemo ? '노트 수정' : '노트',
-                    isDark: isDark, isActive: anyMemo, onTap: onMemo,
-                  ),
-                  const SizedBox(width: 10),
-                  // 북마크 = 보물 표시. 라이트·다크 모두 골드로 통일
-                  _ActionBtn(
-                    icon: allBookmarked
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_outline_rounded,
-                    label: allBookmarked ? '보물 해제' : '보물 표시',
-                    isDark: isDark,
-                    isActive: allBookmarked,
-                    activeColor: const Color(0xFFC9A84C),
-                    onTap: onBookmark,
-                  ),
-                  const SizedBox(width: 10),
-                  _ActionBtn(
-                    icon: Icons.deselect_rounded,
-                    label: '전체 해제',
-                    isDark: isDark, isActive: false,
-                    onTap: onClose,
-                  ),
-                ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClearBtn extends StatelessWidget {
+  final bool isDark;
+  final bool enabled;
+  final VoidCallback onTap;
+  const _ClearBtn({
+    required this.isDark,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = isDark
+        ? const Color(0xFF7A90A4)
+        : const Color(0xFF8E8E93);
+    // 활성 시 산호 톤 외곽선 — "지우기" 액션의 경고적 느낌.
+    const coral = Color(0xFFC9583C);
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF2A3F52)
+                  : const Color(0xFFF5EDD6),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: enabled ? coral : Colors.transparent,
+                width: enabled ? 1.4 : 1,
               ),
             ),
-            const SizedBox(height: 12),
-          ],
-        ),
+            child: Icon(
+              Icons.format_color_reset_rounded,
+              size: 18,
+              color: enabled ? coral : sub.withOpacity(0.3),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text('지우기',
+              style: TextStyle(
+                  fontSize: 11,
+                  color: enabled ? coral : sub.withOpacity(0.4),
+                  fontWeight: FontWeight.w500)),
+        ],
       ),
     );
   }
@@ -1373,89 +1916,6 @@ class _MemoSelectorSheet extends StatelessWidget {
 }
 
 // ── 작은 위젯들 ───────────────────────────────────────────────
-class _TopBtn extends StatelessWidget {
-  final IconData icon; final String label;
-  final bool isDark;   final VoidCallback onTap;
-  final bool disabled;
-  final String? disabledTooltip;
-  const _TopBtn({
-    required this.icon, required this.label,
-    required this.isDark, required this.onTap,
-    this.disabled = false,
-    this.disabledTooltip,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final base = const Color(0xFF8E8E93);
-    final color = disabled ? base.withOpacity(0.35) : base;
-    final bgBase = isDark ? const Color(0xFF3A3A3C) : Colors.grey.shade100;
-    final bg = disabled ? bgBase.withOpacity(0.5) : bgBase;
-
-    final body = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 14, color: color),
-        const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 13, color: color)),
-      ]),
-    );
-
-    if (disabled) {
-      final tip = disabledTooltip;
-      final wrapped = GestureDetector(
-        onTap: tip == null ? null : () {
-          ScaffoldMessenger.of(context).clearSnackBars();
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(tip),
-            duration: const Duration(seconds: 2),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-          ));
-        },
-        child: body,
-      );
-      return tip == null ? wrapped : Tooltip(message: tip, child: wrapped);
-    }
-    return GestureDetector(onTap: onTap, child: body);
-  }
-}
-
-class _ActionBtn extends StatelessWidget {
-  final IconData icon; final String label;
-  final bool isDark;   final bool isActive;
-  final Color? activeColor; final VoidCallback onTap;
-  const _ActionBtn({required this.icon, required this.label,
-      required this.isDark, required this.isActive,
-      this.activeColor, required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    final color   = isActive ? (activeColor ?? primary) : const Color(0xFF8E8E93);
-    final bg      = isActive
-        ? (activeColor ?? primary).withOpacity(0.1)
-        : (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade100);
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color)),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
 class _SelectorItem extends StatelessWidget {
   final IconData icon; final String label;
   final Color color;   final VoidCallback onTap;
@@ -1491,7 +1951,9 @@ class _BiblePickerSheet extends StatefulWidget {
 }
 
 class _BiblePickerSheetState extends State<_BiblePickerSheet>
-    with SingleTickerProviderStateMixin {
+    // TabController 재생성을 위해 여러 ticker 허용 mixin 사용
+    // (이전 controller는 addPostFrameCallback에서 dispose → ticker 누수 방지)
+    with TickerProviderStateMixin {
 
   late TabController _tab;
   Map<String, dynamic>? _selectedBook;
@@ -1523,8 +1985,12 @@ class _BiblePickerSheetState extends State<_BiblePickerSheet>
   void _toggleVerseTab() {
     final cur = _tab.index;
     final old = _tab;
-    setState(() => _showVerseTab = !_showVerseTab);
-    _initTab(initialIndex: cur.clamp(0, _showVerseTab ? 2 : 1));
+    // _showVerseTab 변경과 _tab 재생성을 한 setState 블록 안에서 원자적으로
+    // → rebuild 시점에 tabs 개수와 controller.length가 항상 일치 (RangeError 방지)
+    setState(() {
+      _showVerseTab = !_showVerseTab;
+      _initTab(initialIndex: cur.clamp(0, _showVerseTab ? 2 : 1));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
@@ -1830,4 +2296,14 @@ class _BibleEmptyHint extends StatelessWidget {
           color: isDark ? Colors.grey.shade500 : Colors.grey.shade400)),
     ]),
   );
+}
+
+// ── ⋯ AppBar 메뉴 액션 ────────────────────────────────────────
+enum _ReadMenuAction {
+  classicMode,
+  commentary,
+  bookmarks,
+  highlights,
+  memos,
+  help,
 }

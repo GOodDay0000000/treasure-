@@ -1024,7 +1024,9 @@ class _BookPickerSheet extends StatefulWidget {
 }
 
 class _BookPickerSheetState extends State<_BookPickerSheet>
-    with SingleTickerProviderStateMixin {
+    // TabController 재생성을 위해 여러 ticker 허용 mixin 사용
+    // (이전 controller는 addPostFrameCallback에서 dispose → ticker 누수 방지)
+    with TickerProviderStateMixin {
   late TabController      _tab;
   Map<String, dynamic>?   _selectedBook;
   int?                    _selectedChapter;
@@ -1055,8 +1057,12 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
   void _toggleVerseTab() {
     final cur = _tab.index;
     final old = _tab;
-    setState(() => _showVerseTab = !_showVerseTab);
-    _initTab(idx: cur.clamp(0, _showVerseTab ? 2 : 1));
+    // _showVerseTab 변경과 _tab 재생성을 한 setState 블록 안에서 원자적으로
+    // → rebuild 시점에 tabs 개수와 controller.length가 항상 일치 (RangeError 방지)
+    setState(() {
+      _showVerseTab = !_showVerseTab;
+      _initTab(idx: cur.clamp(0, _showVerseTab ? 2 : 1));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 

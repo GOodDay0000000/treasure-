@@ -756,35 +756,201 @@ class _VoyagerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Text(
-                isMax
-                    ? '최고 등급입니다 — 방주에 도달했어요'
-                    : '다음 등급 ${next!.emoji} ${next.name}까지 $remain EXP',
-                style: TextStyle(fontSize: 11, color: sub),
+          Text(
+            isMax
+                ? '최고 등급입니다 — 방주에 도달했어요'
+                : '다음 등급 ${next!.emoji} ${next.name}까지 $remain EXP',
+            style: TextStyle(fontSize: 11, color: sub),
+          ),
+          const SizedBox(height: 16),
+          Divider(
+              height: 1,
+              color: isDark
+                  ? const Color(0xFF2C3E50)
+                  : const Color(0xFFE5E5EA)),
+          const SizedBox(height: 14),
+          _GradeRoadmap(
+            currentExp: exp,
+            isDark: isDark,
+            text: text,
+            sub: sub,
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              onTap: onReset,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.refresh_rounded, size: 12, color: sub),
+                    const SizedBox(width: 2),
+                    Text('⚠️ 항해 초기화',
+                        style: TextStyle(fontSize: 10, color: sub)),
+                  ],
+                ),
               ),
-              const Spacer(),
-              GestureDetector(
-                onTap: onReset,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── 등급 로드맵 ──────────────────────────────────────────────
+class _GradeRoadmap extends StatelessWidget {
+  final int currentExp;
+  final bool isDark;
+  final Color text;
+  final Color sub;
+  const _GradeRoadmap({
+    required this.currentExp,
+    required this.isDark,
+    required this.text,
+    required this.sub,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const gold = Color(0xFFC9A84C);
+    final grades = VoyagerGrade.all;
+    final currentIdx =
+        VoyagerGrade.all.indexOf(VoyagerGrade.fromExp(currentExp));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(grades.length, (i) {
+        final g = grades[i];
+        final done = currentExp >= g.minExp;
+        final current = i == currentIdx;
+        final isLast = i == grades.length - 1;
+
+        final activeColor = done ? gold : (isDark ? Colors.white24 : Colors.black26);
+        final labelColor = current
+            ? gold
+            : (done ? text : sub);
+        final bg = current
+            ? gold.withOpacity(0.12)
+            : Colors.transparent;
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 좌측 마커 + 점선
+              SizedBox(
+                width: 22,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      margin: const EdgeInsets.only(top: 8),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: current ? gold : Colors.transparent,
+                        border: Border.all(
+                          color: activeColor,
+                          width: current ? 2.5 : 2,
+                        ),
+                      ),
+                      child: done && !current
+                          ? const Icon(Icons.check_rounded,
+                              size: 12, color: gold)
+                          : null,
+                    ),
+                    if (!isLast)
+                      Expanded(
+                        child: _DashedLine(
+                          color: done
+                              ? gold.withOpacity(0.7)
+                              : (isDark
+                                  ? Colors.white24
+                                  : Colors.black12),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              // 라벨
+              Expanded(
+                child: Container(
+                  margin: EdgeInsets.only(bottom: isLast ? 0 : 6),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: current ? gold : Colors.transparent,
+                      width: current ? 1.5 : 0,
+                    ),
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.refresh_rounded,
-                          size: 12, color: sub),
-                      const SizedBox(width: 2),
-                      Text('항해 초기화',
+                      Text(g.emoji,
+                          style: const TextStyle(fontSize: 18)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          g.name,
                           style: TextStyle(
-                              fontSize: 10, color: sub)),
+                              fontSize: 13,
+                              fontWeight: current
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: labelColor),
+                        ),
+                      ),
+                      Text(
+                        '${g.minExp}',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: labelColor,
+                            fontWeight: done
+                                ? FontWeight.w700
+                                : FontWeight.w500),
+                      ),
                     ],
                   ),
                 ),
               ),
             ],
           ),
-        ],
-      ),
+        );
+      }),
+    );
+  }
+}
+
+class _DashedLine extends StatelessWidget {
+  final Color color;
+  const _DashedLine({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (_, c) {
+        final h = c.maxHeight;
+        const dash = 3.0;
+        const gap = 3.0;
+        final count = (h / (dash + gap)).floor();
+        return SizedBox(
+          width: 2,
+          height: h,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(count, (_) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: gap / 2),
+              child: Container(width: 2, height: dash, color: color),
+            )),
+          ),
+        );
+      },
     );
   }
 }

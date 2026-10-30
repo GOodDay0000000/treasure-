@@ -1,18 +1,33 @@
 // lib/main.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
+import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'pages/splash_page.dart';
 import 'l10n/app_strings.dart';
+import 'router/map_routes.dart';
 import 'services/bookmark_service.dart';
+import 'services/cross_reference_service.dart';
 import 'services/highlight_service.dart';
 import 'services/memo_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 앱 기본은 세로 고정. 풀스크린 보물지도 등 필요한 페이지만 LandscapeMixin으로
+  // 일시 전환. 페이지 dispose 시 이 값으로 복귀됨.
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.portraitUp,
+  ]);
+
+  // FOUT 방지: google_fonts 런타임 페치 차단
+  // → GoogleFonts.dancingScript() 호출이 pubspec.yaml에 번들된
+  //   assets/fonts/DancingScript-*.ttf를 즉시 사용
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   await Hive.initFlutter();
   await BookmarkService.init();
@@ -24,6 +39,12 @@ void main() async {
 
   // 언어 초기화
   await AppLocale.instance.load();
+
+  // 무거운 JSON 백그라운드 프리로드 (fire-and-forget).
+  // rootBundle은 main isolate 전용이라 compute()로 옮길 수 없으므로
+  // UI 프레임 시작 후 비동기로 로드만 시작해 첫 접근 지연을 줄인다.
+  // ignore: discarded_futures
+  CrossReferenceService().preload();
 
   runApp(BibleApp(initialDarkMode: isDark));
 }
@@ -203,6 +224,8 @@ class _BibleAppState extends State<BibleApp> {
         ),
       ),
       home: const SplashPage(),
+      // 보물지도 V2 라우팅 (지역/여정 페이지 라우트).
+      onGenerateRoute: mapOnGenerateRoute,
     );
   }
 }

@@ -63,6 +63,23 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.4.0
+
+# ── 네이티브 스플래시 설정 ────────────────────────────────────
+# 변경 후 실행: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#F7F9FC"
+  color_dark: "#0D1B2A"
+  image: assets/images/splash_light.png
+  image_dark: assets/images/splash_dark.png
+  android_12:
+    image: assets/images/splash_light.png
+    image_dark: assets/images/splash_dark.png
+    color: "#F7F9FC"
+    color_dark: "#0D1B2A"
+  android: true
+  ios: true
+  web: false
 
 
 # For information on the generic Dart part of this file, see the
@@ -80,6 +97,16 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # ── 번들 폰트 ─────────────────────────────────────────────
+  # google_fonts 런타임 페치를 차단하고 이 자산을 사용 (main.dart의
+  # GoogleFonts.config.allowRuntimeFetching = false와 세트)
+  fonts:
+    - family: Dancing Script
+      fonts:
+        - asset: assets/fonts/DancingScript-Regular.ttf
+        - asset: assets/fonts/DancingScript-Bold.ttf
+          weight: 700
 
   assets:
     - assets/bible/krv/genesis/
@@ -228,9 +255,13 @@ flutter:
     - assets/bible/kjv/
     - assets/bible/chiun/
     - assets/bible/chisb/
-    - assets/images/bible_map.png
     - assets/images/splash_dark.png
     - assets/images/splash_light.png
+    # 옛 보물지도 (Phase 1-2 마무리 시 _archive로 이동 예정)
+    - assets/images/treasure_map_main.png
+    - assets/images/canaan_detail.png
+    # 신규 11장 양피지 지도
+    - assets/images/maps/
 
 
 

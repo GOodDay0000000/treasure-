@@ -10,7 +10,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/bible_timeline.dart';
 import '../data/map_regions.dart';
@@ -76,8 +75,10 @@ class _LabPageState extends State<LabPage> {
           children: [
             Icon(Icons.science_rounded, size: 20, color: primary),
             const SizedBox(width: 8),
+            // 한글 타이틀은 시스템 한글 폰트 사용
+            // (DancingScript는 라틴 글리프만 있어 한글에 부적합)
             Text('연구소',
-                style: GoogleFonts.dancingScript(
+                style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
                     color: primary)),
@@ -1019,8 +1020,8 @@ class _RegionSheet extends StatelessWidget {
               child: ElevatedButton.icon(
                 onPressed: () {
                   Navigator.pop(context);
-                  // MainNavigationPage의 보물지도 탭(index=1)으로 전환
-                  MainNavigationPage.of(context)?.goToTab(1);
+                  // MainNavigationPage의 보물지도 탭(index=2)으로 전환
+                  MainNavigationPage.of(context)?.goToTab(2);
                 },
                 icon: const Icon(Icons.map_rounded, size: 18),
                 label: const Text('보물지도에서 보기',
@@ -1327,10 +1328,14 @@ class _Stat {
       );
 }
 
-Future<List<_Stat>> _loadStats() async {
-  final raw = await rootBundle.loadString('assets/data/bible_stats.json');
-  final list = jsonDecode(raw) as List;
-  return list.map((e) => _Stat.fromJson(e as Map<String, dynamic>)).toList();
+// 메모리 캐시 — 한 번 로드하면 앱이 살아있는 동안 재사용
+Future<List<_Stat>>? _statsCache;
+Future<List<_Stat>> _loadStats() {
+  return _statsCache ??= () async {
+    final raw = await rootBundle.loadString('assets/data/bible_stats.json');
+    final list = jsonDecode(raw) as List;
+    return list.map((e) => _Stat.fromJson(e as Map<String, dynamic>)).toList();
+  }();
 }
 
 class _StatCard extends StatelessWidget {
@@ -1579,12 +1584,15 @@ class _Topic {
       );
 }
 
-Future<List<_Topic>> _loadTopics() async {
-  final raw = await rootBundle.loadString('assets/data/topics.json');
-  final obj = jsonDecode(raw) as Map<String, dynamic>;
-  return obj.entries
-      .map((e) => _Topic.fromJson(e.key, e.value as Map<String, dynamic>))
-      .toList();
+Future<List<_Topic>>? _topicsCache;
+Future<List<_Topic>> _loadTopics() {
+  return _topicsCache ??= () async {
+    final raw = await rootBundle.loadString('assets/data/topics.json');
+    final obj = jsonDecode(raw) as Map<String, dynamic>;
+    return obj.entries
+        .map((e) => _Topic.fromJson(e.key, e.value as Map<String, dynamic>))
+        .toList();
+  }();
 }
 
 class _TopicChip extends StatelessWidget {
@@ -1906,12 +1914,15 @@ class _BackgroundItem {
       );
 }
 
-Future<List<_BackgroundItem>> _loadBackground() async {
-  final raw = await rootBundle.loadString('assets/data/background.json');
-  final list = jsonDecode(raw) as List;
-  return list
-      .map((e) => _BackgroundItem.fromJson(e as Map<String, dynamic>))
-      .toList();
+Future<List<_BackgroundItem>>? _backgroundCache;
+Future<List<_BackgroundItem>> _loadBackground() {
+  return _backgroundCache ??= () async {
+    final raw = await rootBundle.loadString('assets/data/background.json');
+    final list = jsonDecode(raw) as List;
+    return list
+        .map((e) => _BackgroundItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }();
 }
 
 class _BackgroundCard extends StatelessWidget {

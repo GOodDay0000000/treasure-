@@ -40,6 +40,10 @@ class CrossReferenceService {
   Map<String, List<String>>? _index;
   bool _loading = false;
 
+  /// 앱 시작 시 fire-and-forget으로 호출 가능 (main isolate 백그라운드 로드).
+  /// 이미 로드됐거나 로드 중이면 즉시 반환.
+  Future<void> preload() => _ensureLoaded();
+
   Future<void> _ensureLoaded() async {
     if (_index != null) return;
     // 동시 호출 시 한 번만 로드
