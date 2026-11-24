@@ -1,11 +1,9 @@
 // lib/pages/lab_page.dart
 //
 // 사전 탭 — 단어·정보를 찾아보는 곳 (옛 연구소)
-// 상단 통합 검색: 66권 · 원어 사전 · 주제 · 배경 백과 · 연대기 · 통계를 한 번에 검색
-// 검색어가 없을 때 섹션 순서: 66권 → 원어 사전 → 타임라인 → 통계 → 주제별 탐구 → 배경 백과
-//
-// 각 섹션: [제목 · 더 알아보기 →] / 미리보기 카드·칩 2~3개
-//         '더 알아보기'는 전체 목록 시트로 확장
+// 대화형 검색: 하단 입력창에 물으면 내 질문 말풍선 + 대표 결과 카드 + 관련 결과가 쌓인다.
+//   검색 대상: 66권 · 주제 · 배경 백과 · 원어 사전(H/G 번호 포함) · 연대기 · 통계
+// 첫 화면: 안내 + 추천 검색어 + 둘러보기(분류별 전체 목록)
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -31,9 +29,9 @@ class LabPage extends StatefulWidget {
 class _LabPageState extends State<LabPage> {
   String _version = kDefaultVersion;
 
-  final _searchCtrl = TextEditingController();
-  String _query = '';
-  Future<List<_SearchGroup>>? _searchFuture;
+  final _inputCtrl  = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  final List<_Turn> _turns = [];
 
   @override
   void initState() {
@@ -43,7 +41,8 @@ class _LabPageState extends State<LabPage> {
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    _inputCtrl.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
@@ -57,8 +56,8 @@ class _LabPageState extends State<LabPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC);
+    final isDark  = Theme.of(context).brightness == Brightness.dark;
+    final bg      = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC);
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
@@ -66,6 +65,7 @@ class _LabPageState extends State<LabPage> {
       appBar: AppBar(
         backgroundColor: bg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
         centerTitle: true,
         title: Row(
@@ -83,6 +83,12 @@ class _LabPageState extends State<LabPage> {
           ],
         ),
         actions: [
+          if (_turns.isNotEmpty)
+            IconButton(
+              tooltip: '처음으로',
+              icon: Icon(Icons.refresh_rounded, color: primary, size: 24),
+              onPressed: () => setState(_turns.clear),
+            ),
           IconButton(
             tooltip: '노트',
             icon: Icon(Icons.edit_note_rounded, color: primary, size: 24),
@@ -93,365 +99,392 @@ class _LabPageState extends State<LabPage> {
         ],
       ),
       body: Column(children: [
-        _searchField(isDark, primary),
-        Expanded(child: _query.trim().isNotEmpty
-            ? _searchResults(isDark, primary)
-            : RefreshIndicator(
-        onRefresh: _loadLast,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-          children: [
-            _section(
-              icon: Icons.auto_stories_rounded,
-              title: '성경 66권',
-              subtitle: '구약 39 · 신약 27',
-              onMore: null,
-              child: _LabCard(
-                icon: Icons.menu_book_rounded,
-                title: '모든 책 탐색',
-                subtitle: '저자·연대·핵심 구절·요약',
-                isDark: isDark,
-                accent: primary,
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const BookInfoPage())),
-              ),
-            ),
-
-            _section(
-              icon: Icons.translate_rounded,
-              title: '원어 사전',
-              subtitle: '히브리어·헬라어·알파벳',
-              onMore: null,
-              child: _LabCard(
-                icon: Icons.language_rounded,
-                title: '사전 + 알파벳 학습',
-                subtitle: 'Strong\'s 번호 검색',
-                isDark: isDark,
-                accent: primary,
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const DictionaryPage())),
-              ),
-            ),
-
-            _section(
-              icon: Icons.timeline_rounded,
-              title: '성경 타임라인',
-              subtitle: 'BC 2166 ~ AD 90',
-              onMore: _openAllTimeline,
-              child: SizedBox(
-                height: 220,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  physics: const ClampingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  itemCount: 3,
-                  itemBuilder: (_, i) => _TimelineCard(
-                    event: bibleTimeline[i],
-                    isDark: isDark,
-                    primary: primary,
-                  ),
-                ),
-              ),
-            ),
-
-            _section(
-              icon: Icons.bar_chart_rounded,
-              title: '성경 통계',
-              subtitle: '재밌는 숫자들',
-              onMore: _openAllStats,
-              child: FutureBuilder<List<_Stat>>(
-                future: _loadStats(),
-                builder: (_, snap) {
-                  if (!snap.hasData) {
-                    return const SizedBox(
-                      height: 120,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  final stats = snap.data!.take(3).toList();
-                  return Column(
-                    children: stats
-                        .map((s) => Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: _StatCard(
-                                stat: s,
-                                isDark: isDark,
-                                primary: primary,
-                                onTap: s.ref == null
-                                    ? null
-                                    : () => _navigateToRefStr(s.ref!),
-                              ),
-                            ))
-                        .toList(),
-                  );
-                },
-              ),
-            ),
-
-            _section(
-              icon: Icons.auto_awesome_rounded,
-              title: '주제별 탐구',
-              subtitle: '핵심 주제 20가지',
-              onMore: _openAllTopics,
-              child: FutureBuilder<List<_Topic>>(
-                future: _loadTopics(),
-                builder: (_, snap) {
-                  if (!snap.hasData) {
-                    return const SizedBox(
-                      height: 60,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  final preview = snap.data!.take(4).toList();
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: preview
-                        .map((t) => _TopicChip(
-                              topic: t,
-                              isDark: isDark,
-                              primary: primary,
-                              onTap: () => _openTopic(t),
-                            ))
-                        .toList(),
-                  );
-                },
-              ),
-            ),
-
-            _section(
-              icon: Icons.account_balance_rounded,
-              title: '성경 배경 백과',
-              subtitle: '문화·지리·역사·성전',
-              onMore: _openAllBackground,
-              child: FutureBuilder<List<_BackgroundItem>>(
-                future: _loadBackground(),
-                builder: (_, snap) {
-                  if (!snap.hasData) {
-                    return const SizedBox(
-                      height: 60,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  final preview = snap.data!.take(3).toList();
-                  return Column(
-                    children: preview
-                        .map((it) => Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: _BackgroundCard(
-                                item: it,
-                                isDark: isDark,
-                                onTap: () => _openBackground(it),
-                              ),
-                            ))
-                        .toList(),
-                  );
-                },
-              ),
-            ),
-          ],
+        Expanded(
+          child: _turns.isEmpty
+              ? _welcome(isDark, primary)
+              : _conversation(isDark, primary),
         ),
-      )),
+        _inputBar(isDark, primary),
       ]),
     );
   }
 
-  // ── 통합 검색 ──────────────────────────────────────────
-  Widget _searchField(bool isDark, Color primary) {
+  // ── 첫 화면: 안내 + 추천 검색어 + 둘러보기 ─────────────────
+  static const _suggestions = ['사랑', '안식일', '다윗', '출애굽', '시편', 'G2316'];
+
+  Widget _welcome(bool isDark, Color primary) {
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    const sub  = Color(0xFF8E8E93);
+    return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+      children: [
+        Center(
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.local_library_rounded, size: 32, color: primary),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text('무엇이든 찾아보세요',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: text)),
+        const SizedBox(height: 8),
+        const Text('단어, 인물, 주제, 성경 책, 원어 번호까지\n한 번에 찾아드려요',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, color: sub, height: 1.5)),
+        const SizedBox(height: 24),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: _suggestions
+              .map((s) => _suggestionChip(s, isDark, primary))
+              .toList(),
+        ),
+        const SizedBox(height: 36),
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 12),
+          child: Text('둘러보기',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: sub)),
+        ),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.05,
+          children: [
+            _browseTile(Icons.auto_stories_rounded, '성경 66권', isDark, primary,
+                () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const BookInfoPage()))),
+            _browseTile(Icons.translate_rounded, '원어 사전', isDark, primary,
+                () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const DictionaryPage()))),
+            _browseTile(Icons.auto_awesome_rounded, '주제', isDark, primary, _openAllTopics),
+            _browseTile(Icons.account_balance_rounded, '배경 백과', isDark, primary, _openAllBackground),
+            _browseTile(Icons.timeline_rounded, '연대기', isDark, primary, _openAllTimeline),
+            _browseTile(Icons.bar_chart_rounded, '통계', isDark, primary, _openAllStats),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _suggestionChip(String label, bool isDark, Color primary) {
     final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
     final border = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
     final text   = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    const sub    = Color(0xFF8E8E93);
-    OutlineInputBorder outline(Color c) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: c),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: TextField(
-        controller: _searchCtrl,
-        onChanged: _onQuery,
-        textInputAction: TextInputAction.search,
-        style: TextStyle(fontSize: 16, color: text),
-        decoration: InputDecoration(
-          hintText: '단어·주제·책 이름 찾기',
-          hintStyle: const TextStyle(fontSize: 16, color: sub),
-          prefixIcon: const Icon(Icons.search_rounded, color: sub),
-          suffixIcon: _query.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(Icons.close_rounded, color: sub),
-                  onPressed: () {
-                    _searchCtrl.clear();
-                    _onQuery('');
-                  },
-                ),
-          filled: true,
-          fillColor: cardBg,
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: outline(border),
-          enabledBorder: outline(border),
-          focusedBorder: outline(primary),
+    return Material(
+      color: cardBg,
+      shape: StadiumBorder(side: BorderSide(color: border)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => _ask(label),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Text(label, style: TextStyle(fontSize: 15, color: text)),
         ),
       ),
     );
   }
 
-  void _onQuery(String value) {
-    final q = value.trim();
-    setState(() {
-      _query = value;
-      _searchFuture = q.isEmpty ? null : _searchAll(q);
+  Widget _browseTile(IconData icon, String label, bool isDark, Color primary,
+      VoidCallback onTap) {
+    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final text   = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 22, color: primary),
+            ),
+            const SizedBox(height: 10),
+            Text(label,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: text)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── 입력창 (채팅 방식) ──────────────────────────────────
+  Widget _inputBar(bool isDark, Color primary) {
+    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final border = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
+    final text   = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final onPrimary = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    const sub    = Color(0xFF8E8E93);
+    OutlineInputBorder outline(Color c) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(28),
+          borderSide: BorderSide(color: c),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _inputCtrl,
+            textInputAction: TextInputAction.search,
+            onSubmitted: _ask,
+            style: TextStyle(fontSize: 16, color: text),
+            decoration: InputDecoration(
+              hintText: '무엇을 찾아볼까요?',
+              hintStyle: const TextStyle(fontSize: 16, color: sub),
+              filled: true,
+              fillColor: cardBg,
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              border: outline(border),
+              enabledBorder: outline(border),
+              focusedBorder: outline(primary),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Material(
+          color: primary,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _ask(_inputCtrl.text),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(Icons.arrow_upward_rounded, color: onPrimary),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  void _ask(String raw) {
+    final q = raw.trim();
+    if (q.isEmpty) return;
+    _inputCtrl.clear();
+    FocusScope.of(context).unfocus();
+    final answer = _searchAll(q);
+    setState(() => _turns.add(_Turn(q, answer)));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
+    answer.then((_) {
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
+      }
     });
   }
 
-  /// 사전 탭의 모든 데이터를 한 번에 검색해 분류별로 묶는다.
-  Future<List<_SearchGroup>> _searchAll(String q) async {
-    final lower = q.toLowerCase();
-    bool has(String? s) => s != null && s.toLowerCase().contains(lower);
-
-    final books      = await BookInfoService().loadAll();
-    final topics     = await _loadTopics();
-    final background = await _loadBackground();
-    final stats      = await _loadStats();
-    final hebrew     = await searchDictionary('hebrew', q);
-    final greek      = await searchDictionary('greek', q);
-
-    final bookHits = <_SearchHit>[];
-    for (final b in [...BookSelectPage.oldTestament, ...BookSelectPage.newTestament]) {
-      final key  = b['key'] as String;
-      final info = books[key];
-      final name = BibleBookNames.get(key, AppLocale.current);
-      if (has(name) || has(b['name'] as String) || has(info?.theme) ||
-          has(info?.author) || (info?.tags.any(has) ?? false)) {
-        bookHits.add(_SearchHit(
-          title: name,
-          subtitle: info?.theme ?? '',
-          onTap: info == null ? null : () => _openBookInfo(info),
-        ));
-      }
-    }
-
-    _SearchHit wordHit(DictionaryEntry e) => _SearchHit(
-          title: '${e.hebrew ?? e.greek ?? ''}  ${e.pronunciation}',
-          subtitle: '${e.isHebrew ? 'H' : 'G'}${e.id} · ${e.meaning}',
-          onTap: () => _openDictionary(e.isHebrew ? 'hebrew' : 'greek', '${e.id}'),
-        );
-
-    return [
-      _SearchGroup(
-        icon: Icons.auto_stories_rounded,
-        title: '성경 66권',
-        hits: bookHits,
-      ),
-      _SearchGroup(
-        icon: Icons.translate_rounded,
-        title: '원어 사전 · 히브리어',
-        hits: hebrew.take(5).map(wordHit).toList(),
-        total: hebrew.length,
-        onMore: hebrew.length > 5 ? () => _openDictionary('hebrew', q) : null,
-      ),
-      _SearchGroup(
-        icon: Icons.translate_rounded,
-        title: '원어 사전 · 헬라어',
-        hits: greek.take(5).map(wordHit).toList(),
-        total: greek.length,
-        onMore: greek.length > 5 ? () => _openDictionary('greek', q) : null,
-      ),
-      _SearchGroup(
-        icon: Icons.auto_awesome_rounded,
-        title: '주제',
-        hits: topics
-            .where((t) => has(t.title) || has(t.description) ||
-                has(t.hebrewRoman) || has(t.greekRoman) ||
-                has(t.hebrew) || has(t.greek))
-            .map((t) => _SearchHit(
-                  title: '${t.emoji} ${t.title}',
-                  subtitle: t.description,
-                  onTap: () => _openTopic(t),
-                ))
-            .toList(),
-      ),
-      _SearchGroup(
-        icon: Icons.account_balance_rounded,
-        title: '배경 백과',
-        hits: background
-            .where((b) => has(b.title) || has(b.summary) ||
-                has(b.categoryTitle) || has(b.content))
-            .map((b) => _SearchHit(
-                  title: '${b.emoji} ${b.title}',
-                  subtitle: b.summary,
-                  onTap: () => _openBackground(b),
-                ))
-            .toList(),
-      ),
-      _SearchGroup(
-        icon: Icons.timeline_rounded,
-        title: '연대기',
-        hits: bibleTimeline
-            .where((e) => has(e.event) || has(e.desc))
-            .map((e) => _SearchHit(
-                  title: e.event,
-                  subtitle: e.displayYear,
-                  onTap: _openAllTimeline,
-                ))
-            .toList(),
-      ),
-      _SearchGroup(
-        icon: Icons.bar_chart_rounded,
-        title: '통계',
-        hits: stats
-            .where((s) => has(s.title) || has(s.value) || has(s.detail))
-            .map((s) => _SearchHit(
-                  title: '${s.emoji} ${s.title}',
-                  subtitle: s.value,
-                  onTap: _openAllStats,
-                ))
-            .toList(),
-      ),
-    ];
+  void _scrollToEnd() {
+    if (!_scrollCtrl.hasClients) return;
+    _scrollCtrl.animateTo(
+      _scrollCtrl.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
-  Widget _searchResults(bool isDark, Color primary) {
-    const sub = Color(0xFF8E8E93);
-    return FutureBuilder<List<_SearchGroup>>(
-      future: _searchFuture,
-      builder: (_, snap) {
-        if (!snap.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final groups = snap.data!.where((g) => g.hits.isNotEmpty).toList();
-        if (groups.isEmpty) {
-          return Center(
-            child: Text("'${_query.trim()}'에 대한 결과가 없어요",
-                style: const TextStyle(fontSize: 16, color: sub)),
-          );
-        }
-        return ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-          children: [
-            for (final g in groups)
-              _section(
-                icon: g.icon,
-                title: g.title,
-                subtitle: '${g.total ?? g.hits.length}건',
-                onMore: g.onMore,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: g.hits
-                      .map((h) => _hitTile(h, isDark))
-                      .toList(),
-                ),
+  // ── 대화 ───────────────────────────────────────────────
+  Widget _conversation(bool isDark, Color primary) {
+    return ListView.builder(
+      controller: _scrollCtrl,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      itemCount: _turns.length,
+      itemBuilder: (_, i) {
+        final t = _turns[i];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _userBubble(t.query, isDark, primary),
+              const SizedBox(height: 14),
+              FutureBuilder<List<_SearchHit>>(
+                future: t.answer,
+                builder: (_, snap) => snap.hasData
+                    ? _answer(t.query, snap.data!, isDark, primary)
+                    : _botLine('찾고 있어요…', isDark, primary, loading: true),
               ),
-          ],
+            ],
+          ),
         );
       },
     );
   }
 
-  Widget _hitTile(_SearchHit h, bool isDark) {
+  Widget _userBubble(String query, bool isDark, Color primary) {
+    final onPrimary = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.75),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: BoxDecoration(
+            color: primary,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomLeft: Radius.circular(20),
+              bottomRight: Radius.circular(6),
+            ),
+          ),
+          child: Text(query, style: TextStyle(fontSize: 16, color: onPrimary)),
+        ),
+      ),
+    );
+  }
+
+  Widget _botLine(String message, bool isDark, Color primary,
+      {bool loading = false}) {
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    return Row(children: [
+      Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: primary.withValues(alpha: 0.12),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.local_library_rounded, size: 16, color: primary),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Text(message,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: text)),
+      ),
+      if (loading)
+        const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+    ]);
+  }
+
+  Widget _answer(String q, List<_SearchHit> hits, bool isDark, Color primary) {
+    const sub = Color(0xFF8E8E93);
+    if (hits.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _botLine("'$q'에 대한 내용을 찾지 못했어요", isDark, primary),
+          const SizedBox(height: 14),
+          const Padding(
+            padding: EdgeInsets.only(left: 38, bottom: 8),
+            child: Text('이렇게 찾아보세요', style: TextStyle(fontSize: 13, color: sub)),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 38),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _suggestions
+                  .map((s) => _suggestionChip(s, isDark, primary))
+                  .toList(),
+            ),
+          ),
+        ],
+      );
+    }
+    final rest = hits.skip(1).take(6).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _botLine(hits.length == 1 ? '이걸 찾았어요' : '${hits.length}개를 찾았어요',
+            isDark, primary),
+        const SizedBox(height: 12),
+        _bestCard(hits.first, isDark, primary),
+        if (rest.isNotEmpty) ...[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 16, 0, 8),
+            child: Text('관련 결과',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sub)),
+          ),
+          ...rest.map((h) => _resultRow(h, isDark, primary)),
+        ],
+      ],
+    );
+  }
+
+  Widget _kindBadge(String kind, Color primary) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(kind,
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: primary)),
+      );
+
+  Widget _bestCard(_SearchHit h, bool isDark, Color primary) {
+    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final text   = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: h.onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _kindBadge(h.kind, primary),
+              const SizedBox(height: 12),
+              if (h.lead != null && h.lead!.isNotEmpty) ...[
+                Text(h.lead!, style: TextStyle(fontSize: 34, color: primary)),
+                const SizedBox(height: 4),
+              ],
+              Text(h.title,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: text)),
+              if (h.detail.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(h.detail,
+                    maxLines: 6,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15,
+                        height: 1.6,
+                        color: text.withValues(alpha: 0.85))),
+              ],
+              if (h.onTap != null) ...[
+                const SizedBox(height: 14),
+                Row(children: [
+                  Text('자세히 보기',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: primary)),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: primary),
+                ]),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _resultRow(_SearchHit h, bool isDark, Color primary) {
     final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
     final text   = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     const sub    = Color(0xFF8E8E93);
@@ -459,38 +492,167 @@ class _LabPageState extends State<LabPage> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: cardBg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: h.onTap == null
-              ? null
-              : () {
-                  FocusScope.of(context).unfocus();
-                  h.onTap!();
-                },
+          borderRadius: BorderRadius.circular(14),
+          onTap: h.onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(h.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16,
-                        fontWeight: FontWeight.w600, color: text)),
-                if (h.subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(h.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, color: sub, height: 1.4)),
-                ],
-              ],
-            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(h.kind, style: const TextStyle(fontSize: 12, color: sub)),
+                    const SizedBox(height: 2),
+                    Text(h.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: text)),
+                    if (h.subtitle.isNotEmpty)
+                      Text(h.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13, color: sub)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: sub),
+            ]),
           ),
         ),
       ),
     );
+  }
+
+  // ── 검색 ───────────────────────────────────────────────
+  /// 사전 탭의 모든 데이터를 검색해 관련도 순으로 돌려준다.
+  /// 이름이 정확히 같으면 3점, 이름에 포함되면 2점, 본문에만 있으면 1점.
+  Future<List<_SearchHit>> _searchAll(String q) async {
+    final lower = q.toLowerCase();
+    bool has(String? s) => s != null && s.toLowerCase().contains(lower);
+    int score(String title, bool inBody) {
+      final t = title.toLowerCase();
+      if (t == lower) return 3;
+      if (t.contains(lower)) return 2;
+      return inBody ? 1 : 0;
+    }
+
+    // Strong's 번호 (예: H2316, G2316)
+    final strong = RegExp(r'^([hg])\s*(\d+)$', caseSensitive: false).firstMatch(q);
+    final strongLang = strong?.group(1)!.toLowerCase();
+
+    final books      = await BookInfoService().loadAll();
+    final topics     = await _loadTopics();
+    final background = await _loadBackground();
+    final stats      = await _loadStats();
+    final hebrew = strong == null
+        ? await searchDictionary('hebrew', q)
+        : strongLang == 'h' ? await searchDictionary('hebrew', strong.group(2)!) : <DictionaryEntry>[];
+    final greek = strong == null
+        ? await searchDictionary('greek', q)
+        : strongLang == 'g' ? await searchDictionary('greek', strong.group(2)!) : <DictionaryEntry>[];
+
+    final hits = <_SearchHit>[];
+
+    for (final b in [...BookSelectPage.oldTestament, ...BookSelectPage.newTestament]) {
+      final key    = b['key'] as String;
+      final info   = books[key];
+      final name   = BibleBookNames.get(key, AppLocale.current);
+      final korean = b['name'] as String;
+      final inBody = has(info?.theme) || has(info?.author) ||
+          (info?.tags.any(has) ?? false);
+      final s = [score(name, inBody), score(korean, inBody)].reduce((a, c) => a > c ? a : c);
+      if (s == 0) continue;
+      hits.add(_SearchHit(
+        kind: '성경 66권',
+        title: name,
+        subtitle: info?.theme ?? '',
+        detail: info == null ? '' : '${info.theme}\n${info.summary}',
+        score: s,
+        onTap: info == null ? null : () => _openBookInfo(info),
+      ));
+    }
+
+    for (final t in topics) {
+      final s = score(t.title, has(t.description) || has(t.hebrewRoman) ||
+          has(t.greekRoman) || has(t.hebrew) || has(t.greek));
+      if (s == 0) continue;
+      hits.add(_SearchHit(
+        kind: '주제',
+        title: '${t.emoji} ${t.title}',
+        subtitle: t.description,
+        detail: t.deepDescription.isEmpty
+            ? t.description
+            : '${t.description}\n${t.deepDescription}',
+        score: s,
+        onTap: () => _openTopic(t),
+      ));
+    }
+
+    for (final b in background) {
+      final s = score(b.title, has(b.summary) || has(b.categoryTitle) || has(b.content));
+      if (s == 0) continue;
+      hits.add(_SearchHit(
+        kind: '배경 백과 · ${b.categoryTitle}',
+        title: '${b.emoji} ${b.title}',
+        subtitle: b.summary,
+        detail: '${b.summary}\n${b.content}',
+        score: s,
+        onTap: () => _openBackground(b),
+      ));
+    }
+
+    for (final e in [...hebrew.take(8), ...greek.take(8)]) {
+      final exact = strong != null ||
+          int.tryParse(q) != null ||
+          e.pronunciation == q ||
+          e.meaning.split(RegExp(r',\s*')).contains(q);
+      final s = exact ? 3 : (e.pronunciation.contains(q) || e.meaning.contains(q)) ? 2 : 1;
+      final code = '${e.isHebrew ? 'H' : 'G'}${e.id}';
+      hits.add(_SearchHit(
+        kind: e.isHebrew ? '히브리어 · $code' : '헬라어 · $code',
+        title: e.pronunciation,
+        subtitle: e.meaning,
+        detail: [e.meaning, if ((e.strongsDef ?? '').isNotEmpty) e.strongsDef!].join('\n'),
+        lead: e.hebrew ?? e.greek,
+        score: s,
+        onTap: () => _openDictionary(e.isHebrew ? 'hebrew' : 'greek', '${e.id}'),
+      ));
+    }
+
+    for (final e in bibleTimeline) {
+      final s = score(e.event, has(e.desc));
+      if (s == 0) continue;
+      hits.add(_SearchHit(
+        kind: '연대기',
+        title: e.event,
+        subtitle: e.displayYear,
+        detail: '${e.displayYear}\n${e.desc}',
+        score: s,
+        onTap: _openAllTimeline,
+      ));
+    }
+
+    for (final st in stats) {
+      final s = score(st.title, has(st.value) || has(st.detail));
+      if (s == 0) continue;
+      hits.add(_SearchHit(
+        kind: '통계',
+        title: '${st.emoji} ${st.title}',
+        subtitle: st.value,
+        detail: '${st.value}\n${st.detail}',
+        score: s,
+        onTap: _openAllStats,
+      ));
+    }
+
+    // 점수 높은 순, 같은 점수는 위 분류 순서 유지
+    final order = {for (var i = 0; i < hits.length; i++) hits[i]: i};
+    hits.sort((a, b) => a.score != b.score
+        ? b.score.compareTo(a.score)
+        : order[a]!.compareTo(order[b]!));
+    return hits;
   }
 
   void _openBookInfo(BookInfo info) {
@@ -506,64 +668,6 @@ class _LabPageState extends State<LabPage> {
     Navigator.push(context, MaterialPageRoute(
       builder: (_) => DictionaryPage(initialLang: lang, initialQuery: query),
     ));
-  }
-
-  // ── 섹션 래퍼 (공통 UX) ──────────────────────────────────
-  Widget _section({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback? onMore,
-    required Widget child,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Builder(builder: (context) {
-            final isDark = Theme.of(context).brightness == Brightness.dark;
-            final primary = Theme.of(context).colorScheme.primary;
-            final text =
-                isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-            final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade500;
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(4, 14, 0, 10),
-              child: Row(children: [
-                Icon(icon, color: primary, size: 18),
-                const SizedBox(width: 8),
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: text)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(subtitle,
-                      style: TextStyle(fontSize: 12, color: sub),
-                      overflow: TextOverflow.ellipsis),
-                ),
-                if (onMore != null)
-                  GestureDetector(
-                    onTap: onMore,
-                    behavior: HitTestBehavior.opaque,
-                    child: Row(children: [
-                      Text('더 알아보기',
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: primary,
-                              fontWeight: FontWeight.w600)),
-                      Icon(Icons.arrow_forward_rounded,
-                          size: 14, color: primary),
-                    ]),
-                  ),
-              ]),
-            );
-          }),
-          child,
-        ],
-      ),
-    );
   }
 
   void _navigateToRefStr(String refStr) {
@@ -654,159 +758,6 @@ class _LabPageState extends State<LabPage> {
         Navigator.pop(context);
         _openBackground(it);
       }),
-    );
-  }
-}
-
-// ── 공통 위젯 ──────────────────────────────────────────────────
-class _LabCard extends StatelessWidget {
-  final IconData icon;
-  final String title, subtitle;
-  final bool isDark;
-  final Color accent;
-  final VoidCallback onTap;
-  const _LabCard({
-    required this.icon, required this.title, required this.subtitle,
-    required this.isDark, required this.accent, required this.onTap,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    return Material(
-      color: cardBg,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(
-                color: accent.withOpacity(0.14),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: accent, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: text)),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    style: TextStyle(fontSize: 12, color: sub)),
-              ],
-            )),
-            Icon(Icons.chevron_right_rounded, color: sub, size: 20),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-// ── 타임라인 ────────────────────────────────────────────────
-class _TimelineCard extends StatelessWidget {
-  final BibleEvent event;
-  final bool isDark;
-  final Color primary;
-  const _TimelineCard({
-    required this.event, required this.isDark, required this.primary,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final gold = const Color(0xFFC9A84C);
-    final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    final lineColor = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE0E6ED);
-    return SizedBox(
-      width: 220,
-      child: Stack(children: [
-        Positioned(
-          top: 14, left: 0, right: 0,
-          child: Container(height: 2, color: lineColor),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: gold, borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(event.displayYear,
-                    style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF0D1B2A),
-                        fontWeight: FontWeight.w700)),
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: lineColor, width: 0.5),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(event.event,
-                          style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: text),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 6),
-                      Expanded(child: Text(event.desc,
-                          style: TextStyle(fontSize: 11, color: sub, height: 1.45),
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis)),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 4, runSpacing: 4,
-                        children: event.books.take(3).map((k) {
-                          final bookName = BookSelectPage.allBooks
-                              .firstWhere((b) => b['key'] == k,
-                                  orElse: () => {'abbr': k})['abbr'] as String;
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: gold.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(bookName,
-                                style: TextStyle(
-                                    fontSize: 9,
-                                    color: gold,
-                                    fontWeight: FontWeight.w600)),
-                          );
-                        }).toList(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ]),
     );
   }
 }
@@ -937,59 +888,6 @@ Future<List<_Stat>> _loadStats() {
     final list = jsonDecode(raw) as List;
     return list.map((e) => _Stat.fromJson(e as Map<String, dynamic>)).toList();
   }();
-}
-
-class _StatCard extends StatelessWidget {
-  final _Stat stat;
-  final bool isDark;
-  final Color primary;
-  final VoidCallback? onTap;
-  const _StatCard({
-    required this.stat, required this.isDark,
-    required this.primary, this.onTap,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    return Material(
-      color: cardBg,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            Text(stat.emoji, style: const TextStyle(fontSize: 24)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(stat.title,
-                    style: TextStyle(
-                        fontSize: 11,
-                        color: sub,
-                        fontWeight: FontWeight.w500)),
-                const SizedBox(height: 2),
-                Text(stat.value,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: text)),
-                if (stat.detail.isNotEmpty)
-                  Text(stat.detail,
-                      style: TextStyle(fontSize: 11, color: sub, height: 1.35)),
-              ],
-            )),
-            if (onTap != null)
-              Icon(Icons.chevron_right_rounded, color: sub, size: 18),
-          ]),
-        ),
-      ),
-    );
-  }
 }
 
 class _AllStatsSheet extends StatelessWidget {
@@ -1795,22 +1693,23 @@ class _BackgroundSheet extends StatelessWidget {
   }
 }
 
-// ── 통합 검색 결과 ────────────────────────────────────────
+// ── 대화형 검색 ────────────────────────────────────────────
 class _SearchHit {
+  final String kind;      // 분류 배지 (예: '주제', '히브리어 · H2316')
   final String title;
-  final String subtitle;
+  final String subtitle;  // 관련 결과 목록용 한 줄
+  final String detail;    // 대표 결과 카드용 설명
+  final String? lead;     // 원어처럼 크게 보여줄 글자
+  final int score;
   final VoidCallback? onTap;
-  const _SearchHit({required this.title, required this.subtitle, this.onTap});
+  const _SearchHit({
+    required this.kind, required this.title, required this.subtitle,
+    required this.detail, required this.score, this.lead, this.onTap,
+  });
 }
 
-class _SearchGroup {
-  final IconData icon;
-  final String title;
-  final List<_SearchHit> hits;
-  final int? total;          // 미리보기보다 결과가 많을 때 전체 개수
-  final VoidCallback? onMore;
-  const _SearchGroup({
-    required this.icon, required this.title, required this.hits,
-    this.total, this.onMore,
-  });
+class _Turn {
+  final String query;
+  final Future<List<_SearchHit>> answer;
+  const _Turn(this.query, this.answer);
 }
