@@ -312,6 +312,7 @@ flutter:
     - assets/data/topics.json
     - assets/data/background.json
     - assets/data/bible_stats.json
+    - assets/data/bible_dictionary_ko.json
     - assets/data/commentary/genesis/
     - assets/data/commentary/exodus/
     - assets/data/commentary/leviticus/

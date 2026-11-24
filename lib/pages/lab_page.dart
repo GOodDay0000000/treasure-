@@ -2,8 +2,9 @@
 //
 // 사전 탭 — 단어·정보를 찾아보는 곳 (옛 연구소)
 // 대화형 검색: 하단 입력창에 물으면 내 질문 말풍선 + 대표 결과 카드 + 관련 결과가 쌓인다.
-//   검색 대상: 66권 · 주제 · 배경 백과 · 원어 사전(H/G 번호 포함) · 연대기 · 통계
+//   검색 대상: 66권 · 성경 사전(이스턴 1897 요약 번역) · 주제 · 배경 백과 · 원어 사전(H/G 번호 포함) · 연대기 · 통계
 // 첫 화면: 안내 + 추천 검색어 + 둘러보기(분류별 전체 목록)
+// 대화 기록: 질문만 기기에 저장(최근 30개) → 다시 열면 같은 질문을 재검색해 복원
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -33,6 +34,9 @@ class _LabPageState extends State<LabPage> {
   final _scrollCtrl = ScrollController();
   final List<_Turn> _turns = [];
 
+  static const _historyKey = 'dictionary_chat_history';
+  static const _historyLimit = 30;
+
   @override
   void initState() {
     super.initState();
@@ -49,9 +53,44 @@ class _LabPageState extends State<LabPage> {
   Future<void> _loadLast() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
+    final history = prefs.getStringList(_historyKey) ?? const <String>[];
+    final restore = _turns.isEmpty && history.isNotEmpty;
     setState(() {
       _version = prefs.getString('last_version') ?? kDefaultVersion;
+      if (restore) {
+        _turns.addAll(history.map((q) => _Turn(q, _searchAll(q))));
+      }
     });
+    if (restore) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
+    }
+  }
+
+  Future<void> _saveHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+        _historyKey, _turns.map((t) => t.query).toList());
+  }
+
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('대화를 지울까요?'),
+        content: const Text('지금까지 찾아본 기록이 모두 사라져요.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('취소')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('지우기')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(_turns.clear);
+    _saveHistory();
   }
 
   @override
@@ -85,9 +124,9 @@ class _LabPageState extends State<LabPage> {
         actions: [
           if (_turns.isNotEmpty)
             IconButton(
-              tooltip: '처음으로',
-              icon: Icon(Icons.refresh_rounded, color: primary, size: 24),
-              onPressed: () => setState(_turns.clear),
+              tooltip: '대화 지우기',
+              icon: Icon(Icons.delete_sweep_rounded, color: primary, size: 24),
+              onPressed: _confirmClear,
             ),
           IconButton(
             tooltip: '노트',
@@ -153,6 +192,7 @@ class _LabPageState extends State<LabPage> {
           child: Text('둘러보기',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: sub)),
         ),
+        _articleBanner(isDark, primary),
         GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
@@ -284,7 +324,13 @@ class _LabPageState extends State<LabPage> {
     _inputCtrl.clear();
     FocusScope.of(context).unfocus();
     final answer = _searchAll(q);
-    setState(() => _turns.add(_Turn(q, answer)));
+    setState(() {
+      _turns.add(_Turn(q, answer));
+      if (_turns.length > _historyLimit) {
+        _turns.removeRange(0, _turns.length - _historyLimit);
+      }
+    });
+    _saveHistory();
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
     answer.then((_) {
       if (mounted) {
@@ -546,6 +592,7 @@ class _LabPageState extends State<LabPage> {
     final topics     = await _loadTopics();
     final background = await _loadBackground();
     final stats      = await _loadStats();
+    final articles   = await _loadArticles();
     final hebrew = strong == null
         ? await searchDictionary('hebrew', q)
         : strongLang == 'h' ? await searchDictionary('hebrew', strong.group(2)!) : <DictionaryEntry>[];
@@ -571,6 +618,21 @@ class _LabPageState extends State<LabPage> {
         detail: info == null ? '' : '${info.theme}\n${info.summary}',
         score: s,
         onTap: info == null ? null : () => _openBookInfo(info),
+      ));
+    }
+
+    for (final a in articles) {
+      final s = [a.title, ...a.aliases]
+          .map((t) => score(t, has(a.summary)))
+          .reduce((x, y) => x > y ? x : y);
+      if (s == 0) continue;
+      hits.add(_SearchHit(
+        kind: '성경 사전 · ${a.categoryLabel}',
+        title: a.title,
+        subtitle: a.term,
+        detail: a.summary,
+        score: s,
+        onTap: () => _openArticle(a),
       ));
     }
 
@@ -653,6 +715,81 @@ class _LabPageState extends State<LabPage> {
         ? b.score.compareTo(a.score)
         : order[a]!.compareTo(order[b]!));
     return hits;
+  }
+
+  // ── 성경 사전 (이스턴 1897 요약 번역) ─────────────────────
+  void _openArticle(_DictArticle a) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _ArticleSheet(article: a),
+    );
+  }
+
+  void _openAllArticles() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _AllArticlesSheet(onTap: (a) {
+        Navigator.pop(context);
+        _openArticle(a);
+      }),
+    );
+  }
+
+  Widget _articleBanner(bool isDark, Color primary) {
+    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final text   = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    const sub    = Color(0xFF8E8E93);
+    return FutureBuilder<List<_DictArticle>>(
+      future: _loadArticles(),
+      builder: (_, snap) {
+        final count = snap.data?.length ?? 0;
+        if (count == 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Material(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: _openAllArticles,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.menu_book_rounded, size: 22, color: primary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('성경 사전',
+                            style: TextStyle(fontSize: 16,
+                                fontWeight: FontWeight.w700, color: text)),
+                        const SizedBox(height: 2),
+                        Text('인물·지명·용어 $count개',
+                            style: const TextStyle(fontSize: 13, color: sub)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: sub),
+                ]),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _openBookInfo(BookInfo info) {
@@ -1712,4 +1849,266 @@ class _Turn {
   final String query;
   final Future<List<_SearchHit>> answer;
   const _Turn(this.query, this.answer);
+}
+
+// ── 성경 사전 (이스턴 1897 요약 번역) ───────────────────────
+class _DictArticle {
+  final int id;
+  final String term;      // 영문 표제어
+  final String category;  // person | place | term
+  final String title;
+  final List<String> aliases;
+  final String summary;
+  final bool dated;       // 1897년 기준의 연대·지명 견해가 남아 있음
+  final String note;      // 편집 주: 교파별 견해 차이, 오늘날의 일반적 이해
+  const _DictArticle({
+    required this.id, required this.term, required this.category,
+    required this.title, required this.aliases, required this.summary,
+    required this.dated, required this.note,
+  });
+
+  String get categoryLabel => switch (category) {
+        'person' => '인물',
+        'place'  => '지명',
+        _        => '용어',
+      };
+
+  factory _DictArticle.fromJson(Map<String, dynamic> m) => _DictArticle(
+        id: m['id'] as int,
+        term: m['term'] as String,
+        category: m['category'] as String,
+        title: m['title'] as String,
+        aliases: (m['aliases'] as List?)?.cast<String>() ?? const [],
+        summary: m['summary'] as String,
+        dated: m['dated'] as bool? ?? false,
+        note: m['note'] as String? ?? '',
+      );
+}
+
+const _articleSource =
+    'M.G. Easton, Illustrated Bible Dictionary (1897) · 공개 도메인 · 보물 앱 요약 번역';
+
+Future<List<_DictArticle>>? _articlesCache;
+Future<List<_DictArticle>> _loadArticles() {
+  return _articlesCache ??= () async {
+    try {
+      final raw = await rootBundle.loadString('assets/data/bible_dictionary_ko.json');
+      final obj = jsonDecode(raw) as Map<String, dynamic>;
+      return (obj['entries'] as List)
+          .map((e) => _DictArticle.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return <_DictArticle>[];
+    }
+  }();
+}
+
+class _ArticleSheet extends StatelessWidget {
+  final _DictArticle article;
+  const _ArticleSheet({required this.article});
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    final primary = Theme.of(context).colorScheme.primary;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final noteBg = isDark ? const Color(0xFF1B2D3F) : const Color(0xFFF2F4F7);
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.4,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, ctrl) => Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: ListView(
+          controller: ctrl,
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          children: [
+            Center(child: Container(
+              width: 40, height: 4,
+              decoration: BoxDecoration(
+                color: sub.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            )),
+            const SizedBox(height: 18),
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text('성경 사전 · ${article.categoryLabel}',
+                    style: TextStyle(fontSize: 12,
+                        fontWeight: FontWeight.w600, color: primary)),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Text(article.title,
+                style: TextStyle(fontSize: 26,
+                    fontWeight: FontWeight.bold, color: text)),
+            const SizedBox(height: 2),
+            Text(article.term, style: TextStyle(fontSize: 14, color: sub)),
+            const SizedBox(height: 18),
+            Text(article.summary,
+                style: TextStyle(fontSize: 16, color: text, height: 1.75)),
+            if (article.note.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline_rounded, size: 18, color: primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('편집 주 · ${article.note}',
+                          style: TextStyle(fontSize: 13, color: text, height: 1.55)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (article.dated) ...[
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: noteBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.history_edu_rounded, size: 18, color: sub),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                          '1897년 자료라 연대·지명 비정·고고학 내용은 최근 연구와 다를 수 있어요.',
+                          style: TextStyle(fontSize: 13, color: sub, height: 1.5)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Text('출처: $_articleSource',
+                style: TextStyle(fontSize: 12, color: sub, height: 1.5)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AllArticlesSheet extends StatefulWidget {
+  final void Function(_DictArticle) onTap;
+  const _AllArticlesSheet({required this.onTap});
+  @override
+  State<_AllArticlesSheet> createState() => _AllArticlesSheetState();
+}
+
+class _AllArticlesSheetState extends State<_AllArticlesSheet> {
+  String _category = 'person';
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    final primary = Theme.of(context).colorScheme.primary;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final divider = isDark ? const Color(0xFF1B2D3F) : const Color(0xFFEEEEEE);
+    const labels = {'person': '인물', 'place': '지명', 'term': '용어'};
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (_, ctrl) => Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: FutureBuilder<List<_DictArticle>>(
+          future: _loadArticles(),
+          builder: (_, snap) {
+            final all = snap.data ?? const <_DictArticle>[];
+            final list = all.where((a) => a.category == _category).toList()
+              ..sort((a, b) => a.title.compareTo(b.title));
+            return Column(children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: sub.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                child: Row(children: [
+                  Text('성경 사전',
+                      style: TextStyle(fontSize: 20,
+                          fontWeight: FontWeight.bold, color: text)),
+                  const Spacer(),
+                  for (final e in labels.entries) ...[
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: Text(
+                          '${e.value} ${all.where((a) => a.category == e.key).length}'),
+                      selected: _category == e.key,
+                      onSelected: (_) => setState(() => _category = e.key),
+                      selectedColor: primary.withValues(alpha: 0.18),
+                      labelStyle: TextStyle(
+                          fontSize: 13,
+                          color: _category == e.key ? primary : sub,
+                          fontWeight: FontWeight.w600),
+                      showCheckmark: false,
+                    ),
+                  ],
+                ]),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  controller: ctrl,
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  itemCount: list.length,
+                  separatorBuilder: (_, _) => Divider(height: 1, color: divider),
+                  itemBuilder: (_, i) {
+                    final a = list[i];
+                    return InkWell(
+                      onTap: () => widget.onTap(a),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(a.title,
+                                style: TextStyle(fontSize: 16,
+                                    fontWeight: FontWeight.w600, color: text)),
+                          ),
+                          Text(a.term, style: TextStyle(fontSize: 13, color: sub)),
+                          const SizedBox(width: 4),
+                          Icon(Icons.chevron_right_rounded, color: sub, size: 20),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
 }
