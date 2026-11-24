@@ -2,10 +2,20 @@
 //
 // 구절 교차참조 서비스.
 // 에셋: assets/data/cross_references.json
+//   OpenBible.info 교차참조 (CC BY 4.0) → tools/build_cross_ref.py로 변환
 // 포맷: {"genesis:1:1": ["exodus:20:11", ...], ...}
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+/// compute()에서 호출되므로 top-level.
+Map<String, List<String>> _parseIndex(String raw) {
+  final obj = jsonDecode(raw) as Map<String, dynamic>;
+  return {
+    for (final e in obj.entries) e.key: (e.value as List).cast<String>(),
+  };
+}
 
 class CrossRef {
   final String bookKey;
@@ -54,11 +64,8 @@ class CrossReferenceService {
     _loading = true;
     try {
       final raw = await rootBundle.loadString('assets/data/cross_references.json');
-      final obj = jsonDecode(raw) as Map<String, dynamic>;
-      _index = {
-        for (final e in obj.entries)
-          e.key: (e.value as List).cast<String>(),
-      };
+      // 5MB 넘는 JSON 해석은 isolate에서 — 앱 시작 직후 화면 멈춤(ANR) 방지
+      _index = await compute(_parseIndex, raw);
     } catch (_) {
       _index = {};
     } finally {

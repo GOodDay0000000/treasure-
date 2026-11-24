@@ -19,6 +19,7 @@ import 'book_select_page.dart';
 import 'dictionary_page.dart';
 import 'memo_list_page.dart';
 import '../models/verse_ref.dart';
+import '../utils/hangul.dart';
 
 class LabPage extends StatefulWidget {
   const LabPage({super.key});
@@ -149,7 +150,7 @@ class _LabPageState extends State<LabPage> {
   }
 
   // ── 첫 화면: 안내 + 추천 검색어 + 둘러보기 ─────────────────
-  static const _suggestions = ['사랑', '안식일', '다윗', '출애굽', '시편', 'G2316'];
+  static const _suggestions = ['사랑', '안식일', '다윗', '출애굽', 'ㅁㅅ', 'G2316'];
 
   Widget _welcome(bool isDark, Color primary) {
     final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
@@ -174,7 +175,7 @@ class _LabPageState extends State<LabPage> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: text)),
         const SizedBox(height: 8),
-        const Text('단어, 인물, 주제, 성경 책, 원어 번호까지\n한 번에 찾아드려요',
+        const Text('단어, 인물, 주제, 성경 책, 원어 번호까지\n초성만으로도 찾아드려요',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, color: sub, height: 1.5)),
         const SizedBox(height: 24),
@@ -574,10 +575,18 @@ class _LabPageState extends State<LabPage> {
   // ── 검색 ───────────────────────────────────────────────
   /// 사전 탭의 모든 데이터를 검색해 관련도 순으로 돌려준다.
   /// 이름이 정확히 같으면 3점, 이름에 포함되면 2점, 본문에만 있으면 1점.
+  /// 초성만 입력하면(예: ㅁㅅ) 이름의 초성으로 찾는다.
   Future<List<_SearchHit>> _searchAll(String q) async {
     final lower = q.toLowerCase();
-    bool has(String? s) => s != null && s.toLowerCase().contains(lower);
+    final chosung = isChosungQuery(q);
+    bool has(String? s) =>
+        !chosung && s != null && s.toLowerCase().contains(lower);
     int score(String title, bool inBody) {
+      if (chosung) {
+        final c = toChosung(title.replaceAll(' ', ''));
+        if (c == q) return 3;
+        return c.startsWith(q) ? 2 : 0;
+      }
       final t = title.toLowerCase();
       if (t == lower) return 3;
       if (t.contains(lower)) return 2;
@@ -593,10 +602,14 @@ class _LabPageState extends State<LabPage> {
     final background = await _loadBackground();
     final stats      = await _loadStats();
     final articles   = await _loadArticles();
-    final hebrew = strong == null
+    final hebrew = chosung
+        ? <DictionaryEntry>[]
+        : strong == null
         ? await searchDictionary('hebrew', q)
         : strongLang == 'h' ? await searchDictionary('hebrew', strong.group(2)!) : <DictionaryEntry>[];
-    final greek = strong == null
+    final greek = chosung
+        ? <DictionaryEntry>[]
+        : strong == null
         ? await searchDictionary('greek', q)
         : strongLang == 'g' ? await searchDictionary('greek', strong.group(2)!) : <DictionaryEntry>[];
 

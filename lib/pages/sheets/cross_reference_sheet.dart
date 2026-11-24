@@ -73,6 +73,9 @@ class CrossReferenceSheet extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text('$bookName $chapter:$verse 과 연결된 구절',
                         style: TextStyle(fontSize: 11, color: sub)),
+                    // CC BY 4.0 조건: 출처 표시
+                    Text('출처: OpenBible.info (CC BY 4.0)',
+                        style: TextStyle(fontSize: 10, color: sub)),
                   ],
                 )),
               ]),

@@ -71,6 +71,8 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 장 캐시 (이전/다음 장 프리로드용) ────────────────────
   final Map<int, List<String>> _chapterCache = {};
+  // 읽는 중인 장 — 프리로드와 실제 로드가 겹쳐도 같은 장을 한 번만 읽는다
+  final Map<int, Future<List<String>>> _inflight = {};
 
   // ── 폰트 ───────────────────────────────────────────────────
   double _fontSize = 20.0;
@@ -177,9 +179,17 @@ class _BibleReadPageState extends State<BibleReadPage>
     });
   }
 
-  Future<List<String>> _fetchChapter(int chapter) async {
+  Future<List<String>> _fetchChapter(int chapter) {
     final cached = _chapterCache[chapter];
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+    // whenComplete 콜백은 아무것도 반환하지 않아야 한다 — remove()가 돌려주는
+    // 이 Future 자신을 기다리게 되면 영원히 끝나지 않는다.
+    return _inflight[chapter] ??= _readChapter(chapter).whenComplete(() {
+      _inflight.remove(chapter);
+    });
+  }
+
+  Future<List<String>> _readChapter(int chapter) async {
     final path = 'assets/bible/${widget.version}/${widget.bookKey}/$chapter.json';
     final raw  = await rootBundle.loadString(path);
     // jsonDecode를 isolate에서 실행 — 메인 스레드 프레임 드롭 방지
@@ -194,7 +204,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     // ±2 장을 선제 로드 — 스와이프 연속 시 체감 지연 제거
     for (final n in [chapter - 2, chapter - 1, chapter + 1, chapter + 2]) {
       if (n < 1 || n > widget.totalChapters) continue;
-      if (_chapterCache.containsKey(n)) continue;
+      if (_chapterCache.containsKey(n) || _inflight.containsKey(n)) continue;
       // 실패는 조용히 무시 (선제 로드일 뿐)
       _fetchChapter(n).catchError((_) => <String>[]);
     }
@@ -441,6 +451,75 @@ class _BibleReadPageState extends State<BibleReadPage>
     );
   }
 
+  // ── 보기 설정 시트 (글자 크기 · 클래식 모드) ────────────────
+  void _showViewSettings() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('보기 설정',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    const Expanded(
+                        child: Text('글자 크기', style: TextStyle(fontSize: 16))),
+                    IconButton.outlined(
+                      tooltip: '글자 작게',
+                      icon: const Icon(Icons.text_decrease_rounded),
+                      onPressed: _fontSize <= 12
+                          ? null
+                          : () {
+                              _changeFontSize(-2);
+                              setSheet(() {});
+                            },
+                    ),
+                    SizedBox(
+                      width: 48,
+                      child: Text('${_fontSize.round()}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w600)),
+                    ),
+                    IconButton.outlined(
+                      tooltip: '글자 크게',
+                      icon: const Icon(Icons.text_increase_rounded),
+                      onPressed: _fontSize >= 32
+                          ? null
+                          : () {
+                              _changeFontSize(2);
+                              setSheet(() {});
+                            },
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('클래식 모드', style: TextStyle(fontSize: 16)),
+                    subtitle: const Text('절을 이어서 문단처럼 읽어요. 이때는 절 선택이 꺼져요.'),
+                    value: _classicMode,
+                    onChanged: (v) {
+                      setState(() => _classicMode = v);
+                      _savePrefs();
+                      setSheet(() {});
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   // ── 형광펜 색 선택 모달 ────────────────────────────────────
   // 플로팅 액션바의 🖍️ 아이콘 탭 시 호출.
   // 색 탭 → _applyHighlight(key) (토글 동작 — 같은 색 다시 누르면 해제).
@@ -605,13 +684,6 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── ⋯ 메뉴 핸들러 ──────────────────────────────────────────
   void _onMenuSelected(_ReadMenuAction action) {
     switch (action) {
-      case _ReadMenuAction.classicMode:
-        setState(() => _classicMode = !_classicMode);
-        _savePrefs();
-        break;
-      case _ReadMenuAction.commentary:
-        _openCommentary();
-        break;
       case _ReadMenuAction.bookmarks:
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const BookmarkPage()));
@@ -701,7 +773,9 @@ class _BibleReadPageState extends State<BibleReadPage>
                 const SizedBox(height: 16),
                 section('읽기', [
                   bullet('← → 좌우 스와이프로 장 이동'),
-                  bullet('📜 클래식 모드: 장 전체를 이어진 글처럼 읽기'),
+                  bullet('📜 클래식 모드: 장 전체를 이어진 글처럼 읽기 (상단 글자 아이콘 → 보기 설정)'),
+                  bullet('🔤 글자 크기: 상단 글자 아이콘 → 보기 설정'),
+                  bullet('💬 주석: 상단 말풍선 아이콘 (절을 선택하면 그 절부터)'),
                 ]),
                 section('복사하는 법', [
                   bullet('일반 모드: 절을 탭해서 선택 → 하단 바에서 복사'),
@@ -748,42 +822,24 @@ class _BibleReadPageState extends State<BibleReadPage>
             style: const TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         actions: [
-          // 폰트 축소 / 확대
+          // 주석: 한 번에 열기
           IconButton(
-            icon: const Icon(Icons.text_decrease, size: 20),
-            tooltip: '글자 작게',
-            onPressed: () => _changeFontSize(-2),
+            icon: const Icon(Icons.comment_rounded, size: 20),
+            tooltip: '주석',
+            onPressed: _openCommentary,
           ),
+          // 보기 설정: 글자 크기 · 클래식 모드
           IconButton(
-            icon: const Icon(Icons.text_increase, size: 20),
-            tooltip: '글자 크게',
-            onPressed: () => _changeFontSize(2),
+            icon: const Icon(Icons.text_fields_rounded, size: 22),
+            tooltip: '보기 설정',
+            onPressed: _showViewSettings,
           ),
-          // ⋯ 메뉴: 모드/주석/관리/도움말 통합
+          // ⋯ 메뉴: 관리/도움말
           PopupMenuButton<_ReadMenuAction>(
             tooltip: '더보기',
             icon: const Icon(Icons.more_vert_rounded, size: 20),
             onSelected: _onMenuSelected,
             itemBuilder: (_) => [
-              // 클래식 모드 (체크 표시)
-              CheckedPopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.classicMode,
-                checked: _classicMode,
-                child: Row(children: const [
-                  Icon(Icons.menu_book_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('클래식 모드'),
-                ]),
-              ),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.commentary,
-                child: Row(children: const [
-                  Icon(Icons.comment_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('주석 보기'),
-                ]),
-              ),
-              const PopupMenuDivider(),
               PopupMenuItem<_ReadMenuAction>(
                 value: _ReadMenuAction.bookmarks,
                 child: Row(children: const [
@@ -1146,7 +1202,6 @@ class _BibleReadPageState extends State<BibleReadPage>
 // ── 클래식 모드 뷰 (책처럼 읽기) ────────────────────────────
 extension _ClassicView on _BibleReadPageState {
   Widget _buildClassicView(bool isDark, Color textColor, Color primary) {
-    final bg = isDark ? const Color(0xFF1A2535) : const Color(0xFFFFF8F0);
 
     // 제목 줄 (장 번호)
     final chapterTitle = '$_currentChapter장';
@@ -2305,8 +2360,6 @@ class _BibleEmptyHint extends StatelessWidget {
 
 // ── ⋯ AppBar 메뉴 액션 ────────────────────────────────────────
 enum _ReadMenuAction {
-  classicMode,
-  commentary,
   bookmarks,
   highlights,
   memos,

@@ -20,12 +20,17 @@ class MainNavigationPage extends StatefulWidget {
 
 class MainNavigationPageState extends State<MainNavigationPage> {
   int _currentIndex = 0;
+  // 한 번이라도 연 탭만 만든다 — 앱 시작 때 사전·활동 탭까지 미리 그리지 않도록
+  final Set<int> _opened = {0};
 
   /// 탭 전환 API. 범위를 벗어나면 무시.
   void goToTab(int index) {
     if (index < 0 || index >= _pages.length) return;
     if (_currentIndex == index) return;
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _opened.add(index);
+    });
   }
 
   final List<Widget> _pages = const [
@@ -45,7 +50,10 @@ class MainNavigationPageState extends State<MainNavigationPage> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: [
+          for (var i = 0; i < _pages.length; i++)
+            _opened.contains(i) ? _pages[i] : const SizedBox.shrink(),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -71,7 +79,7 @@ class MainNavigationPageState extends State<MainNavigationPage> {
                   isSelected: _currentIndex == 0,
                   activeColor: primary,
                   inactiveColor: inactive,
-                  onTap: () => setState(() => _currentIndex = 0),
+                  onTap: () => goToTab(0),
                 ),
                 _NavItem(
                   icon: Icons.local_library_rounded,
@@ -79,7 +87,7 @@ class MainNavigationPageState extends State<MainNavigationPage> {
                   isSelected: _currentIndex == 1,
                   activeColor: primary,
                   inactiveColor: inactive,
-                  onTap: () => setState(() => _currentIndex = 1),
+                  onTap: () => goToTab(1),
                 ),
                 _NavItem(
                   icon: Icons.grid_view_rounded,
@@ -87,7 +95,7 @@ class MainNavigationPageState extends State<MainNavigationPage> {
                   isSelected: _currentIndex == 2,
                   activeColor: primary,
                   inactiveColor: inactive,
-                  onTap: () => setState(() => _currentIndex = 2),
+                  onTap: () => goToTab(2),
                 ),
               ],
             ),

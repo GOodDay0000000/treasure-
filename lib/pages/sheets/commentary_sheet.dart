@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import '../../services/commentary_service.dart';
 import '../../l10n/app_strings.dart';
-import '../book_select_page.dart';
 
 /// 특정 장의 주석을 보여주는 DraggableScrollableSheet.
 ///
@@ -73,7 +72,7 @@ class CommentarySheet extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                             color: text)),
                     const SizedBox(height: 2),
-                    Text('Church Fathers (Public Domain)',
+                    Text('교부 주석 · 한글 요약 (원문: 19세기 공개 도메인 영역본)',
                         style: TextStyle(fontSize: 11, color: sub)),
                   ],
                 )),
@@ -121,6 +120,10 @@ class CommentarySheet extends StatelessWidget {
                       return _VerseEntry(
                         label: e.key,
                         body: e.value,
+                        // 한글 요약이 보일 때만 영어 원문을 접어서 제공
+                        original: ch.isKorean(e.key) ? ch.verses[e.key] : null,
+                        note: ch.notes[e.key],
+                        attribution: _attributionLabel(ch.attributions[e.key]),
                         isHighlight: isHighlight,
                         primary: primary,
                         text: text,
@@ -138,6 +141,30 @@ class CommentarySheet extends StatelessWidget {
     );
   }
 
+  static const _fatherNames = {
+    'John Chrysostom': '요한 크리소스토무스',
+    'Augustine of Hippo': '아우구스티누스',
+    'Gregory the Dialogist': '대 그레고리우스',
+    'Bede': '비드',
+    'Cyril of Alexandria': '알렉산드리아의 키릴로스',
+    'Tertullian': '테르툴리아누스',
+    'Ambrose of Milan': '암브로시우스',
+    'Jerome': '히에로니무스',
+    'Theophylact of Ohrid': '테오필락트',
+    'Origen of Alexandria': '오리게네스',
+    'Irenaeus': '이레나이우스',
+    'Theodoret of Cyrus': '테오도레투스',
+  };
+
+  /// "Augustine of Hippo|Tractates on John 11" → "아우구스티누스 · Tractates on John 11"
+  String? _attributionLabel(String? raw) {
+    if (raw == null) return null;
+    final bar = raw.indexOf('|');
+    if (bar < 0) return raw;
+    final father = raw.substring(0, bar);
+    return '${_fatherNames[father] ?? father} · ${raw.substring(bar + 1)}';
+  }
+
   bool _matchHighlight(String key) {
     final hv = highlightVerse;
     if (hv == null) return false;
@@ -150,14 +177,20 @@ class CommentarySheet extends StatelessWidget {
   }
 }
 
-class _VerseEntry extends StatelessWidget {
+class _VerseEntry extends StatefulWidget {
   final String label, body;
+  final String? original;     // 한글 요약일 때의 영어 원문
+  final String? note;         // 편집 주
+  final String? attribution;
   final bool isHighlight, isDark;
   final Color primary, text, sub;
 
   const _VerseEntry({
     required this.label,
     required this.body,
+    this.original,
+    this.note,
+    this.attribution,
     required this.isHighlight,
     required this.isDark,
     required this.primary,
@@ -166,7 +199,19 @@ class _VerseEntry extends StatelessWidget {
   });
 
   @override
+  State<_VerseEntry> createState() => _VerseEntryState();
+}
+
+class _VerseEntryState extends State<_VerseEntry> {
+  bool _showOriginal = false;
+
+  @override
   Widget build(BuildContext context) {
+    final w = widget;
+    final isHighlight = w.isHighlight, isDark = w.isDark;
+    final primary = w.primary, text = w.text, sub = w.sub;
+    final label = w.label, body = w.body, attribution = w.attribution;
+    final original = w.original;
     final bg = isHighlight
         ? primary.withOpacity(isDark ? 0.15 : 0.08)
         : Colors.transparent;
@@ -201,6 +246,42 @@ class _VerseEntry extends StatelessWidget {
                   fontSize: 13.5,
                   color: text,
                   height: 1.65)),
+          if (attribution != null) ...[
+            const SizedBox(height: 6),
+            Text('— $attribution',
+                style: TextStyle(fontSize: 11.5, color: sub)),
+          ],
+          if (w.note != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: primary.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text('편집 주 · ${w.note}',
+                  style: TextStyle(fontSize: 12, color: text, height: 1.5)),
+            ),
+          ],
+          if (original != null) ...[
+            const SizedBox(height: 6),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _showOriginal = !_showOriginal),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(_showOriginal ? '원문 접기' : '원문 보기',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primary)),
+              ),
+            ),
+            if (_showOriginal)
+              Text(original,
+                  style: TextStyle(fontSize: 12.5, color: sub, height: 1.6)),
+          ],
         ],
       ),
     );

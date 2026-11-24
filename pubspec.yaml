@@ -326,9 +326,7 @@ flutter:
     - assets/data/commentary/1kings/
     - assets/data/commentary/2kings/
     - assets/data/commentary/1chronicles/
-    - assets/data/commentary/2chronicles/
     - assets/data/commentary/ezra/
-    - assets/data/commentary/nehemiah/
     - assets/data/commentary/esther/
     - assets/data/commentary/job/
     - assets/data/commentary/psalms/
@@ -343,7 +341,6 @@ flutter:
     - assets/data/commentary/hosea/
     - assets/data/commentary/joel/
     - assets/data/commentary/amos/
-    - assets/data/commentary/obadiah/
     - assets/data/commentary/jonah/
     - assets/data/commentary/micah/
     - assets/data/commentary/nahum/

@@ -38,8 +38,6 @@ class _BookmarkPageState extends State<BookmarkPage> {
     final bg = isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF8F6F2);
     final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
     final secondary = const Color(0xFF8E8E93);
-    final divider =
-        isDark ? const Color(0xFF38383A) : const Color(0xFFD1D1D6);
 
     return Scaffold(
       backgroundColor: bg,

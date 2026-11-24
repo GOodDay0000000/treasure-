@@ -15,6 +15,7 @@ import 'bookmark_page.dart';
 import 'highlight_list_page.dart';
 import '../main.dart';
 import '../models/verse_ref.dart';
+import '../utils/hangul.dart';
 
 // ── 번역본 모델 ────────────────────────────────────────────────
 class BibleVersion {
@@ -142,7 +143,6 @@ class _BookSelectPageState extends State<BookSelectPage> {
   String _bookKey     = 'genesis';
   String _bookName    = '창세기';
   int    _chapter     = 1;
-  String _previewText = '';
   List<String> _shortcuts = ['search', 'memo', 'bookmark', 'dictionary'];
 
   @override
@@ -161,24 +161,12 @@ class _BookSelectPageState extends State<BookSelectPage> {
     final shortcuts = prefs.getStringList('main_shortcuts')
         ?? ['search', 'memo', 'bookmark', 'dictionary'];
 
-    String preview = '';
-    try {
-      final raw  = await rootBundle.loadString(
-          'assets/bible/$version/$bookKey/$chapter.json');
-      final list = json.decode(raw) as List;
-      if (list.isNotEmpty) {
-        preview = list[0].toString();
-        if (preview.length > 40) preview = '${preview.substring(0, 40)}…';
-      }
-    } catch (_) {}
-
     if (mounted) {
       setState(() {
         _version      = version;
         _bookKey      = bookKey;
         _bookName     = bookName;
         _chapter      = chapter;
-        _previewText  = preview;
         _shortcuts    = shortcuts.length == 4 &&
                 shortcuts.every(_QuickActions.allShortcuts.containsKey)
             ? shortcuts
@@ -585,7 +573,6 @@ class _BookSelectPageState extends State<BookSelectPage> {
     final primary = Theme.of(context).colorScheme.primary;
     final bg      = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC);
     final cardBg  = isDark ? const Color(0xFF16213E) : Colors.white;
-    final text    = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     final sub     = isDark ? Colors.grey.shade500 : Colors.grey.shade400;
 
     return Scaffold(
@@ -1218,14 +1205,6 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
 }
 
 // ── 책 목록 ──────────────────────────────────────────────────
-const _chosungTable = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
-
-/// 한글 음절을 초성으로 변환. 나머지 문자는 그대로 둔다.
-String _toChosung(String text) => text.runes.map((c) {
-      if (c < 0xAC00 || c > 0xD7A3) return String.fromCharCode(c);
-      return _chosungTable[(c - 0xAC00) ~/ 588];
-    }).join();
-
 class _BookTabWidget extends StatefulWidget {
   final bool isDark;
   final String? selectedKey;
@@ -1263,7 +1242,7 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
     return name.contains(q) ||
         korean.contains(q) ||
         (b['abbr'] as String).startsWith(q) ||
-        _toChosung(korean).startsWith(q);
+        toChosung(korean).startsWith(q);
   }
 
   void _select(Map<String, dynamic> book) {

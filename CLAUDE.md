@@ -72,13 +72,13 @@ assets/
 │   ├── greek_dict.json       (1.3MB - 5,689항목, 번호 116개 없음)
 │   ├── hebrew_alphabet.json  (22자)
 │   ├── greek_alphabet.json   (24자)
-│   ├── cross_references.json (6.2MB - 386,518 참조)
+│   ├── cross_references.json (5.5MB - OpenBible.info CC BY 4.0, 29,321절·338,605참조, tools/build_cross_ref.py)
 │   ├── book_info.json        (66권 메타)
 │   ├── topics.json           (20주제 + 원어)
 │   ├── background.json       (49항목)
 │   ├── bible_stats.json      (22개 통계)
 │   ├── bible_dictionary_ko.json (성경 사전 337항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함)
-│   └── commentary/{bookKey}/{chapter}.json (1,109장 - 교부주석, 창세기 1장만 한글)
+│   └── commentary/{bookKey}/{chapter}.json (757장·11,914항목 - 교부주석 19세기 공개도메인 영역본, 항목별 출처 attributions, 한글 요약 korean_verses 전부, 편집 주 notes 16건 / tools/build_commentary.py + merge_commentary_ko.py)
 └── images/ (스플래시)
 ```
 
@@ -172,7 +172,7 @@ assets/
 ```
 - 오디오 성경
 - CCM 인기차트 연동
-- 주석 한글 번역 완성 (1224장 중 1장 완료)
+- 주석 한글 요약 사람 감수 (2026-11-24 자동 요약 번역 11,914항목 완료)
 - 다국어 UI 최종 완성
 - 구글/카카오 계정 연동
 - 설교 유튜브 채널 연동
@@ -185,7 +185,7 @@ assets/
 전체 로드맵 및 단기/중기/장기 작업 우선순위는 [ROADMAP.md](ROADMAP.md) 참조.
 
 주요 포인트:
-- **결정 대기**: 사전 한글 뜻 출처, 교차참조 GPL-2.0, 공개 저장소 노출, 주석 라이선스
+- **결정 대기**: 사전 한글 뜻 출처, 공개 저장소 노출 (교차참조·주석 라이선스·주석 한글 요약은 2026-11-24 해결)
 - **단기**: 본문 UI 재배치 + 연구소 정리 + 데이터 품질(주석 누락, 사전 결번)
 - **중기**: 번역본 확장 시스템 — 번들(korv/kjv/chiun) + 다운로드(CDN) 이중 경로 로더, 허가 받은 저작권 번역본은 데이터만 추가
 - **장기**: STEPBible 방식 원어 매핑 — 히브리어/헬라어 원문 + Strong's 구절단위 연결

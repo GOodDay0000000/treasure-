@@ -121,10 +121,6 @@ class _MyPageState extends State<MyPage> {
     setState(() => _currentVersion = key);
   }
 
-  Future<void> _toggleResearch() async {
-    final prefs = await SharedPreferences.getInstance();
-  }
-
   Future<void> _setFontSize(double size) async {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _fontSize = size);

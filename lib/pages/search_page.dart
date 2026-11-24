@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
-import '../l10n/app_strings.dart';
 import '../models/verse_ref.dart';
 
 // ── 검색 범위 ─────────────────────────────────────────────────

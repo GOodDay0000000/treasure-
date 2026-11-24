@@ -1,6 +1,7 @@
 // lib/pages/dictionary_page.dart
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -50,6 +51,11 @@ class DictionaryEntry {
   bool get isHebrew => hebrew != null;
 }
 
+/// compute()에서 호출되므로 top-level.
+List<DictionaryEntry> _parseDictionary(String raw) => (jsonDecode(raw) as List)
+    .map((e) => DictionaryEntry.fromJson(e as Map<String, dynamic>))
+    .toList();
+
 // ── 서비스 (메모리 캐시) ──────────────────────────────
 class _DictService {
   static final _DictService _i = _DictService._();
@@ -61,8 +67,8 @@ class _DictService {
 
   Future<List<DictionaryEntry>> _load(String lang) async {
     final raw = await rootBundle.loadString('assets/data/${lang}_dict.json');
-    final list = jsonDecode(raw) as List;
-    return list.map((e) => DictionaryEntry.fromJson(e as Map<String, dynamic>)).toList();
+    // 수 MB JSON 해석은 isolate에서 — 앱 시작 직후 화면 멈춤(ANR) 방지
+    return compute(_parseDictionary, raw);
   }
 
   Future<List<DictionaryEntry>> hebrew() async =>

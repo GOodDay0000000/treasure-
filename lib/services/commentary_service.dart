@@ -2,7 +2,7 @@
 //
 // 장별 주석 JSON을 lazy-load + 메모리 캐시.
 // 에셋: assets/data/commentary/{bookKey}/{chapter}.json
-// 빌드 스크립트: tools/build_commentary.py (교부 주석, Public Domain)
+// 빌드 스크립트: tools/build_commentary.py (교부 주석, 19세기 공개 도메인 영역본만)
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
@@ -15,6 +15,10 @@ class ChapterCommentary {
   final Map<String, String> verses;
   // 동일 key → 한글 번역 (있는 entry만)
   final Map<String, String> koreanVerses;
+  // 동일 key → "교부 이름|작품 제목" (출처 표시용)
+  final Map<String, String> attributions;
+  // 동일 key → 편집 주 (사실 오류·정통 교회와 다른 견해 안내)
+  final Map<String, String> notes;
 
   const ChapterCommentary({
     required this.book,
@@ -22,6 +26,8 @@ class ChapterCommentary {
     required this.source,
     required this.verses,
     this.koreanVerses = const {},
+    this.attributions = const {},
+    this.notes = const {},
   });
 
   factory ChapterCommentary.fromJson(Map<String, dynamic> m) =>
@@ -36,6 +42,16 @@ class ChapterCommentary {
         koreanVerses: {
           if (m['korean_verses'] != null)
             for (final e in (m['korean_verses'] as Map<String, dynamic>).entries)
+              e.key: e.value as String,
+        },
+        attributions: {
+          if (m['attributions'] != null)
+            for (final e in (m['attributions'] as Map<String, dynamic>).entries)
+              e.key: e.value as String,
+        },
+        notes: {
+          if (m['notes'] != null)
+            for (final e in (m['notes'] as Map<String, dynamic>).entries)
               e.key: e.value as String,
         },
       );
