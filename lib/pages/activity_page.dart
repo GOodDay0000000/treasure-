@@ -1,7 +1,6 @@
 // lib/pages/activity_page.dart
 
 import 'package:flutter/material.dart';
-import '../l10n/app_strings.dart';
 import '../main.dart';
 import '../services/bookmark_service.dart';
 import '../services/highlight_service.dart';
@@ -10,7 +9,6 @@ import 'bookmark_page.dart';
 import 'highlight_list_page.dart';
 import 'memo_list_page.dart';
 import 'dictionary_page.dart';
-import 'search_page.dart';
 import 'my_page.dart';
 import 'bible_tracker_page.dart';
 import 'group_page.dart';
@@ -47,15 +45,6 @@ class _ActivityPageState extends State<ActivityPage> {
     });
   }
 
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      duration: const Duration(seconds: 2),
-    ));
-  }
-
   void _push(Widget page) {
     Navigator.push(context,
             MaterialPageRoute(builder: (_) => page))
@@ -69,7 +58,6 @@ class _ActivityPageState extends State<ActivityPage> {
     final appState = BibleApp.of(context);
     final bg       = isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7);
     final cardBg   = isDark ? const Color(0xFF16213E) : Colors.white;
-    final text     = isDark ? Colors.white : Colors.black;
     final sub      = const Color(0xFF8E8E93);
     final div      = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
 
@@ -111,7 +99,7 @@ class _ActivityPageState extends State<ActivityPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
 
-          // ── 빠른 실행 (2×2 그리드) ──────────────────────────
+          // ── 빠른 실행 (2열 그리드) ──────────────────────────
           _sectionLabel('빠른 실행', sub),
           const SizedBox(height: 10),
           GridView.count(
@@ -137,14 +125,6 @@ class _ActivityPageState extends State<ActivityPage> {
                 color: const Color(0xFF7B68EE),
                 isDark: isDark,
                 onTap: () => _push(const GroupPage()),
-              ),
-              _QuickCard(
-                icon: Icons.child_care_rounded,
-                label: '어린이 성경',
-                desc: '쉽게 풀어쓴 말씀',
-                color: const Color(0xFF4CAF50),
-                isDark: isDark,
-                onTap: () => _snack('어린이 성경 준비 중이에요'),
               ),
             ],
           ),
@@ -233,7 +213,7 @@ class _ActivityPageState extends State<ActivityPage> {
                   icon: Icons.menu_book_rounded,
                   iconColor: const Color(0xFF795548),
                   title: '주석',
-                  subtitle: 'Matthew Henry · Gill\'s',
+                  subtitle: '교부 주석 (공개 도메인)',
                   isDark: isDark,
                   divColor: div,
                   showDivider: false,

@@ -901,7 +901,7 @@ class _QuickActions extends StatelessWidget {
     'search':     {'label': '검색',   'icon': Icons.search_rounded,             'available': true},
     'memo':       {'label': '메모',   'icon': Icons.edit_note_rounded,          'available': true},
     'bookmark':   {'label': '북마크', 'icon': Icons.bookmark_rounded,           'available': true},
-    'dictionary': {'label': '사전',   'icon': Icons.chrome_reader_mode_rounded, 'available': true},
+    'dictionary': {'label': '원어사전', 'icon': Icons.chrome_reader_mode_rounded, 'available': true},
     'highlight':  {'label': '형광펜', 'icon': Icons.highlight_rounded,          'available': true},
     'mypage':     {'label': '마이',   'icon': Icons.person_rounded,             'available': true},
     'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': false},

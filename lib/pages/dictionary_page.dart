@@ -92,9 +92,18 @@ class _DictService {
   }
 }
 
+/// 사전 탭 통합 검색 등 페이지 밖에서 원어 사전을 검색할 때 사용.
+Future<List<DictionaryEntry>> searchDictionary(String lang, String query) =>
+    _DictService().search(lang, query);
+
 // ── 페이지 ────────────────────────────────────────────
 class DictionaryPage extends StatefulWidget {
-  const DictionaryPage({super.key});
+  /// 'hebrew' | 'greek' — 처음 열 탭
+  final String initialLang;
+  /// 열자마자 검색할 단어나 Strong's 번호
+  final String? initialQuery;
+
+  const DictionaryPage({super.key, this.initialLang = 'hebrew', this.initialQuery});
 
   @override
   State<DictionaryPage> createState() => _DictionaryPageState();
@@ -116,7 +125,9 @@ class _DictionaryPageState extends State<DictionaryPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _lang = widget.initialLang;
+    _tabController = TabController(
+        length: 4, vsync: this, initialIndex: _lang == 'greek' ? 1 : 0);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         final idx = _tabController.index;
@@ -132,6 +143,11 @@ class _DictionaryPageState extends State<DictionaryPage>
       }
     });
     _preload();
+    final q = widget.initialQuery;
+    if (q != null && q.isNotEmpty) {
+      _ctrl.text = q;
+      _search(q);
+    }
   }
 
   bool get _isAlphabetTab =>

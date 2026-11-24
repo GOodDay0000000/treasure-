@@ -3,7 +3,6 @@
 // 최초 실행 온보딩 4단계: 환영 → 언어 → 번역본 → 알림
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
 import '../main.dart';
@@ -180,9 +179,7 @@ class _WelcomeStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gold = const Color(0xFFC9A84C);
     final textColor = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final subColor = isDark ? Colors.white70 : Colors.black54;
     final splashAsset = isDark
         ? 'assets/images/splash_dark.png'
         : 'assets/images/splash_light.png';
@@ -197,56 +194,17 @@ class _WelcomeStep extends StatelessWidget {
             errorBuilder: (_, __, ___) => const SizedBox(),
           ),
         ),
-        // 가독성 위해 하단 그라데이션
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.center,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  (isDark ? const Color(0xFF0D1B2A) : Colors.white)
-                      .withOpacity(0.85),
-                ],
-              ),
-            ),
-          ),
-        ),
         Align(
-          alignment: Alignment.bottomCenter,
+          alignment: Alignment.topCenter,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 0, 28, 60),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.anchor_rounded, size: 22, color: gold),
-                    const SizedBox(width: 10),
-                    Text('Treasure',
-                        style: GoogleFonts.dancingScript(
-                            fontSize: 36,
-                            fontWeight: FontWeight.w700,
-                            color: gold)),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Text('Treasure에 오신 것을 환영합니다',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: textColor)),
-                const SizedBox(height: 10),
-                Text('말씀이라는 보물을 찾아 함께 항해해요',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 14, color: subColor, height: 1.6)),
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(28, 56, 28, 0),
+            // 로고·슬로건은 스플래시 이미지 하단에 포함 → 환영 문구는 비어 있는 상단 하늘에 표시
+            child: Text('Treasure에 오신 것을 환영합니다',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: textColor)),
           ),
         ),
       ],
