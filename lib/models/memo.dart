@@ -187,9 +187,12 @@ class Memo {
     return '내용 없음';
   }
 
+  // 첫 구절 + 나머지 개수 (예: '창세기 1:2 외 2절')
   String get versesLabel {
-    final count = verses.length;
-    return count == 0 ? '' : '구절 ${count}개';
+    final refs = verses.map((b) => b.verseRef).whereType<VerseRef>().toList();
+    if (refs.isEmpty) return verses.isEmpty ? '' : '구절 ${verses.length}개';
+    final first = refs.first.label;
+    return refs.length == 1 ? first : '$first 외 ${refs.length - 1}절';
   }
 
   // ── 직렬화

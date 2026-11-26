@@ -8,12 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bible_read_page.dart';
 import 'search_page.dart';
-import 'memo_list_page.dart';
+import 'verse_memo_page.dart';
+import 'bible_tracker_page.dart';
 import 'my_page.dart';
 import 'dictionary_page.dart';
-import 'bookmark_page.dart';
-import 'highlight_list_page.dart';
-import '../main.dart';
 import '../models/verse_ref.dart';
 import '../utils/hangul.dart';
 
@@ -44,8 +42,6 @@ class BookSelectPage extends StatefulWidget {
     BibleVersion(key:'korv',  name:'개역성경', nameEn:'KORV', desc:'개역한글 (1952)',            available:true,  lang:'ko'),
     BibleVersion(key:'kjv',   name:'KJV',      nameEn:'KJV',  desc:'King James Version (1769)', available:true,  lang:'en'),
     BibleVersion(key:'chiun', name:'和合本',   nameEn:'CUV',  desc:'중국어 번체 (1919)',         available:true,  lang:'zh'),
-    BibleVersion(key:'niv',   name:'NIV',      nameEn:'NIV',  desc:'준비 중',                   available:false, lang:'en'),
-    BibleVersion(key:'esv',   name:'ESV',      nameEn:'ESV',  desc:'준비 중',                   available:false, lang:'en'),
   ];
 
   static const List<Map<String, dynamic>> oldTestament = [
@@ -143,7 +139,8 @@ class _BookSelectPageState extends State<BookSelectPage> {
   String _bookKey     = 'genesis';
   String _bookName    = '창세기';
   int    _chapter     = 1;
-  List<String> _shortcuts = ['search', 'memo', 'bookmark', 'dictionary'];
+  static const _defaultShortcuts = ['search', 'memo', 'dictionary', 'tracker'];
+  List<String> _shortcuts = List.of(_defaultShortcuts);
 
   @override
   void initState() {
@@ -158,8 +155,15 @@ class _BookSelectPageState extends State<BookSelectPage> {
     final bookKey  = prefs.getString('last_book_key')  ?? 'genesis';
     final bookName = prefs.getString('last_book_name') ?? '창세기';
     final chapter  = prefs.getInt('last_chapter')      ?? 1;
-    final shortcuts = prefs.getStringList('main_shortcuts')
-        ?? ['search', 'memo', 'bookmark', 'dictionary'];
+    // 예전에 저장한 단축(북마크·형광펜·다크모드 등)은 빼고, 빈 자리는 기본값으로 채운다.
+    final saved = (prefs.getStringList('main_shortcuts') ?? _defaultShortcuts)
+        .where(_QuickActions.allShortcuts.containsKey)
+        .toSet()
+        .toList();
+    final shortcuts = [
+      ...saved.take(4),
+      ..._defaultShortcuts.where((k) => !saved.contains(k)),
+    ].take(4).toList();
 
     if (mounted) {
       setState(() {
@@ -167,10 +171,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
         _bookKey      = bookKey;
         _bookName     = bookName;
         _chapter      = chapter;
-        _shortcuts    = shortcuts.length == 4 &&
-                shortcuts.every(_QuickActions.allShortcuts.containsKey)
-            ? shortcuts
-            : ['search', 'memo', 'bookmark', 'dictionary'];
+        _shortcuts    = shortcuts;
       });
     }
   }
@@ -211,23 +212,16 @@ class _BookSelectPageState extends State<BookSelectPage> {
         break;
       case 'memo':
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => MemoListPage()))
+            MaterialPageRoute(builder: (_) => const VerseMemoPage()))
             .then((_) => _loadPrefs());
-        break;
-      case 'bookmark':
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => BookmarkPage()));
         break;
       case 'dictionary':
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => DictionaryPage()));
         break;
-      case 'darkmode':
-        BibleApp.of(context)?.toggleTheme();
-        break;
-      case 'highlight':
+      case 'tracker':
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => HighlightListPage()));
+            MaterialPageRoute(builder: (_) => const BibleTrackerPage()));
         break;
       case 'mypage':
         Navigator.push(context,
@@ -886,15 +880,10 @@ class _QuickActions extends StatelessWidget {
 
   static const Map<String, Map<String, dynamic>> allShortcuts = {
     'search':     {'label': '검색',   'icon': Icons.search_rounded,             'available': true},
-    'memo':       {'label': '메모',   'icon': Icons.edit_note_rounded,          'available': true},
-    'bookmark':   {'label': '북마크', 'icon': Icons.bookmark_rounded,           'available': true},
+    'memo':       {'label': '말씀메모', 'icon': Icons.edit_note_rounded,        'available': true},
     'dictionary': {'label': '원어사전', 'icon': Icons.chrome_reader_mode_rounded, 'available': true},
-    'highlight':  {'label': '형광펜', 'icon': Icons.highlight_rounded,          'available': true},
+    'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': true},
     'mypage':     {'label': '마이',   'icon': Icons.person_rounded,             'available': true},
-    'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': false},
-    'group':      {'label': '그룹',   'icon': Icons.groups_rounded,             'available': false},
-    'sermon':     {'label': '설교',   'icon': Icons.podcasts_rounded,           'available': false},
-    'darkmode':   {'label': '다크모드', 'icon': Icons.dark_mode_rounded,           'available': true},
   };
 
   @override

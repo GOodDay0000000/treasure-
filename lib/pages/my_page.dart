@@ -928,26 +928,31 @@ class _DashedLine extends StatelessWidget {
   final Color color;
   const _DashedLine({required this.color});
 
+  // LayoutBuilder는 IntrinsicHeight 안에서 쓸 수 없어(화면 전체 레이아웃 실패)
+  // 높이를 직접 받아 그리는 CustomPaint로 점선을 그린다.
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (_, c) {
-        final h = c.maxHeight;
-        const dash = 3.0;
-        const gap = 3.0;
-        final count = (h / (dash + gap)).floor();
-        return SizedBox(
-          width: 2,
-          height: h,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(count, (_) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: gap / 2),
-              child: Container(width: 2, height: dash, color: color),
-            )),
-          ),
-        );
-      },
+    return SizedBox(
+      width: 2,
+      child: CustomPaint(painter: _DashedLinePainter(color)),
     );
   }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  final Color color;
+  const _DashedLinePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const dash = 3.0;
+    const gap = 3.0;
+    final paint = Paint()..color = color;
+    for (var y = gap / 2; y + dash <= size.height; y += dash + gap) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, dash), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedLinePainter old) => old.color != color;
 }

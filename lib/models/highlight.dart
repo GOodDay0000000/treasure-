@@ -8,7 +8,7 @@ class HighlightColor {
   final String key;       // 저장 키 ('yellow', 'green' 등)
   final Color color;      // 배경색
   final Color textColor;  // 글자색 (가독성용)
-  final String label;     // 한글 이름
+  final String label;     // 묵상 의미 (말씀메모에서 고르는 이름)
 
   const HighlightColor({
     required this.key,
@@ -24,31 +24,31 @@ class HighlightColor {
       key: 'yellow',
       color: Color(0xFFF0D45A), // 금빛 노랑
       textColor: Color(0xFF1A1A1A),
-      label: '노랑',
+      label: '핵심',
     ),
     HighlightColor(
       key: 'green',
       color: Color(0xFFA8D89F), // 이끼 연두
       textColor: Color(0xFF1A1A1A),
-      label: '초록',
+      label: '적용',
     ),
     HighlightColor(
       key: 'blue',
       color: Color(0xFF9EC5D9), // 차분한 하늘
       textColor: Color(0xFF1A1A1A),
-      label: '파랑',
+      label: '질문',
     ),
     HighlightColor(
       key: 'pink',
       color: Color(0xFFE8A8B0), // 빛바랜 분홍
       textColor: Color(0xFF1A1A1A),
-      label: '분홍',
+      label: '감동',
     ),
     HighlightColor(
       key: 'orange',
       color: Color(0xFFE8B878), // 황토 주황
       textColor: Color(0xFF1A1A1A),
-      label: '주황',
+      label: '기도',
     ),
   ];
 

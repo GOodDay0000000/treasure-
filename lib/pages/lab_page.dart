@@ -17,7 +17,7 @@ import 'bible_read_page.dart';
 import 'book_info_page.dart';
 import 'book_select_page.dart';
 import 'dictionary_page.dart';
-import 'memo_list_page.dart';
+import 'verse_memo_page.dart';
 import '../models/verse_ref.dart';
 import '../utils/hangul.dart';
 
@@ -130,10 +130,10 @@ class _LabPageState extends State<LabPage> {
               onPressed: _confirmClear,
             ),
           IconButton(
-            tooltip: '노트',
+            tooltip: '말씀메모',
             icon: Icon(Icons.edit_note_rounded, color: primary, size: 24),
             onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => MemoListPage())),
+                MaterialPageRoute(builder: (_) => const VerseMemoPage())),
           ),
           const SizedBox(width: 8),
         ],

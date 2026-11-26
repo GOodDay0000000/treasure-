@@ -1,6 +1,7 @@
 // lib/pages/onboarding_page.dart
 //
-// 최초 실행 온보딩 4단계: 환영 → 언어 → 번역본 → 알림
+// 최초 실행 온보딩 3단계: 환영 → 언어 → 번역본
+// (알림 단계는 실제 알림 기능이 생길 때 다시 넣는다)
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,7 +24,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   AppLanguage _selectedLang = AppLanguage.ko;
   String _selectedVersion = kDefaultVersion;
-  bool _notifAllow = true;
 
   @override
   void initState() {
@@ -38,7 +38,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   void _next() {
-    if (_step < 3) {
+    if (_step < 2) {
       _pc.nextPage(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
@@ -52,7 +52,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_done', true);
     await prefs.setString('last_version', _selectedVersion);
-    await prefs.setBool('notification_allow', _notifAllow);
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -76,7 +75,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               padding: const EdgeInsets.only(top: 16, bottom: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (i) {
+                children: List.generate(3, (i) {
                   final active = i == _step;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
@@ -110,11 +109,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   _VersionStep(
                     selected: _selectedVersion,
                     onSelect: (key) => setState(() => _selectedVersion = key),
-                    isDark: isDark,
-                  ),
-                  _NotifStep(
-                    allow: _notifAllow,
-                    onChange: (v) => setState(() => _notifAllow = v),
                     isDark: isDark,
                   ),
                 ],
@@ -154,7 +148,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       child: Text(
                         _step == 0
                             ? '시작하기'
-                            : _step == 3
+                            : _step == 2
                                 ? '완료'
                                 : '다음',
                         style: const TextStyle(
@@ -409,115 +403,6 @@ class _VersionStep extends StatelessWidget {
               },
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── 4단계: 알림 ───────────────────────────────────────────────
-class _NotifStep extends StatelessWidget {
-  final bool allow;
-  final ValueChanged<bool> onChange;
-  final bool isDark;
-  const _NotifStep({
-    required this.allow,
-    required this.onChange,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final gold = const Color(0xFFC9A84C);
-    final textColor = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.white60 : Colors.black54;
-    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.notifications_active_rounded,
-              size: 72, color: gold.withOpacity(0.9)),
-          const SizedBox(height: 18),
-          Text('매일 말씀 알림을 받으시겠어요?',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: textColor)),
-          const SizedBox(height: 8),
-          Text('잊지 않고 말씀을 만날 수 있도록 도와드려요',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: sub)),
-          const SizedBox(height: 28),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onChange(true),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    decoration: BoxDecoration(
-                      color: allow ? gold.withOpacity(0.14) : cardBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: allow ? gold : const Color(0xFFE5E5EA),
-                        width: allow ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(Icons.check_circle_rounded,
-                            color: allow ? gold : sub, size: 28),
-                        const SizedBox(height: 6),
-                        Text('허용',
-                            style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: allow ? gold : textColor)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => onChange(false),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    decoration: BoxDecoration(
-                      color: !allow ? gold.withOpacity(0.14) : cardBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: !allow ? gold : const Color(0xFFE5E5EA),
-                        width: !allow ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(Icons.schedule_rounded,
-                            color: !allow ? gold : sub, size: 28),
-                        const SizedBox(height: 6),
-                        Text('나중에',
-                            style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: !allow ? gold : textColor)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Text('* 실제 알림은 이후 버전에서 활성화됩니다',
-              style: TextStyle(fontSize: 11, color: sub)),
         ],
       ),
     );

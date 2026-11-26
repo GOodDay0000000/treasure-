@@ -1,17 +1,13 @@
 // lib/pages/activity_page.dart
 
 import 'package:flutter/material.dart';
-import '../main.dart';
 import '../services/bookmark_service.dart';
 import '../services/highlight_service.dart';
 import '../services/memo_service.dart';
-import 'bookmark_page.dart';
-import 'highlight_list_page.dart';
-import 'memo_list_page.dart';
+import 'verse_memo_page.dart';
 import 'dictionary_page.dart';
 import 'my_page.dart';
 import 'bible_tracker_page.dart';
-import 'group_page.dart';
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key});
@@ -21,9 +17,7 @@ class ActivityPage extends StatefulWidget {
 }
 
 class _ActivityPageState extends State<ActivityPage> {
-  int _bookmarkCount  = 0;
-  int _highlightCount = 0;
-  int _memoCount      = 0;
+  int _verseMemoCount = 0;   // 표시 + 형광펜 + 글 메모
 
   @override
   void initState() {
@@ -39,9 +33,9 @@ class _ActivityPageState extends State<ActivityPage> {
 
   void _loadCounts() {
     setState(() {
-      _bookmarkCount  = BookmarkService.getAll().length;
-      _highlightCount = HighlightService.getAll().length;
-      _memoCount      = MemoService.getAll().length;
+      _verseMemoCount = BookmarkService.getAll().length +
+          HighlightService.getAll().length +
+          MemoService.getAll().length;
     });
   }
 
@@ -55,7 +49,6 @@ class _ActivityPageState extends State<ActivityPage> {
   Widget build(BuildContext context) {
     final isDark   = Theme.of(context).brightness == Brightness.dark;
     final primary  = Theme.of(context).colorScheme.primary;
-    final appState = BibleApp.of(context);
     final bg       = isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7);
     final cardBg   = isDark ? const Color(0xFF16213E) : Colors.white;
     final sub      = const Color(0xFF8E8E93);
@@ -71,15 +64,6 @@ class _ActivityPageState extends State<ActivityPage> {
             style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: false,
         actions: [
-          // 다크모드 토글
-          IconButton(
-            icon: Icon(
-              isDark ? Icons.wb_sunny_rounded : Icons.nightlight_round,
-              color: sub,
-              size: 22,
-            ),
-            onPressed: () => appState?.toggleTheme(),
-          ),
           // 마이페이지
           GestureDetector(
             onTap: () => _push(const MyPage()),
@@ -99,38 +83,6 @@ class _ActivityPageState extends State<ActivityPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
 
-          // ── 빠른 실행 (2열 그리드) ──────────────────────────
-          _sectionLabel('빠른 실행', sub),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 2.0,
-            children: [
-              _QuickCard(
-                icon: Icons.track_changes_rounded,
-                label: '바이블 트래커',
-                desc: '읽기 진도 추적',
-                color: const Color(0xFF5C7FA3),
-                isDark: isDark,
-                onTap: () => _push(const BibleTrackerPage()),
-              ),
-              _QuickCard(
-                icon: Icons.group_rounded,
-                label: '그룹',
-                desc: '함께 읽는 성경',
-                color: const Color(0xFF7B68EE),
-                isDark: isDark,
-                onTap: () => _push(const GroupPage()),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 28),
-
           // ── 내 기록 ────────────────────────────────────────
           _sectionLabel('내 기록', sub),
           const SizedBox(height: 10),
@@ -142,34 +94,14 @@ class _ActivityPageState extends State<ActivityPage> {
             child: Column(
               children: [
                 _RecordTile(
-                  icon: Icons.bookmark_rounded,
-                  iconColor: Colors.amber.shade600,
-                  title: '북마크',
-                  count: _bookmarkCount,
-                  isDark: isDark,
-                  divColor: div,
-                  showDivider: true,
-                  onTap: () => _push(const BookmarkPage()),
-                ),
-                _RecordTile(
-                  icon: Icons.highlight_rounded,
-                  iconColor: Colors.orange.shade400,
-                  title: '형광펜',
-                  count: _highlightCount,
-                  isDark: isDark,
-                  divColor: div,
-                  showDivider: true,
-                  onTap: () => _push(const HighlightListPage()),
-                ),
-                _RecordTile(
                   icon: Icons.edit_note_rounded,
                   iconColor: primary,
-                  title: '묵상 노트',
-                  count: _memoCount,
+                  title: '말씀메모',
+                  count: _verseMemoCount,
                   isDark: isDark,
                   divColor: div,
                   showDivider: false,
-                  onTap: () => _push(const MemoListPage()),
+                  onTap: () => _push(const VerseMemoPage()),
                 ),
               ],
             ),
@@ -221,31 +153,9 @@ class _ActivityPageState extends State<ActivityPage> {
                   subtitle: '읽기 플랜 · 스트릭 · 퀘스트',
                   isDark: isDark,
                   divColor: div,
-                  showDivider: true,
-                  badge: null,
-                  onTap: () => _push(const BibleTrackerPage()),
-                ),
-                _ToolTile(
-                  icon: Icons.child_care_rounded,
-                  iconColor: const Color(0xFF4CAF50),
-                  title: '어린이 성경',
-                  subtitle: '쉽게 풀어쓴 말씀',
-                  isDark: isDark,
-                  divColor: div,
-                  showDivider: true,
-                  badge: '준비 중',
-                  onTap: null,
-                ),
-                _ToolTile(
-                  icon: Icons.groups_rounded,
-                  iconColor: const Color(0xFF2196F3),
-                  title: '그룹',
-                  subtitle: '함께 읽는 플랜 · 공동체 나눔',
-                  isDark: isDark,
-                  divColor: div,
                   showDivider: false,
                   badge: null,
-                  onTap: () => _push(const GroupPage()),
+                  onTap: () => _push(const BibleTrackerPage()),
                 ),
               ],
             ),
@@ -263,22 +173,6 @@ class _ActivityPageState extends State<ActivityPage> {
             ),
             child: Column(
               children: [
-                _SettingRow(
-                  icon: isDark
-                      ? Icons.wb_sunny_rounded
-                      : Icons.nightlight_round,
-                  iconColor: isDark ? Colors.amber : Colors.blueGrey,
-                  title: '다크 모드',
-                  isDark: isDark,
-                  divColor: div,
-                  showDivider: true,
-                  trailing: Switch(
-                    value: isDark,
-                    onChanged: (_) => appState?.toggleTheme(),
-                    activeColor: primary,
-                  ),
-                  onTap: () => appState?.toggleTheme(),
-                ),
                 _SettingRow(
                   icon: Icons.person_rounded,
                   iconColor: primary,
@@ -316,80 +210,6 @@ class _ActivityPageState extends State<ActivityPage> {
       );
 }
 
-// ── 빠른 실행 카드 ─────────────────────────────────────────────
-class _QuickCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String desc;
-  final Color color;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _QuickCard({
-    required this.icon,
-    required this.label,
-    required this.desc,
-    required this.color,
-    required this.isDark,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36, height: 36,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 20, color: color),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white : Colors.black)),
-                  Text(desc,
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: isDark
-                              ? Colors.grey.shade500
-                              : Colors.grey.shade500)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── 기록 타일 ──────────────────────────────────────────────────
 class _RecordTile extends StatelessWidget {
   final IconData icon;
   final Color iconColor;

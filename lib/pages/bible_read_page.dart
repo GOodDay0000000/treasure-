@@ -13,9 +13,7 @@ import '../services/bookmark_service.dart';
 import '../services/highlight_service.dart';
 import '../services/memo_service.dart';
 import 'memo_detail_page.dart';
-import 'memo_list_page.dart';
-import 'bookmark_page.dart';
-import 'highlight_list_page.dart';
+import 'verse_memo_page.dart';
 import 'dictionary_page.dart';
 import 'search_page.dart';
 import '../l10n/app_strings.dart';
@@ -378,44 +376,63 @@ class _BibleReadPageState extends State<BibleReadPage>
     return keys.length == 1 ? keys.first : null;
   }
 
-  // ── 형광펜 (다중) ──────────────────────────────────────────
-  Future<void> _applyHighlight(String colorKey) async {
+  // ── 말씀메모 저장 (다중) ──────────────────────────────────
+  // 의미를 고르면 형광펜(HighlightService), 글을 쓰면 메모(MemoService),
+  // 둘 다 없으면 '표시만'(BookmarkService)으로 저장한다.
+  Future<void> _saveVerseMemo(String? meaning, String text,
+      {bool writeMore = false}) async {
     final refs = _selectedRefs();
     if (refs.isEmpty) return;
-    // 모두 같은 색이면 토글로 지워지고, 아니면 일괄 적용됨
-    final pruned = _prunedSelection();
-    final colors =
-        pruned.map((n) => _highlightsByVerse[n]?.colorKey).toSet();
-    final allSame = colors.length == 1 && colors.first == colorKey;
+    final initialMeaning = _computeSharedHighlight(_prunedSelection());
     for (final ref in refs) {
-      await HighlightService.save(ref, colorKey);
-    }
-    _loadChapterData(_currentChapter);
-    _snack(allSame
-        ? '형광펜을 지웠어요'
-        : '${refs.length}절에 ${HighlightColor.fromKey(colorKey).label} 형광펜');
-  }
-
-  // ── 북마크 (다중) ──────────────────────────────────────────
-  Future<void> _toggleBookmark() async {
-    final refs = _selectedRefs();
-    if (refs.isEmpty) return;
-    final allMarked =
-        refs.every((r) => _bookmarksByVerse.containsKey(r.verse));
-    if (allMarked) {
-      for (final ref in refs) {
-        await BookmarkService.toggle(ref);
+      final h = _highlightsByVerse[ref.verse];
+      final b = _bookmarksByVerse[ref.verse];
+      if (meaning != null) {
+        if (h?.colorKey != meaning) await HighlightService.save(ref, meaning);
+        if (b != null) await BookmarkService.delete(b.id);
+      } else if (initialMeaning != null && h != null) {
+        await HighlightService.delete(h.id); // 고른 의미를 해제한 경우
       }
-      _snack('${refs.length}절 북마크 해제');
-    } else {
+    }
+    Memo? memo;
+    if (text.trim().isNotEmpty) {
+      memo = await MemoService.create(content: text.trim(), initialVerses: refs);
+    }
+    if (meaning == null && memo == null && !writeMore) {
       for (final ref in refs) {
-        if (!_bookmarksByVerse.containsKey(ref.verse)) {
-          await BookmarkService.toggle(ref);
+        final hasMeaning = initialMeaning == null && _highlightsByVerse[ref.verse] != null;
+        if (!hasMeaning && !_bookmarksByVerse.containsKey(ref.verse)) {
+          await BookmarkService.save(ref);
         }
       }
-      _snack('${refs.length}절 북마크 저장 ★');
     }
+    _clearSelection();
     _loadChapterData(_currentChapter);
+    if (writeMore) {
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => memo != null
+            ? MemoDetailPage(existingMemo: memo)
+            : MemoDetailPage(initialVerses: refs),
+      ));
+      _loadChapterData(_currentChapter);
+    } else {
+      _snack('말씀메모에 저장했어요');
+    }
+  }
+
+  // 의미 표시와 '표시만'을 지운다. 글로 쓴 메모는 말씀메모 목록에 남는다.
+  Future<void> _clearVerseMarks() async {
+    final refs = _selectedRefs();
+    for (final ref in refs) {
+      final h = _highlightsByVerse[ref.verse];
+      final b = _bookmarksByVerse[ref.verse];
+      if (h != null) await HighlightService.delete(h.id);
+      if (b != null) await BookmarkService.delete(b.id);
+    }
+    _clearSelection();
+    _loadChapterData(_currentChapter);
+    _snack('표시를 지웠어요');
   }
 
   // ── 복사 (다중) ────────────────────────────────────────────
@@ -520,31 +537,40 @@ class _BibleReadPageState extends State<BibleReadPage>
     );
   }
 
-  // ── 형광펜 색 선택 모달 ────────────────────────────────────
-  // 플로팅 액션바의 🖍️ 아이콘 탭 시 호출.
-  // 색 탭 → _applyHighlight(key) (토글 동작 — 같은 색 다시 누르면 해제).
-  // "지우기" 버튼 → 공유색(sharedHighlightKey) 있을 때만 활성, 탭 시 그 색으로
-  // _applyHighlight 호출 → 내부 토글로 제거됨.
-  void _showHighlightModal() {
-    final shared = _computeSharedHighlight(_prunedSelection());
+  // ── 말씀메모 시트 ──────────────────────────────────────────
+  void _openVerseMemo() {
+    final pruned = _prunedSelection();
+    if (pruned.isEmpty) return;
+    final refs = _selectedRefs();
+    final hasMark = pruned.any(
+        (n) => _highlightsByVerse.containsKey(n) || _bookmarksByVerse.containsKey(n));
+    final memoCount = MemoService.getAll()
+        .where((m) => m.verses.any((b) =>
+            b.verseRef != null &&
+            b.verseRef!.bookKey == widget.bookKey &&
+            b.verseRef!.chapter == _currentChapter &&
+            pruned.contains(b.verseRef!.verse)))
+        .length;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => _HighlightModal(
-        sharedKey: shared,
+      builder: (_) => _VerseMemoSheet(
+        rangeLabel: refs.length == 1
+            ? refs.first.label
+            : '${refs.first.label}-${refs.last.verse} · ${refs.length}절',
+        initialMeaning: _computeSharedHighlight(pruned),
+        hasMark: hasMark,
+        memoCount: memoCount,
         isDark: Theme.of(context).brightness == Brightness.dark,
-        onPick: (key) {
+        onSave: (meaning, text, writeMore) {
           Navigator.pop(context);
-          _applyHighlight(key);
+          _saveVerseMemo(meaning, text, writeMore: writeMore);
         },
-        onClear: shared == null
-            ? null
-            : () {
-                Navigator.pop(context);
-                // 토글 로직: 같은 색으로 save 호출 → 내부에서 delete됨
-                _applyHighlight(shared);
-              },
+        onClear: () {
+          Navigator.pop(context);
+          _clearVerseMarks();
+        },
       ),
     );
   }
@@ -580,49 +606,6 @@ class _BibleReadPageState extends State<BibleReadPage>
               ),
             ),
           );
-        },
-      ),
-    );
-  }
-
-  // ── 메모 (다중) ────────────────────────────────────────────
-  void _goToMemo() {
-    final refs = _selectedRefs();
-    if (refs.isEmpty) return;
-    _clearSelection();
-    _showMemoSelector(refs);
-  }
-
-  void _showMemoSelector(List<VerseRef> verseRefs) {
-    final memos  = MemoService.getAll();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => _MemoSelectorSheet(
-        verseRefs:    verseRefs,
-        memos:        memos,
-        isDark:       isDark,
-        primaryColor: Theme.of(context).colorScheme.primary,
-        onNewMemo: () {
-          Navigator.pop(context);
-          Navigator.push(context,
-            MaterialPageRoute(
-              builder: (_) => MemoDetailPage(initialVerses: verseRefs),
-            ),
-          ).then((_) => _loadChapterData(_currentChapter));
-        },
-        onExistingMemo: (memo) async {
-          Navigator.pop(context);
-          int added = 0;
-          for (final vr in verseRefs) {
-            if (await MemoService.addVerse(memo.id, vr)) added++;
-          }
-          _loadChapterData(_currentChapter);
-          _snack(added > 0
-              ? '"${memo.previewTitle}"에 $added절 추가'
-              : '이미 추가된 구절이에요');
         },
       ),
     );
@@ -684,17 +667,10 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── ⋯ 메뉴 핸들러 ──────────────────────────────────────────
   void _onMenuSelected(_ReadMenuAction action) {
     switch (action) {
-      case _ReadMenuAction.bookmarks:
+      case _ReadMenuAction.verseMemos:
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const BookmarkPage()));
-        break;
-      case _ReadMenuAction.highlights:
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const HighlightListPage()));
-        break;
-      case _ReadMenuAction.memos:
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const MemoListPage()));
+            MaterialPageRoute(builder: (_) => const VerseMemoPage()))
+            .then((_) => _loadChapterData(_currentChapter));
         break;
       case _ReadMenuAction.help:
         _showReadingHelp();
@@ -782,7 +758,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('클래식 모드: 원하는 부분을 꾹 눌러 드래그 → 복사'),
                 ]),
                 section('선택한 절로 할 수 있는 것', [
-                  bullet('복사 / 형광펜 / 보물 표시 / 메모 / 참조'),
+                  bullet('복사 / 말씀메모 / 참조'),
                   note('화면 하단 바에서 선택'),
                 ]),
                 section('관리', [
@@ -841,27 +817,11 @@ class _BibleReadPageState extends State<BibleReadPage>
             onSelected: _onMenuSelected,
             itemBuilder: (_) => [
               PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.bookmarks,
-                child: Row(children: const [
-                  Icon(Icons.bookmark_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('북마크 관리'),
-                ]),
-              ),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.highlights,
-                child: Row(children: const [
-                  Icon(Icons.brush_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('형광펜 관리'),
-                ]),
-              ),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.memos,
+                value: _ReadMenuAction.verseMemos,
                 child: Row(children: const [
                   Icon(Icons.edit_note_rounded, size: 18),
                   SizedBox(width: 10),
-                  Text('메모 관리'),
+                  Text('말씀메모'),
                 ]),
               ),
               const PopupMenuDivider(),
@@ -951,14 +911,13 @@ class _BibleReadPageState extends State<BibleReadPage>
                 return _VerseActionBar(
                   verseRefs: refs,
                   isDark: isDark,
-                  allBookmarked: pruned.every(_bookmarksByVerse.containsKey),
-                  sharedHighlightKey: _computeSharedHighlight(pruned),
-                  anyMemo: pruned.any(_memoVerseNumbers.contains),
+                  anyMemo: pruned.any((n) =>
+                      _memoVerseNumbers.contains(n) ||
+                      _highlightsByVerse.containsKey(n) ||
+                      _bookmarksByVerse.containsKey(n)),
                   onClose: _clearSelection,
-                  onHighlight: _showHighlightModal,
-                  onBookmark: _toggleBookmark,
                   onCopy: _copyVerse,
-                  onMemo: _goToMemo,
+                  onMemo: _openVerseMemo,
                   onCrossRef: _openCrossReference,
                 );
               }(),
@@ -1473,34 +1432,19 @@ class _FBtn extends StatelessWidget {
       );
 }
 
-// 형광펜 색상에 의미 라벨을 매핑 — 단순 색이름이 아닌 '용도'로 인식하도록
-const Map<String, String> _hlMeaning = {
-  'yellow': '핵심',
-  'green':  '적용',
-  'blue':   '질문',
-  'pink':   '감동',
-  'orange': '기도',
-};
-
 // ── 절 액션바 (한 줄 심플 바) ────────────────────────────────
 class _VerseActionBar extends StatelessWidget {
   final List<VerseRef> verseRefs;
   final bool           isDark;
-  final bool           allBookmarked;
-  final String?        sharedHighlightKey; // 모두 동일 색이면 그 키, 아니면 null
-  final bool           anyMemo;
+  final bool           anyMemo;   // 선택한 절에 말씀메모(표시·글)가 있음
   final VoidCallback onClose;
-  final VoidCallback onHighlight; // 색 선택 모달 열기
-  final VoidCallback onBookmark;
   final VoidCallback onCopy;
-  final VoidCallback onMemo;
+  final VoidCallback onMemo;      // 말씀메모 시트 열기
   final VoidCallback onCrossRef;
 
   const _VerseActionBar({
     required this.verseRefs, required this.isDark,
-    required this.allBookmarked, required this.sharedHighlightKey,
     required this.anyMemo, required this.onClose,
-    required this.onHighlight, required this.onBookmark,
     required this.onCopy, required this.onMemo,
     required this.onCrossRef,
   });
@@ -1532,14 +1476,8 @@ class _VerseActionBar extends StatelessWidget {
         ? const Color(0xFF7A90A4)
         : const Color(0xFF8E8E93);
     final primary = Theme.of(context).colorScheme.primary;
-    const treasureGold = Color(0xFFC9A84C);
     final count = verseRefs.length;
     final canCrossRef = count == 1;
-
-    // 형광펜 아이콘 색 힌트: 공유색 있으면 그 색, 없으면 null → 기본색
-    final highlightTint = sharedHighlightKey != null
-        ? HighlightColor.fromKey(sharedHighlightKey!).color
-        : null;
 
     return Container(
       decoration: BoxDecoration(
@@ -1581,26 +1519,10 @@ class _VerseActionBar extends StatelessWidget {
                 onTap: onCopy,
               ),
               _BarIconBtn(
-                icon: Icons.format_color_fill_rounded,
-                tooltip: '형광펜',
-                isDark: isDark,
-                iconColor: highlightTint,
-                onTap: onHighlight,
-              ),
-              _BarIconBtn(
-                icon: allBookmarked
-                    ? Icons.diamond
-                    : Icons.diamond_outlined,
-                tooltip: allBookmarked ? '보물 해제' : '보물 표시',
-                isDark: isDark,
-                iconColor: allBookmarked ? treasureGold : null,
-                onTap: onBookmark,
-              ),
-              _BarIconBtn(
                 icon: anyMemo
-                    ? Icons.push_pin_rounded
-                    : Icons.push_pin_outlined,
-                tooltip: anyMemo ? '메모 수정' : '메모',
+                    ? Icons.edit_note_rounded
+                    : Icons.edit_note_outlined,
+                tooltip: '말씀메모',
                 isDark: isDark,
                 iconColor: anyMemo ? primary : null,
                 onTap: onMemo,
@@ -1670,330 +1592,153 @@ class _BarIconBtn extends StatelessWidget {
   }
 }
 
-// ── 형광펜 색 선택 모달 ──────────────────────────────────────
-class _HighlightModal extends StatelessWidget {
-  final String? sharedKey; // 공유색 (없으면 null)
+// ── 말씀메모 시트 ────────────────────────────────────────────
+// 의미(형광펜 색) 고르기 + 짧은 메모 + 자세히 쓰기 + 표시 지우기를 한 곳에서.
+class _VerseMemoSheet extends StatefulWidget {
+  final String rangeLabel;
+  final String? initialMeaning;   // 선택한 절들이 모두 같은 의미면 그 키
+  final bool hasMark;             // 의미 표시나 '표시만'이 하나라도 있음
+  final int memoCount;            // 이 절들에 이미 쓴 글 메모 수
   final bool isDark;
-  final ValueChanged<String> onPick;
-  final VoidCallback? onClear; // null이면 지우기 비활성
+  final void Function(String? meaning, String text, bool writeMore) onSave;
+  final VoidCallback onClear;
 
-  const _HighlightModal({
-    required this.sharedKey,
-    required this.isDark,
-    required this.onPick,
-    required this.onClear,
+  const _VerseMemoSheet({
+    required this.rangeLabel, required this.initialMeaning,
+    required this.hasMark, required this.memoCount, required this.isDark,
+    required this.onSave, required this.onClear,
   });
 
   @override
-  Widget build(BuildContext context) {
-    // 양피지 톤 모달 배경 — 라이트는 본문보다 진한 크림, 다크는 테마 카드
-    final bg = isDark
-        ? const Color(0xFF1B2D3F)
-        : const Color(0xFFFDF7E8);
-    final text = isDark
-        ? const Color(0xFFE8E3D8)
-        : const Color(0xFF1A1A1A);
-    final sub = isDark
-        ? const Color(0xFF7A90A4)
-        : const Color(0xFF8E8E93);
-    // 모달 타이틀 아이콘/텍스트 강조: 라이트 네이비 / 다크 골드
-    final accent = isDark
-        ? const Color(0xFFC9A84C)
-        : const Color(0xFF1B4F72);
-    final canClear = onClear != null;
+  State<_VerseMemoSheet> createState() => _VerseMemoSheetState();
+}
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // drag handle
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: sub.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(children: [
-                Icon(Icons.format_color_fill_rounded,
-                    size: 18, color: accent),
-                const SizedBox(width: 8),
-                Text('형광펜',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: text)),
-              ]),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 지우기 버튼
-                  _ClearBtn(
-                    isDark: isDark,
-                    enabled: canClear,
-                    onTap: canClear ? onClear! : () {},
+class _VerseMemoSheetState extends State<_VerseMemoSheet> {
+  final _textCtrl = TextEditingController();
+  late String? _meaning = widget.initialMeaning;
+
+  @override
+  void dispose() {
+    _textCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark  = widget.isDark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final bg      = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final text    = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub     = isDark ? const Color(0xFF7A90A4) : const Color(0xFF8E8E93);
+    final border  = isDark ? const Color(0xFF2A3F52) : const Color(0xFFE5E5EA);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: sub.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  const SizedBox(width: 6),
-                  // 색상 목록
-                  ...HighlightColor.values.map((hc) {
-                    final sel = sharedKey == hc.key;
-                    final meaning = _hlMeaning[hc.key] ?? '';
-                    return Expanded(
-                      child: GestureDetector(
-                        onTap: () => onPick(hc.key),
-                        behavior: HitTestBehavior.opaque,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 160),
-                              width: sel ? 38 : 32,
-                              height: sel ? 38 : 32,
-                              decoration: BoxDecoration(
-                                color: hc.color,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: sel
-                                      ? accent
-                                      : Colors.transparent,
-                                  width: 2.5,
-                                ),
-                                boxShadow: sel
-                                    ? [
-                                        BoxShadow(
-                                          color: hc.color.withOpacity(0.55),
-                                          blurRadius: 8,
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: sel
-                                  ? const Icon(Icons.check_rounded,
-                                      size: 16, color: Colors.black54)
-                                  : null,
+                )),
+                const SizedBox(height: 14),
+                Text('말씀메모 · ${widget.rangeLabel}',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: text)),
+                const SizedBox(height: 14),
+                Text('의미 (선택)', style: TextStyle(fontSize: 13, color: sub)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in HighlightColor.values)
+                      GestureDetector(
+                        onTap: () => setState(
+                            () => _meaning = _meaning == c.key ? null : c.key),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: c.color.withValues(alpha: _meaning == c.key ? 1 : 0.45),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _meaning == c.key ? text : Colors.transparent,
+                              width: 1.5,
                             ),
-                            const SizedBox(height: 6),
-                            Text(meaning,
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    color: sel ? accent : sub,
-                                    fontWeight: sel
-                                        ? FontWeight.w700
-                                        : FontWeight.w500)),
-                          ],
+                          ),
+                          child: Text(c.label,
+                              style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textColor)),
                         ),
                       ),
-                    );
-                  }),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _textCtrl,
+                  minLines: 2,
+                  maxLines: 4,
+                  style: TextStyle(fontSize: 15, color: text),
+                  decoration: InputDecoration(
+                    hintText: '짧은 생각을 적어 보세요 (선택)',
+                    hintStyle: TextStyle(color: sub),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: border),
+                    ),
+                  ),
+                ),
+                if (widget.memoCount > 0) ...[
+                  const SizedBox(height: 8),
+                  Text('이 구절에 쓴 메모 ${widget.memoCount}개는 말씀메모 목록에 있어요',
+                      style: TextStyle(fontSize: 12, color: sub)),
                 ],
-              ),
-            ],
+                const SizedBox(height: 12),
+                Row(children: [
+                  TextButton.icon(
+                    onPressed: () => widget.onSave(_meaning, _textCtrl.text, true),
+                    icon: const Icon(Icons.edit_note_rounded, size: 18),
+                    label: const Text('자세히 쓰기'),
+                  ),
+                  const Spacer(),
+                  if (widget.hasMark)
+                    TextButton(
+                      onPressed: widget.onClear,
+                      child: Text('표시 지우기', style: TextStyle(color: sub)),
+                    ),
+                  const SizedBox(width: 4),
+                  FilledButton(
+                    onPressed: () => widget.onSave(_meaning, _textCtrl.text, false),
+                    style: FilledButton.styleFrom(backgroundColor: primary),
+                    child: const Text('저장'),
+                  ),
+                ]),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class _ClearBtn extends StatelessWidget {
-  final bool isDark;
-  final bool enabled;
-  final VoidCallback onTap;
-  const _ClearBtn({
-    required this.isDark,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final sub = isDark
-        ? const Color(0xFF7A90A4)
-        : const Color(0xFF8E8E93);
-    // 활성 시 산호 톤 외곽선 — "지우기" 액션의 경고적 느낌.
-    const coral = Color(0xFFC9583C);
-    return GestureDetector(
-      onTap: enabled ? onTap : null,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF2A3F52)
-                  : const Color(0xFFF5EDD6),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: enabled ? coral : Colors.transparent,
-                width: enabled ? 1.4 : 1,
-              ),
-            ),
-            child: Icon(
-              Icons.format_color_reset_rounded,
-              size: 18,
-              color: enabled ? coral : sub.withOpacity(0.3),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text('지우기',
-              style: TextStyle(
-                  fontSize: 11,
-                  color: enabled ? coral : sub.withOpacity(0.4),
-                  fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
-}
-
-// ── 메모 선택 시트 ────────────────────────────────────────────
-class _MemoSelectorSheet extends StatelessWidget {
-  final List<VerseRef> verseRefs;
-  final List<Memo>     memos;
-  final bool           isDark;
-  final Color          primaryColor;
-  final VoidCallback   onNewMemo;
-  final ValueChanged<Memo> onExistingMemo;
-
-  const _MemoSelectorSheet({
-    required this.verseRefs, required this.memos,
-    required this.isDark, required this.primaryColor,
-    required this.onNewMemo, required this.onExistingMemo,
-  });
-
-  String get _headerLabel {
-    if (verseRefs.isEmpty) return '';
-    final first = verseRefs.first;
-    if (verseRefs.length == 1) return first.label;
-    final last = verseRefs.last;
-    return '${first.bookName} ${first.chapter}:${first.verse}-${last.verse} · ${verseRefs.length}절';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bg     = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final text   = isDark ? Colors.white : Colors.black;
-    final sub    = const Color(0xFF8E8E93);
-    final div    = isDark ? const Color(0xFF38383A) : const Color(0xFFE5E5EA);
-    final cardBg = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7);
-
-    return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.65),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(width: 36, height: 4,
-                decoration: BoxDecoration(color: sub, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(height: 14),
-            Text('노트에 추가',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: text)),
-            const SizedBox(height: 3),
-            Text(_headerLabel, style: TextStyle(fontSize: 13, color: sub)),
-            const SizedBox(height: 12),
-            Divider(height: 1, color: div),
-            _SelectorItem(icon: Icons.add_circle_outline_rounded,
-                label: '새 노트 작성', color: primaryColor, onTap: onNewMemo),
-            if (memos.isNotEmpty) ...[
-              Divider(height: 1, color: div),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('기존 노트에 추가', style: TextStyle(fontSize: 12, color: sub)),
-                ),
-              ),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  itemCount: memos.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final memo = memos[i];
-                    return GestureDetector(
-                      onTap: () => onExistingMemo(memo),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                            color: cardBg, borderRadius: BorderRadius.circular(10)),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(memo.previewTitle,
-                                      style: TextStyle(fontSize: 14,
-                                          fontWeight: FontWeight.w600, color: text),
-                                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  if (memo.versesLabel.isNotEmpty)
-                                    Text(memo.versesLabel,
-                                        style: TextStyle(fontSize: 12, color: sub)),
-                                ],
-                              ),
-                            ),
-                            Icon(Icons.add_rounded, color: primaryColor, size: 20),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ] else ...[
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('아직 작성된 노트가 없어요\n새 노트로 시작해보세요',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: sub, height: 1.6)),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── 작은 위젯들 ───────────────────────────────────────────────
-class _SelectorItem extends StatelessWidget {
-  final IconData icon; final String label;
-  final Color color;   final VoidCallback onTap;
-  const _SelectorItem({required this.icon, required this.label,
-      required this.color, required this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    behavior: HitTestBehavior.opaque,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Row(children: [
-        Icon(icon, color: color, size: 24),
-        const SizedBox(width: 16),
-        Text(label, style: TextStyle(color: color, fontSize: 16)),
-      ]),
-    ),
-  );
 }
 
 // ── 성경 선택 Bottom Sheet (읽기 화면 내부용) ─────────────────
@@ -2360,8 +2105,6 @@ class _BibleEmptyHint extends StatelessWidget {
 
 // ── ⋯ AppBar 메뉴 액션 ────────────────────────────────────────
 enum _ReadMenuAction {
-  bookmarks,
-  highlights,
-  memos,
+  verseMemos,
   help,
 }
