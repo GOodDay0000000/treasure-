@@ -13,6 +13,16 @@
 
 ---
 
+## 🧭 핵심 목표 (2026-11-28 확정)
+> **"내 손에 있는 성경 한 권"** — 성경을 편하게 읽는 기본기가 탄탄하고,
+> 실물 성경을 가진 것 같은 느낌을 주어 사용자가 애정을 갖게 되는 앱.
+
+판단 기준 (새 기능·변경마다 이 순서로 묻는다)
+1. 성경을 **펴고 · 찾고 · 읽는 일**이 더 쉬워지는가? (기본기)
+2. **종이 성경**처럼 느껴지는가? (펼친 자리 그대로, 책 같은 글꼴·여백, 손때)
+3. 쓸수록 **내 성경**이 되는가? (말씀메모·읽은 흔적이 쌓임)
+4. 위에 해당하지 않으면 뒤로 미룬다 (활동 탭의 부가 기능, CCM·그룹·설교 등)
+
 ## 디자인 시스템
 
 ### 색상
@@ -80,7 +90,12 @@ assets/
 │   ├── background.json       (49항목)
 │   ├── bible_stats.json      (22개 통계)
 │   ├── bible_dictionary_ko.json (성경 사전 337항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함)
-│   └── commentary/{bookKey}/{chapter}.json (757장·11,914항목 - 교부주석 19세기 공개도메인 영역본, 항목별 출처 attributions, 한글 요약 korean_verses 전부, 편집 주 notes 16건 / tools/build_commentary.py + merge_commentary_ko.py)
+│   ├── commentary/index.json (주석 있는 장 목록 - tools/build_commentary_index.py, 주석 바꾸면 다시 실행)
+│   └── commentary/{bookKey}/{chapter}.json (1,181장 / 전체 1,189장, 모두 한글 요약 korean_verses)
+│         - 교부 주석 750장: 19세기 공개도메인 영역본, 편집 주 16건 (tools/build_commentary.py + merge_commentary_ko.py)
+│         - 매튜 헨리 주석 431장 (2026-11-27): 교부 주석이 없던 장만, 1706–1721 공개 도메인, bible.helloao.org API
+│           단락별 영문 발췌 + 한글 요약 1,318항목, 편집 주 6건 (tools/build_commentary_mh.py)
+│         - 아직 없음 8장: 욘 4, 아 3 (원본에 없음), 민 32–35, 수 22–23 (원본이 한 장씩 밀려 있어 뺌)
 └── images/ (스플래시)
 ```
 
@@ -96,7 +111,22 @@ assets/
 - 클래식 모드 / 폰트 크기 (SharedPreferences)
 - AppBar: 절탭토글(고정) + T±T + ⋮(클래식/주석)
 - 주석: CommentarySheet (교부 공개도메인)
-- 마지막 읽은 구절 저장
+  - AppBar 주석 버튼에 이 장 주석 개수 배지 (없으면 흐리게)
+  - 주석 있는 절 오른쪽에 작은 책 아이콘 → 누르면 그 절 주석 (보기 설정에서 끄기 가능, 'show_commentary_marks')
+  - 절 선택 액션바에 주석 버튼, 시트는 고른 절 주석을 맨 위에
+  - 장 고르기(본문·홈) 격자에 주석 있는 장 금색 점 + '주석 있는 장 n / 전체'
+  - 주석 없는 장은 같은 책의 가까운 주석 있는 장으로 이동하는 칩
+- 펼친 자리 그대로 (2026-11-28): 화면 맨 위 절을 'last_read_verse'로 저장, 홈 이어읽기가 그 절로 열림 (resumeVerse, 하이라이트 없이)
+- 종이 성경 느낌: 본문 명조 글꼴 NanumMyeongjo (OFL, assets/fonts, 보기 설정에서 명조/고딕 'reading_font'), 장 머리(권 이름 + 큰 장 숫자 + 닻 장식선)
+- 여백 노트 (sheets/margin_note_panel.dart): AppBar 펜 아이콘 또는 오른쪽 끝을 밀면 오른쪽에서 열리는 필기 패널
+  - 글 / 손글씨(공책 줄, 잉크 4색, 되돌리기) → 말씀메모(MemoService, 손글씨는 drawing 블록)로 절과 함께 저장
+  - 적을 곳 = 선택한 절, 없으면 읽던 절 / 아래에 이 장의 필기 목록 (누르면 편집, 절 누르면 본문 그 절로)
+- 한 절씩 묵상 (meditation_scroll_page.dart): ⋮ 메뉴, 한 화면 한 절 세로 넘기기, 표시·메모·복사·본문으로, 장 끝에서 다음 장 이어 불러옴
+- 여백 노트 잉크는 라이트/다크 짝 색(memo.dart kInkPairs)으로 저장값 그대로 두고 화면 밝기에 맞춰 그림
+- 읽은 흔적 (손때): 펼친 장(ExperienceService 'voyager_read_chapters')을 장 고르기 격자에 작은 ✓ + '읽은 장 n',
+  홈 권 목록에 'n/전체장' + 얇은 금색 진행 줄 (loadChapterMarks / readChaptersOf, sheets/commentary_sheet.dart)
+- 엄지 색인: 홈 권 목록 위 갈래 탭(구약 율법서·역사서·시가서·대선지서·소선지서 / 신약 복음서·역사서·바울 서신·일반 서신·예언서),
+  누르면 그 갈래로 넘어감 (갈래 머리 높이로 위치 계산, book_select_page _jumpToGroup)
 
 ### 말씀메모 (2026-11-26 북마크·형광펜·묵상 노트 통합)
 - 이름은 앱 전체에서 '말씀메모' 하나 (본문 액션바, ⋮ 메뉴, 홈 단축, 활동 내 기록, 사전 탭 아이콘)

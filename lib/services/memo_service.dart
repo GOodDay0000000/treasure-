@@ -20,6 +20,7 @@ class MemoService {
     String title = '',
     String content = '',
     List<VerseRef>? initialVerses,
+    List<DrawStroke>? strokes,   // 여백 노트 손글씨
   }) async {
     final now = DateTime.now();
     final blocks = <MemoBlock>[];
@@ -37,6 +38,14 @@ class MemoService {
         id: _uuid.v4(),
         type: MemoBlockType.text,
         textContent: content,
+      ));
+    }
+
+    if (strokes != null && strokes.isNotEmpty) {
+      blocks.add(MemoBlock(
+        id: _uuid.v4(),
+        type: MemoBlockType.drawing,
+        strokes: strokes,
       ));
     }
 
@@ -134,6 +143,18 @@ class MemoService {
       }
     }
     return result;
+  }
+
+  /// 이 장의 절에 달린 메모 (여백 노트 목록용), 첫 절 순서.
+  static List<Memo> getByChapter(String bookKey, int chapter) {
+    int firstVerse(Memo m) => m.verses
+        .map((b) => b.verseRef)
+        .where((r) => r != null && r.bookKey == bookKey && r.chapter == chapter)
+        .map((r) => r!.verse)
+        .fold(1 << 30, (a, b) => a < b ? a : b);
+    final list = getAll().where((m) => firstVerse(m) < (1 << 30)).toList()
+      ..sort((a, b) => firstVerse(a).compareTo(firstVerse(b)));
+    return list;
   }
 
   static int get count => _box.length;

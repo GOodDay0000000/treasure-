@@ -58,6 +58,33 @@ class ChapterCommentary {
 
   bool get hasKorean => koreanVerses.isNotEmpty;
 
+  /// key("3" 또는 "3-5")가 [verse]를 덮는지.
+  static bool keyCovers(String key, int verse) {
+    final dash = key.indexOf('-');
+    if (dash < 0) return int.tryParse(key) == verse;
+    final lo = int.tryParse(key.substring(0, dash));
+    final hi = int.tryParse(key.substring(dash + 1));
+    return lo != null && hi != null && verse >= lo && verse <= hi;
+  }
+
+  /// 주석이 붙은 절 번호 전체 (범위 키는 펼쳐서).
+  Set<int> coveredVerses() {
+    final out = <int>{};
+    for (final k in {...verses.keys, ...koreanVerses.keys}) {
+      final dash = k.indexOf('-');
+      final lo = int.tryParse(dash < 0 ? k : k.substring(0, dash));
+      final hi = dash < 0 ? lo : int.tryParse(k.substring(dash + 1));
+      if (lo == null || hi == null) continue;
+      for (var v = lo; v <= hi; v++) {
+        out.add(v);
+      }
+    }
+    return out;
+  }
+
+  /// 주석 항목 수 (한 key = 한 항목).
+  int get entryCount => {...verses.keys, ...koreanVerses.keys}.length;
+
   /// 한글 우선, 없으면 영문. 단일 절 + 범위 키 모두 검색.
   String? textForVerse(int verse) => _pickBestForVerse(verse, prefer: true);
 
@@ -108,6 +135,23 @@ class CommentaryService {
   CommentaryService._();
 
   final Map<String, ChapterCommentary?> _cache = {};
+  Future<Map<String, Set<int>>>? _index;
+
+  /// 주석이 있는 장 목록 (assets/data/commentary/index.json, tools/build_commentary_index.py).
+  Future<Map<String, Set<int>>> loadIndex() => _index ??= _readIndex();
+
+  Future<Map<String, Set<int>>> _readIndex() async {
+    try {
+      final raw = await rootBundle.loadString('assets/data/commentary/index.json');
+      final obj = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        for (final e in obj.entries)
+          e.key: {for (final c in e.value as List) c as int},
+      };
+    } catch (_) {
+      return <String, Set<int>>{};
+    }
+  }
 
   String _cacheKey(String bookKey, int chapter) => '$bookKey:$chapter';
 

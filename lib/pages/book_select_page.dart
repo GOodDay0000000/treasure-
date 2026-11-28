@@ -14,6 +14,7 @@ import 'my_page.dart';
 import 'dictionary_page.dart';
 import '../models/verse_ref.dart';
 import '../utils/hangul.dart';
+import 'sheets/commentary_sheet.dart';
 
 // ── 번역본 모델 ────────────────────────────────────────────────
 class BibleVersion {
@@ -139,6 +140,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
   String _bookKey     = 'genesis';
   String _bookName    = '창세기';
   int    _chapter     = 1;
+  int    _verse       = 1;   // 읽던 절 (책갈피 끈)
   static const _defaultShortcuts = ['search', 'memo', 'dictionary', 'tracker'];
   List<String> _shortcuts = List.of(_defaultShortcuts);
 
@@ -155,6 +157,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
     final bookKey  = prefs.getString('last_book_key')  ?? 'genesis';
     final bookName = prefs.getString('last_book_name') ?? '창세기';
     final chapter  = prefs.getInt('last_chapter')      ?? 1;
+    final verse    = prefs.getInt('last_read_verse')   ?? 1;
     // 예전에 저장한 단축(북마크·형광펜·다크모드 등)은 빼고, 빈 자리는 기본값으로 채운다.
     final saved = (prefs.getStringList('main_shortcuts') ?? _defaultShortcuts)
         .where(_QuickActions.allShortcuts.containsKey)
@@ -171,6 +174,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
         _bookKey      = bookKey;
         _bookName     = bookName;
         _chapter      = chapter;
+        _verse        = verse;
         _shortcuts    = shortcuts;
       });
     }
@@ -187,6 +191,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
     required String bookName,
     required int    chapter,
     int?            verse,
+    int?            resumeVerse,
   }) {
     Navigator.push(
       context,
@@ -198,6 +203,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
           chapter:        chapter,
           totalChapters:  BookSelectPage.getChapterCount(bookKey),
           highlightVerse: verse,
+          resumeVerse:    resumeVerse,
         ),
       ),
     ).then((_) => _loadPrefs());
@@ -654,6 +660,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
                         _ResumeRow(
                           bookName:     _bookName,
                           chapter:      _chapter,
+                          verse:        _verse,
                           cardBg:       cardBg,
                           primary:      primary,
                           sub:          sub,
@@ -661,6 +668,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
                             bookKey:  _bookKey,
                             bookName: _bookName,
                             chapter:  _chapter,
+                            resumeVerse: _verse,
                           ),
                         ),
                         const SizedBox(height: 28),
@@ -796,12 +804,14 @@ class _BibleSelectCard extends StatelessWidget {
 class _ResumeRow extends StatelessWidget {
   final String bookName;
   final int    chapter;
+  final int    verse;
   final Color  cardBg, primary, sub;
   final VoidCallback onTap;
 
   const _ResumeRow({
     required this.bookName,
     required this.chapter,
+    required this.verse,
     required this.cardBg,
     required this.primary,
     required this.sub,
@@ -844,7 +854,7 @@ class _ResumeRow extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Text('$bookName $chapter장',
+                  Text(verse > 1 ? '$bookName $chapter장 $verse절' : '$bookName $chapter장',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -1209,6 +1219,7 @@ class _BookTabWidget extends StatefulWidget {
 class _BookTabWidgetState extends State<_BookTabWidget> {
   String _query = '';
   late bool _showNew;
+  Set<String> _read = const {};   // 펼쳐 본 장 "book:chapter"
 
   static const _allBooks = [
     ...BookSelectPage.oldTestament,
@@ -1220,6 +1231,9 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
     super.initState();
     final key = widget.selectedKey ?? widget.recentKey;
     _showNew = BookSelectPage.newTestament.any((b) => b['key'] == key);
+    loadChapterMarks().then((m) {
+      if (mounted) setState(() => _read = m.read);
+    });
   }
 
   String _nameOf(Map<String, dynamic> b) =>
@@ -1320,54 +1334,194 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
             ),
           ),
         ),
+      if (!searching) _thumbIndex(primary, cardBg, border, text),
       Expanded(
         child: books.isEmpty
             ? const Center(child: Text('찾는 성경이 없어요',
                 style: TextStyle(fontSize: 16, color: sub)))
-            : GridView.builder(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(16, 0, 16,
-                    24 + MediaQuery.of(context).viewInsets.bottom),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    mainAxisExtent: 56),
-                itemCount: books.length,
-                itemBuilder: (_, i) {
-                  final b   = books[i];
-                  final sel = b['key'] == widget.selectedKey;
-                  return Material(
-                    color: sel ? primary.withOpacity(0.12) : cardBg,
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _select(b),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: sel ? primary : border, width: sel ? 1.5 : 0.5),
+            : searching
+                ? GridView.builder(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(16, 0, 16,
+                        24 + MediaQuery.of(context).viewInsets.bottom),
+                    gridDelegate: _bookGridDelegate,
+                    itemCount: books.length,
+                    itemBuilder: (_, i) =>
+                        _bookTile(books[i], primary, cardBg, border, text),
+                  )
+                : CustomScrollView(
+                    controller: _listCtrl,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: [
+                      for (final g in _groups) ...[
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: _headerH,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 16, 6),
+                              child: Align(
+                                alignment: Alignment.bottomLeft,
+                                child: Text(g.name,
+                                    style: TextStyle(fontSize: 13,
+                                        fontWeight: FontWeight.w600, color: g.color)),
+                              ),
+                            ),
+                          ),
                         ),
-                        child: Row(children: [
-                          Expanded(child: Text(_nameOf(b),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                  color: sel ? primary : text))),
-                          const SizedBox(width: 6),
-                          Text('${b['chapters']}장',
-                              style: const TextStyle(fontSize: 13, color: sub)),
-                        ]),
-                      ),
-                    ),
-                  );
-                },
-              ),
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          sliver: SliverGrid.builder(
+                            gridDelegate: _bookGridDelegate,
+                            itemCount: g.books.length,
+                            itemBuilder: (_, i) => _bookTile(
+                                g.books[i], primary, cardBg, border, text),
+                          ),
+                        ),
+                      ],
+                      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    ],
+                  ),
       ),
     ]);
+  }
+
+  static const _bookGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      mainAxisSpacing: _gap,
+      crossAxisSpacing: 8,
+      mainAxisExtent: _tileH);
+
+  // ── 엄지 색인 — 종이 성경 옆면의 갈래 표시처럼, 누르면 그 갈래로 넘어간다
+  static const _otGroups = [
+    ('율법서', 5, Color(0xFFB8902F)),
+    ('역사서', 12, Color(0xFF6B9E7A)),
+    ('시가서', 5, Color(0xFF8E6BB0)),
+    ('대선지서', 5, Color(0xFFB0574A)),
+    ('소선지서', 12, Color(0xFF4A7FB0)),
+  ];
+  static const _ntGroups = [
+    ('복음서', 4, Color(0xFFB8902F)),
+    ('역사서', 1, Color(0xFF6B9E7A)),
+    ('바울 서신', 13, Color(0xFF4A7FB0)),
+    ('일반 서신', 8, Color(0xFF8E6BB0)),
+    ('예언서', 1, Color(0xFFB0574A)),
+  ];
+  static const double _headerH = 36, _tileH = 56, _gap = 8;
+  final _listCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _listCtrl.dispose();
+    super.dispose();
+  }
+
+  /// 갈래 머리까지의 거리 (머리 높이 + 두 줄씩 놓인 칸 높이의 합).
+  void _jumpToGroup(int index) {
+    double y = 0;
+    final gs = _groups;
+    for (var i = 0; i < index; i++) {
+      final rows = (gs[i].books.length + 1) ~/ 2;
+      y += _headerH + rows * _tileH + (rows - 1) * _gap;
+    }
+    if (!_listCtrl.hasClients) return;
+    _listCtrl.animateTo(y.clamp(0, _listCtrl.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+  }
+
+  List<({String name, Color color, List<Map<String, dynamic>> books})> get _groups {
+    final src  = _showNew ? BookSelectPage.newTestament : BookSelectPage.oldTestament;
+    final defs = _showNew ? _ntGroups : _otGroups;
+    var i = 0;
+    return [
+      for (final (name, n, color) in defs)
+        (name: name, color: color, books: src.sublist(i, i += n)),
+    ];
+  }
+
+  Widget _thumbIndex(Color primary, Color cardBg, Color border, Color text) {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        children: [
+          for (final (gi, g) in _groups.indexed)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _jumpToGroup(gi),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: g.color.withOpacity(widget.isDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border(left: BorderSide(color: g.color, width: 3)),
+                  ),
+                  child: Text(g.name,
+                      style: TextStyle(fontSize: 13,
+                          fontWeight: FontWeight.w600, color: text)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bookTile(Map<String, dynamic> b, Color primary, Color cardBg,
+      Color border, Color text) {
+    const sub = Color(0xFF8E8E93);
+    final sel = b['key'] == widget.selectedKey;
+    final total = b['chapters'] as int;
+    final readN = readChaptersOf(_read, b['key'] as String).length;
+    return Material(
+      color: sel ? primary.withOpacity(0.12) : cardBg,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _select(b),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: sel ? primary : border, width: sel ? 1.5 : 0.5),
+          ),
+          child: Stack(children: [
+            Positioned.fill(
+              child: Row(children: [
+                Expanded(child: Text(_nameOf(b),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: sel ? primary : text))),
+                const SizedBox(width: 6),
+                Text(readN > 0 ? '$readN/$total장' : '$total장',
+                    style: const TextStyle(fontSize: 13, color: sub)),
+              ]),
+            ),
+            // 읽은 만큼 아래에 얇은 줄 — 손때 자국
+            if (readN > 0)
+              Positioned(
+                left: 0, right: 0, bottom: 6,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: readN / total,
+                    minHeight: 2.5,
+                    backgroundColor: border.withOpacity(0.5),
+                    color: const Color(0xFFC9A84C),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _testamentButton(String label, bool selected, bool isNew,
@@ -1377,7 +1531,10 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: () => setState(() => _showNew = isNew),
+        onTap: () {
+          setState(() => _showNew = isNew);
+          if (_listCtrl.hasClients) _listCtrl.jumpTo(0);
+        },
         child: Container(
           height: 44,
           alignment: Alignment.center,
@@ -1411,27 +1568,45 @@ class _ChapterTabWidget extends StatelessWidget {
     final cellBg   = isDark ? const Color(0xFF1A1A2E) : Colors.white;
     final border   = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
     final primary  = Theme.of(context).colorScheme.primary;
-    return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 5, childAspectRatio: 1.0),
-      itemCount: chapters,
-      itemBuilder: (_, i) {
-        final ch  = i + 1;
-        final sel = ch == selectedChapter;
-        return GestureDetector(
-          onTap: () => onSelect(ch),
-          child: Container(
-            decoration: BoxDecoration(
-              color: sel ? primary.withOpacity(0.08) : cellBg,
-              border: Border.all(color: border, width: 0.5),
+    return FutureBuilder(
+      future: loadChapterMarks(),
+      builder: (_, snap) {
+        final withCommentary = snap.data?.commentary[book['key']] ?? const <int>{};
+        final read = snap.data == null
+            ? const <int>{}
+            : readChaptersOf(snap.data!.read, book['key'] as String);
+        return Column(children: [
+          CommentaryLegend(
+              count: withCommentary.length, total: chapters, readCount: read.length),
+          Expanded(
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5, childAspectRatio: 1.0),
+              itemCount: chapters,
+              itemBuilder: (_, i) {
+                final ch  = i + 1;
+                final sel = ch == selectedChapter;
+                return GestureDetector(
+                  onTap: () => onSelect(ch),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: sel ? primary.withOpacity(0.08) : cellBg,
+                      border: Border.all(color: border, width: 0.5),
+                    ),
+                    child: ChapterCellLabel(
+                      chapter: ch,
+                      fontSize: 18,
+                      hasCommentary: withCommentary.contains(ch),
+                      read: read.contains(ch),
+                      color: sel ? primary : (isDark ? Colors.white : Colors.black),
+                      bold: sel,
+                    ),
+                  ),
+                );
+              },
             ),
-            child: Center(child: Text('$ch', style: TextStyle(
-                fontSize: 18,
-                fontWeight: sel ? FontWeight.bold : FontWeight.normal,
-                color: sel ? primary
-                    : (isDark ? Colors.white : Colors.black)))),
           ),
-        );
+        ]);
       },
     );
   }

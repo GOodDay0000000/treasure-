@@ -103,6 +103,12 @@ flutter:
         - asset: assets/fonts/DancingScript-Regular.ttf
         - asset: assets/fonts/DancingScript-Bold.ttf
           weight: 700
+    # 본문 명조 (SIL OFL 1.1, assets/fonts/NanumMyeongjo-OFL.txt) — 종이 성경 느낌
+    - family: NanumMyeongjo
+      fonts:
+        - asset: assets/fonts/NanumMyeongjo-Regular.ttf
+        - asset: assets/fonts/NanumMyeongjo-Bold.ttf
+          weight: 700
 
   assets:
     - assets/bible/korv/genesis/
@@ -313,6 +319,7 @@ flutter:
     - assets/data/background.json
     - assets/data/bible_stats.json
     - assets/data/bible_dictionary_ko.json
+    - assets/data/commentary/index.json
     - assets/data/commentary/genesis/
     - assets/data/commentary/exodus/
     - assets/data/commentary/leviticus/
@@ -326,7 +333,9 @@ flutter:
     - assets/data/commentary/1kings/
     - assets/data/commentary/2kings/
     - assets/data/commentary/1chronicles/
+    - assets/data/commentary/2chronicles/
     - assets/data/commentary/ezra/
+    - assets/data/commentary/nehemiah/
     - assets/data/commentary/esther/
     - assets/data/commentary/job/
     - assets/data/commentary/psalms/
@@ -341,6 +350,7 @@ flutter:
     - assets/data/commentary/hosea/
     - assets/data/commentary/joel/
     - assets/data/commentary/amos/
+    - assets/data/commentary/obadiah/
     - assets/data/commentary/jonah/
     - assets/data/commentary/micah/
     - assets/data/commentary/nahum/

@@ -19,6 +19,9 @@ import 'search_page.dart';
 import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
 import 'sheets/commentary_sheet.dart';
+import 'sheets/margin_note_panel.dart';
+import 'meditation_scroll_page.dart';
+import '../services/commentary_service.dart';
 import 'sheets/cross_reference_sheet.dart';
 import '../services/cross_reference_service.dart';
 import '../services/experience_service.dart';
@@ -41,6 +44,8 @@ class BibleReadPage extends StatefulWidget {
   final int    chapter;
   final int    totalChapters;
   final int?   highlightVerse;
+  /// 이어읽기: 읽던 절로 조용히 스크롤 (하이라이트 없이)
+  final int?   resumeVerse;
 
   const BibleReadPage({
     super.key,
@@ -50,6 +55,7 @@ class BibleReadPage extends StatefulWidget {
     required this.chapter,
     required this.totalChapters,
     this.highlightVerse,
+    this.resumeVerse,
   });
 
   @override
@@ -80,6 +86,11 @@ class _BibleReadPageState extends State<BibleReadPage>
   Map<int, Highlight> _highlightsByVerse = {};
   Set<int>            _memoVerseNumbers  = {};
 
+  // ── 주석 표시 ─────────────────────────────────────────────
+  Set<int> _commentaryVerses   = {};   // 이 장에서 주석이 붙은 절
+  int      _commentaryCount    = 0;    // 이 장 주석 항목 수 (0이면 없음)
+  bool     _showCommentaryMarks = true; // 보기 설정: 절 옆 주석 표시
+
   // ── 절 선택 (다중 토글) ───────────────────────────────────
   // 각 절 탭 = 그 절만 토글. 이미 선택이면 해제, 아니면 추가.
   // 연속/비연속 상관없이 자유 누적 선택.
@@ -99,6 +110,13 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── 클래식 모드 ────────────────────────────────────────────────
   bool _classicMode = false;
 
+  // ── 종이 성경 느낌 ─────────────────────────────────────────
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+  String _readingFont = 'serif';          // serif(명조) | sans(고딕)
+  String? get _bodyFont => _readingFont == 'serif' ? 'NanumMyeongjo' : null;
+  int  _topVerse = 1;                     // 화면 맨 위 절 = 읽던 자리
+  bool _resumed  = false;
+
   // ── 하이라이트 절 만료 여부 ──────────────────────────────────
   bool _highlightExpired = false;
 
@@ -110,6 +128,7 @@ class _BibleReadPageState extends State<BibleReadPage>
   void initState() {
     super.initState();
     _currentChapter = widget.chapter;
+    _topVerse = widget.resumeVerse ?? widget.highlightVerse ?? 1;
     _pageController = PageController(initialPage: _currentChapter - 1);
 
     _barController = AnimationController(
@@ -141,6 +160,8 @@ class _BibleReadPageState extends State<BibleReadPage>
     setState(() {
       _fontSize    = prefs.getDouble('font_size') ?? 20.0;
       _classicMode = prefs.getBool('classic_mode') ?? false;
+      _showCommentaryMarks = prefs.getBool('show_commentary_marks') ?? true;
+      _readingFont = prefs.getString('reading_font') ?? 'serif';
       // 'verse_tap_enabled' 키는 더 이상 사용하지 않음.
       // 기존 사용자 저장값은 방치 (충돌 없음, 나중에 정리 가능).
     });
@@ -150,6 +171,8 @@ class _BibleReadPageState extends State<BibleReadPage>
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('font_size', _fontSize);
     await prefs.setBool('classic_mode', _classicMode);
+    await prefs.setBool('show_commentary_marks', _showCommentaryMarks);
+    await prefs.setString('reading_font', _readingFont);
   }
 
   Future<void> _saveLastRead() async {
@@ -158,6 +181,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     await prefs.setString('last_book_key',  widget.bookKey);
     await prefs.setString('last_book_name', widget.bookName);
     await prefs.setInt   ('last_chapter',   _currentChapter);
+    await prefs.setInt   ('last_read_verse', _topVerse);
     // 연구소 탭이 사용하는 last_read_* 키도 함께 갱신
     await prefs.setString('last_read_book',    widget.bookKey);
     await prefs.setInt   ('last_read_chapter', _currentChapter);
@@ -174,6 +198,16 @@ class _BibleReadPageState extends State<BibleReadPage>
       _bookmarksByVerse  = BookmarkService.getByChapter(widget.bookKey, chapter);
       _highlightsByVerse = HighlightService.getByChapter(widget.bookKey, chapter);
       _memoVerseNumbers  = MemoService.getVerseNumbersWithMemos(widget.bookKey, chapter);
+    });
+    _loadCommentaryMarks(chapter);
+  }
+
+  Future<void> _loadCommentaryMarks(int chapter) async {
+    final ch = await CommentaryService().getChapter(widget.bookKey, chapter);
+    if (!mounted || chapter != _currentChapter) return;
+    setState(() {
+      _commentaryVerses = ch?.coveredVerses() ?? <int>{};
+      _commentaryCount  = ch?.entryCount ?? 0;
     });
   }
 
@@ -225,6 +259,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       if (_selectedVerses.isEmpty) _barController.reverse();
       // 첫 방문 장만 +10 EXP (중복 방지는 서비스가 처리)
       ExperienceService.markChapterRead(widget.bookKey, chapter);
+      _maybeResume(chapter);
       if (widget.highlightVerse != null && chapter == widget.chapter) {
         _scrollToVerse(widget.highlightVerse!);
         Future.delayed(const Duration(milliseconds: 1500), () {
@@ -252,6 +287,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       });
       // 첫 방문 장만 +10 EXP — ExperienceService가 중복 방지
       ExperienceService.markChapterRead(widget.bookKey, chapter);
+      _maybeResume(chapter);
       if (widget.highlightVerse != null && chapter == widget.chapter) {
         _scrollToVerse(widget.highlightVerse!);
         // 1.5초 후 하이라이트 자동 소멸
@@ -263,6 +299,30 @@ class _BibleReadPageState extends State<BibleReadPage>
     } catch (e) {
       if (!mounted) return;
       setState(() { verses = ['해당 장을 불러올 수 없어요.']; isLoading = false; });
+    }
+  }
+
+  // ── 이어읽기: 읽던 절로 (처음 한 번만) ─────────────────────
+  void _maybeResume(int chapter) {
+    final v = widget.resumeVerse;
+    if (_resumed || v == null || v <= 1 || chapter != widget.chapter) return;
+    _resumed = true;
+    _scrollToVerse(v);
+  }
+
+  // 화면 맨 위에 보이는 절을 읽던 자리로 저장한다.
+  void _updateTopVerse() {
+    final appBarBottom = MediaQuery.of(context).padding.top + kToolbarHeight;
+    int? best;
+    for (final e in _verseKeys.entries) {
+      final box = e.value.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached) continue;
+      final bottom = box.localToGlobal(Offset.zero).dy + box.size.height;
+      if (bottom > appBarBottom + 12 && (best == null || e.key < best)) best = e.key;
+    }
+    if (best != null && best != _topVerse) {
+      _topVerse = best;
+      _saveLastVerse(best);
     }
   }
 
@@ -291,6 +351,9 @@ class _BibleReadPageState extends State<BibleReadPage>
       _currentChapter = newChapter;
       // 선택 · 키 · 하이라이트 만료 · 하단바 표시 상태 전부 초기화
       _selectedVerses = <int>{};
+      _topVerse = 1;
+      _commentaryVerses = <int>{};
+      _commentaryCount = 0;
       _verseKeys.clear();
       _highlightExpired = false;
       _bottomBarVisible = true;
@@ -350,6 +413,10 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 스크롤 시 하단 바 숨김 ─────────────────────────────────
   void _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollEndNotification &&
+        notification.metrics.axis == Axis.vertical) {
+      _updateTopVerse();
+    }
     if (notification is ScrollUpdateNotification) {
       if (_bottomBarVisible) setState(() => _bottomBarVisible = false);
       _lastScrollTime = DateTime.now();
@@ -452,20 +519,94 @@ class _BibleReadPageState extends State<BibleReadPage>
   }
 
   // ── 주석 시트 ──────────────────────────────────────────────
-  void _openCommentary() {
-    final focusVerse = _prunedSelection().isEmpty
-        ? null
-        : (_prunedSelection().toList()..sort()).first;
+  void _openCommentary({int? verse}) {
+    final selected = _prunedSelection().where(_commentaryVerses.contains).toList()..sort();
+    final focusVerse = verse ??
+        (selected.isNotEmpty
+            ? selected.first
+            : (_prunedSelection().isEmpty ? null : (_prunedSelection().toList()..sort()).first));
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => CommentarySheet(
+      builder: (sheetCtx) => CommentarySheet(
         bookKey: widget.bookKey,
         chapter: _currentChapter,
         highlightVerse: focusVerse,
+        onOpenChapter: (ch) {
+          Navigator.pop(sheetCtx);
+          _pageController.jumpToPage(ch - 1);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _openCommentary();
+          });
+        },
       ),
     );
+  }
+
+  // ── 여백 노트 (오른쪽 필기 패널) ───────────────────────────
+  void _openMarginNotes() {
+    if (_classicMode) _updateTopVerse();
+    _scaffoldKey.currentState?.openEndDrawer();
+  }
+
+  // ── 장 머리 (책처럼: 권 이름 + 큰 장 숫자 + 장식 선) ─────────
+  Widget _chapterHeading(int chapter, Color primary) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gold = const Color(0xFFC9A84C);
+    final sub = isDark ? const Color(0xFF7A90A4) : const Color(0xFF9A8F7E);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 14),
+      child: Center(
+        child: Column(children: [
+          Text(BibleBookNames.get(widget.bookKey, AppLocale.current),
+              style: TextStyle(fontSize: 13, color: sub, letterSpacing: 3,
+                  fontFamily: _bodyFont)),
+          const SizedBox(height: 2),
+          Text('$chapter',
+              style: TextStyle(
+                  fontSize: _fontSize * 2.3,
+                  height: 1.2,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? gold : primary,
+                  fontFamily: _bodyFont)),
+          const SizedBox(height: 6),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 36, height: 1, color: gold.withValues(alpha: 0.6)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.anchor_rounded, size: 12, color: gold.withValues(alpha: 0.8)),
+            ),
+            Container(width: 36, height: 1, color: gold.withValues(alpha: 0.6)),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  // ── 한 절씩 묵상 ──────────────────────────────────────────
+  Future<void> _openMeditation() async {
+    final sel = _prunedSelection().toList()..sort();
+    final start = sel.isNotEmpty ? sel.first : _topVerse;
+    _clearSelection();
+    final back = await Navigator.push<VerseRef>(context, MaterialPageRoute(
+      builder: (_) => MeditationScrollPage(
+        version: widget.version,
+        bookKey: widget.bookKey,
+        bookName: widget.bookName,
+        chapter: _currentChapter,
+        verse: start,
+        totalChapters: widget.totalChapters,
+      ),
+    ));
+    _loadChapterData(_currentChapter);
+    // '본문' 버튼으로 돌아오면 그 절로 간다
+    if (back != null && mounted) {
+      if (back.chapter != _currentChapter) {
+        _pageController.jumpToPage(back.chapter - 1);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToVerse(back.verse));
+    }
   }
 
   // ── 보기 설정 시트 (글자 크기 · 클래식 모드) ────────────────
@@ -516,6 +657,24 @@ class _BibleReadPageState extends State<BibleReadPage>
                             },
                     ),
                   ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Expanded(
+                        child: Text('글꼴', style: TextStyle(fontSize: 16))),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 'serif', label: Text('명조', style: TextStyle(fontFamily: 'NanumMyeongjo'))),
+                        ButtonSegment(value: 'sans', label: Text('고딕')),
+                      ],
+                      selected: {_readingFont},
+                      onSelectionChanged: (v) {
+                        setState(() => _readingFont = v.first);
+                        _savePrefs();
+                        setSheet(() {});
+                      },
+                    ),
+                  ]),
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -524,6 +683,17 @@ class _BibleReadPageState extends State<BibleReadPage>
                     value: _classicMode,
                     onChanged: (v) {
                       setState(() => _classicMode = v);
+                      _savePrefs();
+                      setSheet(() {});
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('주석 있는 절 표시', style: TextStyle(fontSize: 16)),
+                    subtitle: const Text('절 오른쪽 작은 책 아이콘을 누르면 그 절 주석이 열려요.'),
+                    value: _showCommentaryMarks,
+                    onChanged: (v) {
+                      setState(() => _showCommentaryMarks = v);
                       _savePrefs();
                       setSheet(() {});
                     },
@@ -667,6 +837,9 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── ⋯ 메뉴 핸들러 ──────────────────────────────────────────
   void _onMenuSelected(_ReadMenuAction action) {
     switch (action) {
+      case _ReadMenuAction.meditation:
+        _openMeditation();
+        break;
       case _ReadMenuAction.verseMemos:
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const VerseMemoPage()))
@@ -791,18 +964,58 @@ class _BibleReadPageState extends State<BibleReadPage>
     final primary   = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: bgColor,
+      endDrawerEnableOpenDragGesture: true,
+      drawerEdgeDragWidth: 28,
+      endDrawer: verses.isEmpty
+          ? null
+          : MarginNotePanel(
+              key: ValueKey('margin-$_currentChapter'),
+              bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
+              bookKey: widget.bookKey,
+              chapter: _currentChapter,
+              verseCount: verses.length,
+              initialVerses: _prunedSelection().isNotEmpty
+                  ? (_prunedSelection().toList()..sort())
+                  : [_topVerse],
+              makeRef: _makeVerseRef,
+              onGoToVerse: _scrollToVerse,
+              onChanged: () => _loadChapterData(_currentChapter),
+            ),
       appBar: AppBar(
         backgroundColor: bgColor,
         title: Text('${BibleBookNames.get(widget.bookKey, AppLocale.current)} ${AppLocale.s.chapter(_currentChapter)}',
             style: const TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         actions: [
+          // 여백 노트: 오른쪽에서 열리는 필기
+          IconButton(
+            tooltip: '여백 노트',
+            icon: const Icon(Icons.draw_outlined, size: 22),
+            onPressed: _openMarginNotes,
+          ),
           // 주석: 한 번에 열기
           IconButton(
-            icon: const Icon(Icons.comment_rounded, size: 20),
-            tooltip: '주석',
-            onPressed: _openCommentary,
+            tooltip: _commentaryCount > 0
+                ? '이 장 주석 $_commentaryCount개'
+                : '이 장은 아직 주석이 없어요',
+            onPressed: () => _openCommentary(),
+            icon: Badge(
+              isLabelVisible: _commentaryCount > 0,
+              backgroundColor: const Color(0xFFC9A84C),
+              textColor: const Color(0xFF0D1B2A),
+              label: Text('$_commentaryCount'),
+              child: Icon(
+                _commentaryCount > 0
+                    ? Icons.menu_book_rounded
+                    : Icons.menu_book_outlined,
+                size: 22,
+                color: _commentaryCount > 0
+                    ? null
+                    : Theme.of(context).iconTheme.color?.withValues(alpha: 0.35),
+              ),
+            ),
           ),
           // 보기 설정: 글자 크기 · 클래식 모드
           IconButton(
@@ -822,6 +1035,14 @@ class _BibleReadPageState extends State<BibleReadPage>
                   Icon(Icons.edit_note_rounded, size: 18),
                   SizedBox(width: 10),
                   Text('말씀메모'),
+                ]),
+              ),
+              PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.meditation,
+                child: Row(children: const [
+                  Icon(Icons.swipe_up_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('한 절씩 묵상'),
                 ]),
               ),
               const PopupMenuDivider(),
@@ -915,9 +1136,11 @@ class _BibleReadPageState extends State<BibleReadPage>
                       _memoVerseNumbers.contains(n) ||
                       _highlightsByVerse.containsKey(n) ||
                       _bookmarksByVerse.containsKey(n)),
+                  hasCommentary: pruned.any(_commentaryVerses.contains),
                   onClose: _clearSelection,
                   onCopy: _copyVerse,
                   onMemo: _openVerseMemo,
+                  onCommentary: () => _openCommentary(),
                   onCrossRef: _openCrossReference,
                 );
               }(),
@@ -970,18 +1193,11 @@ class _BibleReadPageState extends State<BibleReadPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: Text('$chapter장',
-                    style: TextStyle(
-                        fontSize: _fontSize * 1.1,
-                        fontWeight: FontWeight.bold,
-                        color: primary)),
-              ),
+              _chapterHeading(chapter, primary),
               RichText(
                 text: TextSpan(
                   style: TextStyle(
-                      fontSize: _fontSize, height: 2.0, color: textColor),
+                      fontSize: _fontSize, height: 2.0, color: textColor, fontFamily: _bodyFont),
                   children: List.generate(vs.length, (i) {
                     final n = i + 1;
                     return TextSpan(children: [
@@ -1013,7 +1229,9 @@ class _BibleReadPageState extends State<BibleReadPage>
             left: 20, right: 20, top: 12, bottom: 130),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: List.generate(vs.length, (i) {
+          children: List.generate(vs.length + 1, (j) {
+            if (j == 0) return _chapterHeading(chapter, primary);
+            final i = j - 1;
             final n = i + 1;
             return Padding(
               padding: const EdgeInsets.only(
@@ -1033,6 +1251,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                     text: vs[i],
                     style: TextStyle(
                       fontSize: _fontSize,
+                      fontFamily: _bodyFont,
                       height: 1.9,
                       color: textColor,
                     ),
@@ -1054,7 +1273,9 @@ class _BibleReadPageState extends State<BibleReadPage>
       padding: const EdgeInsets.only(left: 20, right: 20, top: 12, bottom: 130),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: List.generate(verses.length, (index) {
+        children: List.generate(verses.length + 1, (j) {
+          if (j == 0) return _chapterHeading(_currentChapter, primary);
+          final index = j - 1;
           final verseNum    = index + 1;
           final isSelected  = _selectedVerses.contains(verseNum);
           final isBookmarked = _bookmarksByVerse.containsKey(verseNum);
@@ -1134,6 +1355,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                             text: verses[index],
                             style: TextStyle(
                               fontSize: _fontSize,
+                              fontFamily: _bodyFont,
                               height: 1.9,
                               color: textColor,
                             ),
@@ -1141,11 +1363,27 @@ class _BibleReadPageState extends State<BibleReadPage>
                         ]),
                       ),
                     ),
-                    if (hasMemo && !isSelected)
+                    if (!isSelected &&
+                        (hasMemo || (_showCommentaryMarks && _commentaryVerses.contains(verseNum))))
                       Padding(
                         padding: const EdgeInsets.only(top: 6, left: 4),
-                        child: Icon(Icons.edit_note_rounded,
-                            size: 16, color: primary.withOpacity(0.6)),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          if (hasMemo)
+                            Icon(Icons.edit_note_rounded,
+                                size: 16, color: primary.withOpacity(0.6)),
+                          if (_showCommentaryMarks && _commentaryVerses.contains(verseNum))
+                            // 누르면 이 절 주석 바로 열기
+                            InkResponse(
+                              radius: 18,
+                              onTap: () => _openCommentary(verse: verseNum),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Icon(Icons.menu_book_rounded,
+                                    size: 15,
+                                    color: const Color(0xFFC9A84C).withValues(alpha: 0.85)),
+                              ),
+                            ),
+                        ]),
                       ),
                   ],
                 ),
@@ -1162,9 +1400,6 @@ class _BibleReadPageState extends State<BibleReadPage>
 extension _ClassicView on _BibleReadPageState {
   Widget _buildClassicView(bool isDark, Color textColor, Color primary) {
 
-    // 제목 줄 (장 번호)
-    final chapterTitle = '$_currentChapter장';
-
     return SingleChildScrollView(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 130),
@@ -1172,23 +1407,14 @@ extension _ClassicView on _BibleReadPageState {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 장 제목
-          Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: Text(
-              chapterTitle,
-              style: TextStyle(
-                fontSize: _fontSize * 1.1,
-                fontWeight: FontWeight.bold,
-                color: primary,
-              ),
-            ),
-          ),
+          _chapterHeading(_currentChapter, primary),
           // 본문: 절번호 인라인, 연속 텍스트.
           // 클래식 모드는 탭 선택 기능 없이 읽기 중심 → selection 항상 활성.
           SelectableText.rich(
             TextSpan(
               style: TextStyle(
                 fontSize: _fontSize,
+                fontFamily: _bodyFont,
                 height: 2.0,
                 color: textColor,
               ),
@@ -1437,15 +1663,19 @@ class _VerseActionBar extends StatelessWidget {
   final List<VerseRef> verseRefs;
   final bool           isDark;
   final bool           anyMemo;   // 선택한 절에 말씀메모(표시·글)가 있음
+  final bool           hasCommentary; // 선택한 절에 주석이 있음
   final VoidCallback onClose;
   final VoidCallback onCopy;
   final VoidCallback onMemo;      // 말씀메모 시트 열기
+  final VoidCallback onCommentary;
   final VoidCallback onCrossRef;
 
   const _VerseActionBar({
     required this.verseRefs, required this.isDark,
-    required this.anyMemo, required this.onClose,
+    required this.anyMemo, required this.hasCommentary,
+    required this.onClose,
     required this.onCopy, required this.onMemo,
+    required this.onCommentary,
     required this.onCrossRef,
   });
 
@@ -1526,6 +1756,15 @@ class _VerseActionBar extends StatelessWidget {
                 isDark: isDark,
                 iconColor: anyMemo ? primary : null,
                 onTap: onMemo,
+              ),
+              _BarIconBtn(
+                icon: hasCommentary
+                    ? Icons.menu_book_rounded
+                    : Icons.menu_book_outlined,
+                tooltip: hasCommentary ? '주석' : '이 절에는 주석이 없어요 · 장 전체 주석 보기',
+                isDark: isDark,
+                iconColor: hasCommentary ? const Color(0xFFC9A84C) : null,
+                onTap: onCommentary,
               ),
               _BarIconBtn(
                 icon: Icons.account_tree_outlined,
@@ -2022,26 +2261,45 @@ class _BibleChapterGrid extends StatelessWidget {
     final cellBg   = isDark ? const Color(0xFF1A2535) : Colors.white;
     final border   = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
     final primary  = Theme.of(context).colorScheme.primary;
-    return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 6, childAspectRatio: 1.0),
-      itemCount: chapters,
-      itemBuilder: (_, i) {
-        final ch  = i + 1;
-        final sel = ch == selectedChapter;
-        return GestureDetector(
-          onTap: () => onSelect(ch),
-          child: Container(
-            decoration: BoxDecoration(
-              color: sel ? primary.withOpacity(0.08) : cellBg,
-              border: Border.all(color: border, width: 0.5),
+    return FutureBuilder(
+      future: loadChapterMarks(),
+      builder: (_, snap) {
+        final withCommentary = snap.data?.commentary[book['key']] ?? const <int>{};
+        final read = snap.data == null
+            ? const <int>{}
+            : readChaptersOf(snap.data!.read, book['key'] as String);
+        return Column(children: [
+          CommentaryLegend(
+              count: withCommentary.length, total: chapters, readCount: read.length),
+          Expanded(
+            child: GridView.builder(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6, childAspectRatio: 1.0),
+              itemCount: chapters,
+              itemBuilder: (_, i) {
+                final ch  = i + 1;
+                final sel = ch == selectedChapter;
+                return GestureDetector(
+                  onTap: () => onSelect(ch),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: sel ? primary.withOpacity(0.08) : cellBg,
+                      border: Border.all(color: border, width: 0.5),
+                    ),
+                    child: ChapterCellLabel(
+                      chapter: ch,
+                      fontSize: 16,
+                      hasCommentary: withCommentary.contains(ch),
+                      read: read.contains(ch),
+                      color: sel ? primary : (isDark ? Colors.white : Colors.black),
+                      bold: sel,
+                    ),
+                  ),
+                );
+              },
             ),
-            child: Center(child: Text('$ch', style: TextStyle(
-                fontSize: 16,
-                fontWeight: sel ? FontWeight.bold : FontWeight.normal,
-                color: sel ? primary : (isDark ? Colors.white : Colors.black)))),
           ),
-        );
+        ]);
       },
     );
   }
@@ -2106,5 +2364,6 @@ class _BibleEmptyHint extends StatelessWidget {
 // ── ⋯ AppBar 메뉴 액션 ────────────────────────────────────────
 enum _ReadMenuAction {
   verseMemos,
+  meditation,
   help,
 }

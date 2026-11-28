@@ -14,6 +14,10 @@ class DrawStroke {
 
   Color get color => Color(colorValue);
 
+  /// 화면 밝기에 맞춘 잉크 색. 다크 모드에서 쓴 밝은 잉크가 라이트 모드 종이에서
+  /// 사라지지 않도록(반대도 마찬가지) 짝이 되는 색으로 바꿔 그린다. 저장값은 그대로.
+  Color colorFor(bool isDark) => inkFor(color, isDark);
+
   DrawStroke({
     required this.points,
     required this.colorValue,
@@ -37,6 +41,25 @@ class DrawStroke {
         width: (json['width'] as num).toDouble(),
       );
 }
+
+/// 여백 노트 잉크 짝 (라이트 ↔ 다크).
+const List<(int, int)> kInkPairs = [
+  (0xFF2B2B2B, 0xFFE8E3D8), // 먹
+  (0xFFB03A2E, 0xFFE57B6F), // 빨강
+  (0xFF1B4F72, 0xFF8FB8D8), // 파랑
+  (0xFFB8902F, 0xFFC9A84C), // 금
+];
+
+/// 저장된 여백 노트 잉크를 지금 화면(라이트/다크)에서 잘 보이는 짝 색으로.
+/// 짝이 없는 색(말씀메모 편집기의 펜·지우개)은 그대로 둔다.
+Color inkFor(Color c, bool isDark) {
+  final v = c.toARGB32();
+  for (final (light, dark) in kInkPairs) {
+    if (v == light || v == dark) return Color(isDark ? dark : light);
+  }
+  return c;
+}
+
 
 // ─────────────────────────────────────────
 // MemoBlock

@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../services/commentary_service.dart';
+import '../../services/experience_service.dart';
 import '../../l10n/app_strings.dart';
 
 /// 특정 장의 주석을 보여주는 DraggableScrollableSheet.
@@ -18,12 +19,15 @@ class CommentarySheet extends StatelessWidget {
   final String bookKey;
   final int chapter;
   final int? highlightVerse;
+  /// 주석이 없는 장일 때 가까운 '주석 있는 장'으로 이동.
+  final ValueChanged<int>? onOpenChapter;
 
   const CommentarySheet({
     super.key,
     required this.bookKey,
     required this.chapter,
     this.highlightVerse,
+    this.onOpenChapter,
   });
 
   @override
@@ -72,8 +76,12 @@ class CommentarySheet extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                             color: text)),
                     const SizedBox(height: 2),
-                    Text('교부 주석 · 한글 요약 (원문: 19세기 공개 도메인 영역본)',
-                        style: TextStyle(fontSize: 11, color: sub)),
+                    FutureBuilder<ChapterCommentary?>(
+                      future: CommentaryService().getChapter(bookKey, chapter),
+                      builder: (_, snap) => Text(
+                          _sourceLabel(snap.data),
+                          style: TextStyle(fontSize: 11, color: sub)),
+                    ),
                   ],
                 )),
               ]),
@@ -91,31 +99,47 @@ class CommentarySheet extends StatelessWidget {
                   }
                   final ch = snap.data;
                   if (ch == null) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.inbox_rounded,
-                                size: 48, color: sub.withOpacity(0.5)),
-                            const SizedBox(height: 12),
-                            Text('이 장의 주석이 아직 없어요',
-                                style: TextStyle(color: sub, fontSize: 14)),
-                          ],
-                        ),
-                      ),
+                    return _EmptyChapter(
+                      bookKey: bookKey,
+                      chapter: chapter,
+                      onOpenChapter: onOpenChapter,
+                      primary: primary,
+                      sub: sub,
                     );
                   }
-                  final entries = ch.sortedEntries();
+                  // 고른 절의 주석을 맨 위에, 나머지는 장 순서대로.
+                  final all = ch.sortedEntries();
+                  final focused = all.where((e) => _matchHighlight(e.key)).toList();
+                  final rest = focused.isEmpty
+                      ? all
+                      : all.where((e) => !_matchHighlight(e.key)).toList();
+                  final hv = highlightVerse;
+                  final items = <Object>[
+                    if (hv != null && focused.isEmpty) '$hv절에는 주석이 없어요 · 이 장 전체 주석',
+                    if (focused.isNotEmpty) '$hv절 주석',
+                    ...focused,
+                    if (focused.isNotEmpty && rest.isNotEmpty) '이 장의 다른 주석 ${rest.length}개',
+                    ...rest,
+                  ];
                   return ListView.separated(
                     controller: ctrl,
                     padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
-                    itemCount: entries.length,
+                    itemCount: items.length,
                     separatorBuilder: (_, __) =>
                         const SizedBox(height: 14),
                     itemBuilder: (_, i) {
-                      final e = entries[i];
+                      final item = items[i];
+                      if (item is String) {
+                        return Padding(
+                          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                          child: Text(item,
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: sub)),
+                        );
+                      }
+                      final e = item as MapEntry<String, String>;
                       final isHighlight = _matchHighlight(e.key);
                       return _VerseEntry(
                         label: e.key,
@@ -154,7 +178,21 @@ class CommentarySheet extends StatelessWidget {
     'Origen of Alexandria': '오리게네스',
     'Irenaeus': '이레나이우스',
     'Theodoret of Cyrus': '테오도레투스',
+    'Matthew Henry': '매튜 헨리',
   };
+
+  static const _workNames = {
+    'Commentary on the Whole Bible': '성경 주석 (1706–1721)',
+  };
+
+  /// 헤더 아래 출처 한 줄 — 장마다 주석 출처가 다르다.
+  static String _sourceLabel(ChapterCommentary? ch) {
+    if (ch == null) return '교부 주석 · 매튜 헨리 주석 (공개 도메인)';
+    if (ch.source.startsWith('Matthew Henry')) {
+      return '매튜 헨리 주석 · 한글 요약 (원문: 1706–1721, 공개 도메인)';
+    }
+    return '교부 주석 · 한글 요약 (원문: 19세기 공개 도메인 영역본)';
+  }
 
   /// "Augustine of Hippo|Tractates on John 11" → "아우구스티누스 · Tractates on John 11"
   String? _attributionLabel(String? raw) {
@@ -162,18 +200,77 @@ class CommentarySheet extends StatelessWidget {
     final bar = raw.indexOf('|');
     if (bar < 0) return raw;
     final father = raw.substring(0, bar);
-    return '${_fatherNames[father] ?? father} · ${raw.substring(bar + 1)}';
+    final work = raw.substring(bar + 1);
+    return '${_fatherNames[father] ?? father} · ${_workNames[work] ?? work}';
   }
 
   bool _matchHighlight(String key) {
     final hv = highlightVerse;
-    if (hv == null) return false;
-    if (key == '$hv') return true;
-    final dash = key.indexOf('-');
-    if (dash < 0) return false;
-    final lo = int.tryParse(key.substring(0, dash));
-    final hi = int.tryParse(key.substring(dash + 1));
-    return lo != null && hi != null && hv >= lo && hv <= hi;
+    return hv != null && ChapterCommentary.keyCovers(key, hv);
+  }
+}
+
+/// 주석이 없는 장 — 같은 책에서 가까운 '주석 있는 장'을 보여 준다.
+class _EmptyChapter extends StatelessWidget {
+  final String bookKey;
+  final int chapter;
+  final ValueChanged<int>? onOpenChapter;
+  final Color primary, sub;
+  const _EmptyChapter({
+    required this.bookKey,
+    required this.chapter,
+    required this.onOpenChapter,
+    required this.primary,
+    required this.sub,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, Set<int>>>(
+      future: CommentaryService().loadIndex(),
+      builder: (_, snap) {
+        final have = (snap.data?[bookKey] ?? const <int>{}).toList()
+          ..sort((a, b) => (a - chapter).abs().compareTo((b - chapter).abs()));
+        final nearby = have.take(6).toList()..sort();
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.inbox_rounded, size: 48, color: sub.withValues(alpha: 0.5)),
+                const SizedBox(height: 12),
+                Text('이 장은 아직 주석이 없어요',
+                    style: TextStyle(color: sub, fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Text('공개 도메인 주석을 조금씩 채우고 있어요.\n장 고르기에서 점이 찍힌 장은 주석이 있어요.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: sub, fontSize: 12.5, height: 1.6)),
+                if (nearby.isNotEmpty && onOpenChapter != null) ...[
+                  const SizedBox(height: 18),
+                  Text('이 책에서 주석이 있는 가까운 장',
+                      style: TextStyle(color: sub, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (final c in nearby)
+                        ActionChip(
+                          label: Text('$c장'),
+                          labelStyle: TextStyle(color: primary, fontWeight: FontWeight.w600),
+                          onPressed: () => onOpenChapter!(c),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -284,6 +381,104 @@ class _VerseEntryState extends State<_VerseEntry> {
           ],
         ],
       ),
+    );
+  }
+}
+
+// ── 장 고르기 화면용: 주석 있는 장 표시 ─────────────────────────
+const _commentaryGold = Color(0xFFC9A84C);
+
+/// 장 번호 + (주석 있으면) 아래 작은 금색 점.
+/// 장 고르기 격자에 필요한 표시: 주석 있는 장(책별)과 이미 펼쳐 본 장("book:chapter").
+Future<({Map<String, Set<int>> commentary, Set<String> read})> loadChapterMarks() async {
+  final results = await Future.wait([
+    CommentaryService().loadIndex(),
+    ExperienceService.getReadChapters(),
+  ]);
+  return (
+    commentary: results[0] as Map<String, Set<int>>,
+    read: results[1] as Set<String>,
+  );
+}
+
+/// 한 권에서 펼쳐 본 장 번호들.
+Set<int> readChaptersOf(Set<String> read, String bookKey) => {
+      for (final k in read)
+        if (k.startsWith('$bookKey:')) int.tryParse(k.substring(bookKey.length + 1)) ?? 0,
+    }..remove(0);
+
+class ChapterCellLabel extends StatelessWidget {
+  final int chapter;
+  final double fontSize;
+  final bool hasCommentary, bold;
+  final bool read;            // 펼쳐 본 장 — 종이 성경의 손때처럼 작게 표시
+  final Color color;
+  const ChapterCellLabel({
+    super.key,
+    required this.chapter,
+    required this.fontSize,
+    required this.hasCommentary,
+    required this.color,
+    this.bold = false,
+    this.read = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(alignment: Alignment.center, children: [
+      Text('$chapter',
+          style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+              color: color)),
+      if (read)
+        Positioned(
+          top: 5,
+          right: 6,
+          child: Icon(Icons.check_rounded, size: 12, color: _readMark),
+        ),
+      if (hasCommentary)
+        Positioned(
+          bottom: 8,
+          child: Container(
+            width: 5, height: 5,
+            decoration: const BoxDecoration(
+                color: _commentaryGold, shape: BoxShape.circle),
+          ),
+        ),
+    ]);
+  }
+}
+
+const _readMark = Color(0xFF6B9E7A);
+
+/// 격자 위 안내 줄: "• 주석 있는 장 12 / 50    ✓ 읽은 장 3".
+class CommentaryLegend extends StatelessWidget {
+  final int count, total;
+  final int readCount;
+  const CommentaryLegend({super.key, required this.count, required this.total, this.readCount = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    const sub = Color(0xFF8E8E93);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(children: [
+        Container(
+          width: 6, height: 6,
+          decoration: const BoxDecoration(color: _commentaryGold, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(count == 0 ? '이 책은 아직 주석이 없어요' : '주석 있는 장 $count / $total',
+            style: const TextStyle(fontSize: 12, color: sub)),
+        const Spacer(),
+        if (readCount > 0) ...[
+          const Icon(Icons.check_rounded, size: 13, color: _readMark),
+          const SizedBox(width: 3),
+          Text(readCount == total ? '다 읽은 책' : '읽은 장 $readCount',
+              style: const TextStyle(fontSize: 12, color: sub)),
+        ],
+      ]),
     );
   }
 }
