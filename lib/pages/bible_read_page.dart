@@ -35,6 +35,7 @@ import 'sheets/audio_player_bar.dart';
 import '../services/audio_bible_service.dart';
 import '../services/hymn_service.dart';
 import 'sheets/hymn_panel.dart';
+import 'sheets/reading_chrome.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
@@ -172,9 +173,8 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── 하이라이트 절 만료 여부 ──────────────────────────────────
   bool _highlightExpired = false;
 
-  // ── 하단 바 숨김/표시 ────────────────────────────────────────
+  // ── 떠 있는 막대 펼침/접힘 (접히면 자리 알약) ──────────────────
   bool     _bottomBarVisible = true;
-  DateTime _lastScrollTime   = DateTime.now();
 
   @override
   void initState() {
@@ -231,6 +231,15 @@ class _BibleReadPageState extends State<BibleReadPage>
       // 'verse_tap_enabled' 키는 더 이상 사용하지 않음.
       // 기존 사용자 저장값은 방치 (충돌 없음, 나중에 정리 가능).
     });
+    // 새 배치 안내 (한 번만): 버튼이 숨어 있으니 여는 법을 알려 준다
+    if (!(prefs.getBool('reading_chrome_hint') ?? false)) {
+      await prefs.setBool('reading_chrome_hint', true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('읽는 동안엔 버튼이 숨어요. 본문 여백을 탭하면 다시 나와요.'),
+        duration: Duration(seconds: 5),
+      ));
+    }
   }
 
   Future<void> _loadRibbons() async {
@@ -719,14 +728,14 @@ class _BibleReadPageState extends State<BibleReadPage>
         _updateTopVerse();
       }
       if (_inkMode) return; // 필기 중엔 아래 막대(도구)를 숨기지 않는다
-      if (_bottomBarVisible) setState(() => _bottomBarVisible = false);
-      _lastScrollTime = DateTime.now();
-      Future.delayed(const Duration(milliseconds: 600), () {
-        if (!mounted) return;
-        if (DateTime.now().difference(_lastScrollTime).inMilliseconds >= 550) {
-          setState(() => _bottomBarVisible = true);
-        }
-      });
+      // 읽으며 내려가면 막대를 접어 자리 알약만, 손으로 되올리면 다시 펼친다 (iOS 26 방식)
+      if (notification.metrics.axis != Axis.vertical) return;
+      final d =notification.scrollDelta ?? 0;
+      if (d > 3 && _bottomBarVisible) {
+        setState(() => _bottomBarVisible = false);
+      } else if (d < -10 && !_bottomBarVisible) {
+        setState(() => _bottomBarVisible = true);
+      }
     }
   }
 
@@ -841,6 +850,15 @@ class _BibleReadPageState extends State<BibleReadPage>
         });
       },
     );
+  }
+
+  // 여백 탭: 절을 고른 중이면 고르기 풀기, 아니면 막대 보이기/숨기기
+  void _onBlankTap() {
+    if (_prunedSelection().isNotEmpty) {
+      _clearSelection();
+      return;
+    }
+    setState(() => _bottomBarVisible = !_bottomBarVisible);
   }
 
   // ── 찬송 옆 패널 ──────────────────────────────────────────
@@ -1251,23 +1269,38 @@ class _BibleReadPageState extends State<BibleReadPage>
   }
 
   // ── ⋯ 메뉴 핸들러 ──────────────────────────────────────────
-  void _onMenuSelected(_ReadMenuAction action) {
-    switch (action) {
-      case _ReadMenuAction.listen:
-        _startAudio();
+  void _onReadingMenu(ReadingMenuItem item) {
+    switch (item) {
+      case ReadingMenuItem.hymns:
+        _openHymns();
         break;
-      case _ReadMenuAction.meditation:
+      case ReadingMenuItem.commentary:
+        _openCommentary();
+        break;
+      case ReadingMenuItem.ribbons:
+        _showRibbons();
+        break;
+      case ReadingMenuItem.pen:
+        if (verses.isNotEmpty) _toggleInkMode();
+        break;
+      case ReadingMenuItem.search:
+        Navigator.push(context, MaterialPageRoute(builder: (_) => SearchPage()));
+        break;
+      case ReadingMenuItem.viewSettings:
+        _showViewSettings();
+        break;
+      case ReadingMenuItem.meditation:
         _openMeditation();
         break;
-      case _ReadMenuAction.marginNotes:
+      case ReadingMenuItem.marginNotes:
         _openMarginNotes();
         break;
-      case _ReadMenuAction.verseMemos:
+      case ReadingMenuItem.verseMemos:
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const VerseMemoPage()))
             .then((_) => _loadChapterData(_currentChapter));
         break;
-      case _ReadMenuAction.help:
+      case ReadingMenuItem.help:
         _showReadingHelp();
         break;
     }
@@ -1343,31 +1376,33 @@ class _BibleReadPageState extends State<BibleReadPage>
                 ]),
                 const SizedBox(height: 16),
                 section('읽기', [
-                  bullet('← → 좌우 스와이프로 장 이동'),
-                  bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (상단 글자 아이콘 → 보기 방식)'),
-                  bullet('🔤 글자 크기: 상단 글자 아이콘 → 보기 설정'),
-                  bullet('🎧 듣기: 하단 듣기 → 기기 음성으로 한 절씩 읽기 (빠르기 · 잠들기 타이머)'),
-                bullet('💬 주석: 하단 주석 (숫자 = 이 장 주석 수) → 오른쪽에서 열림 (절을 선택하면 그 절부터, 오른쪽으로 밀면 닫힘)'),
+                  bullet('← → 좌우 스와이프로 장 이동, 장 끝의 \'다음 장 계속 읽기\''),
+                  bullet('👆 읽는 동안엔 버튼이 숨고 아래에 지금 자리(28:12)만 보여요. 본문 여백을 탭하거나 위로 조금 올리면 막대가 나와요'),
+                  bullet('📖 위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기'),
+                  bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (⋯ → 보기 설정 → 보기 방식)'),
+                  bullet('🔤 글자 크기: ⋯ → 보기 설정'),
+                  bullet('🎧 듣기: 막대의 듣기 → AI 낭독 또는 기기 음성으로 한 절씩 읽기 (빠르기 · 잠들기 타이머)'),
+                bullet('💬 주석 · 🎵 찬송: ⋯ 메뉴, 절 옆 금빛 점·음표, 또는 장 끝 \'이 장과 함께\' → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
                 ]),
                 section('펜으로 쓰기', [
-                  bullet('✏️ 상단 펜 아이콘 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
+                  bullet('✏️ ⋯ → 펜으로 쓰기 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
                   bullet('필기 중엔 한 손가락으로 쓰고, 두 손가락으로 위아래 넘기기'),
                   note('필기는 쓸 때의 글씨 크기·글꼴에 맞춰 있어요. 크기를 바꾸면 잠시 숨겨지고, "그 보기로"를 누르면 다시 보여요'),
                   bullet('🗒 여백 노트: ⋯ 메뉴 또는 화면 오른쪽 끝을 밀어서 (절에 붙는 글·손글씨 메모)'),
                 ]),
                 section('건너뛰고 돌아오기', [
-                  bullet('🔖 책갈피: 하단 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
+                  bullet('🔖 책갈피: ⋯ → 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
                   bullet('← 뒤로: 참조·성경 전체·책갈피로 건너뛰면 왼쪽 아래에 이전 자리 버튼이 생겨요 (폰의 뒤로 버튼도 같아요)'),
                 ]),
                 section('복사하는 법', [
-                  bullet('절을 탭해서 선택 (여러 절 가능) → 하단 바에서 복사'),
+                  bullet('절을 탭해서 선택 (여러 절 가능) → 아래 액션바에서 복사'),
                 ]),
                 section('선택한 절로 할 수 있는 것', [
                   bullet('복사 / 말씀메모 / 참조'),
-                  note('화면 하단 바에서 선택'),
+                  note('절을 고르면 아래에 나오는 액션바에서'),
                 ]),
                 section('관리', [
-                  bullet('⋯ 메뉴에서 북마크 / 형광펜 / 메모 목록 확인'),
+                  bullet('⋯ 메뉴 → 말씀메모에서 표시·메모 목록 확인'),
                 ]),
                 Align(
                   alignment: Alignment.centerRight,
@@ -1444,89 +1479,34 @@ class _BibleReadPageState extends State<BibleReadPage>
           onPressed: () => Navigator.pop(context),
         ),
         // 쪽 머리: 이 화면에 보이는 범위 (종이 성경 윗단처럼)
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(_runningHead(),
-              maxLines: 1,
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
-                  fontFamily: _bodyFont)),
+        // 쪽 머리: 이 화면에 보이는 범위. 누르면 성경 전체 (책·장 고르기)
+        title: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _showBiblePicker(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_runningHead(),
+                      maxLines: 1,
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          fontFamily: _bodyFont)),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.expand_more_rounded, size: 18, color: textColor.withValues(alpha: 0.5)),
+            ]),
+          ),
         ),
         centerTitle: true,
         actions: [
-          // 본문 필기: 종이에 펜으로 쓰듯 본문 위에 바로
-          IconButton(
-            tooltip: _inkMode ? '필기 끝내기' : '본문에 펜으로 쓰기',
-            isSelected: _inkMode,
-            icon: const Icon(Icons.edit_outlined, size: 22),
-            selectedIcon: Icon(Icons.edit_rounded, size: 22, color: primary),
-            onPressed: verses.isEmpty ? null : _toggleInkMode,
-          ),
-          // 검색
-          IconButton(
-            tooltip: '검색',
-            icon: const Icon(Icons.search_rounded, size: 22),
-            onPressed: () => Navigator.push(
-                context, MaterialPageRoute(builder: (_) => SearchPage())),
-          ),
-          // 보기 설정: 글자 크기 · 클래식 모드
-          IconButton(
-            icon: const Icon(Icons.text_fields_rounded, size: 22),
-            tooltip: '보기 설정',
-            onPressed: _showViewSettings,
-          ),
-          // ⋯ 메뉴: 관리/도움말
-          PopupMenuButton<_ReadMenuAction>(
-            tooltip: '더보기',
-            icon: const Icon(Icons.more_vert_rounded, size: 20),
-            onSelected: _onMenuSelected,
-            itemBuilder: (_) => [
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.listen,
-                child: Row(children: const [
-                  Icon(Icons.headphones_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('들려주기 (음성 성경)'),
-                ]),
-              ),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.verseMemos,
-                child: Row(children: const [
-                  Icon(Icons.edit_note_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('말씀메모'),
-                ]),
-              ),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.marginNotes,
-                child: Row(children: const [
-                  Icon(Icons.draw_outlined, size: 18),
-                  SizedBox(width: 10),
-                  Text('여백 노트'),
-                ]),
-              ),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.meditation,
-                child: Row(children: const [
-                  Icon(Icons.swipe_up_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('한 절씩 묵상'),
-                ]),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem<_ReadMenuAction>(
-                value: _ReadMenuAction.help,
-                child: Row(children: const [
-                  Icon(Icons.help_outline_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('본문 읽기 도움말'),
-                ]),
-              ),
-            ],
-          ),
-          const SizedBox(width: 4),
+          // 오른쪽 균형용 (← 버튼과 같은 넓이) — 버튼은 아래 떠 있는 막대 ⋯ 메뉴에
+          const SizedBox(width: 48),
         ],
       ),
       body: PaperBackground(
@@ -1561,7 +1541,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                 final ready =
                     pageVerses != null && pageVerses.isNotEmpty;
                 return GestureDetector(
-                  onTap: isCurrent && !_inkMode ? _clearSelection : null,
+                  onTap: isCurrent && !_inkMode ? _onBlankTap : null,
                   behavior: HitTestBehavior.opaque,
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
@@ -1654,35 +1634,26 @@ class _BibleReadPageState extends State<BibleReadPage>
               ),
             ),
 
-          // ── 하단 고정 버튼 (스크롤 시 숨김) ─────────────
+          // ── 떠 있는 막대 (읽는 동안엔 자리 알약) ──────────
           if (_prunedSelection().isEmpty && !_inkMode && !_audio.active)
             Positioned(
-              left: 0, right: 0, bottom: 0,
-              child: AnimatedSlide(
-                offset:   _bottomBarVisible ? Offset.zero : const Offset(0, 1),
-                duration: const Duration(milliseconds: 250),
-                curve:    Curves.easeInOut,
-                child: AnimatedOpacity(
-                  opacity:  _bottomBarVisible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: _FixedBottomBar(
-                    isDark:   isDark,
-                    primary:  primary,
-                    onCommentary:  () => _openCommentary(),
-                    commentaryCount: _commentaryCount,
-                    onHymns:       () => _openHymns(),
-                    hymnCount:     _hymnCount,
-                    onNextChapter: () => _pageController.nextPage(
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeInOut),
-                    onRibbons:     _showRibbons,
-                    onBibleList:   () => _showBiblePicker(),
-                    onListen:      () => _startAudio(),
-                  ),
+              left: 0, right: 0,
+              bottom: MediaQuery.of(context).padding.bottom + 14,
+              child: Center(
+                child: ReadingFloatingBar(
+                  expanded: _bottomBarVisible,
+                  isDark: isDark,
+                  primary: primary,
+                  position: '$_currentChapter:$_topVerse',
+                  hymnCount: _hymnCount,
+                  commentaryCount: _commentaryCount,
+                  onExpand: () => setState(() => _bottomBarVisible = true),
+                  onBible: () => _showBiblePicker(),
+                  onListen: () => _startAudio(),
+                  onMenu: _onReadingMenu,
                 ),
               ),
             ),
-
           // ── 뒤로 가기: 건너뛰기 전에 보던 자리 ────────────
           if (!ReadingHistory.isEmpty && _prunedSelection().isEmpty && !_inkMode)
             AnimatedPositioned(
@@ -1690,7 +1661,7 @@ class _BibleReadPageState extends State<BibleReadPage>
               curve: Curves.easeInOut,
               left: 12,
               bottom: MediaQuery.of(context).padding.bottom +
-                  (_bottomBarVisible ? 54 + 10 : 14),
+                  (_audio.active ? 14 : (_bottomBarVisible ? 54 + 26 : 36 + 26)),
               child: _BackChip(
                 label: _spotLabel(ReadingHistory.last!),
                 isDark: isDark,
@@ -1967,6 +1938,23 @@ class _BibleReadPageState extends State<BibleReadPage>
                         interactive: true)
                     : _paragraphs(verses, _currentChapter, isDark, textColor, primary,
                         interactive: true)),
+                ChapterEndSection(
+                  bookKey: widget.bookKey,
+                  chapter: _currentChapter,
+                  totalChapters: widget.totalChapters,
+                  isDark: isDark,
+                  primary: primary,
+                  onHymns: () => _openHymns(),
+                  onCommentary: () => _openCommentary(),
+                  onPrev: _currentChapter > 1
+                      ? () => _pageController.previousPage(
+                          duration: const Duration(milliseconds: 350), curve: Curves.easeInOut)
+                      : null,
+                  onNext: _currentChapter < widget.totalChapters
+                      ? () => _pageController.nextPage(
+                          duration: const Duration(milliseconds: 350), curve: Curves.easeInOut)
+                      : null,
+                ),
               ],
             ),
           ),
@@ -2303,149 +2291,6 @@ class _VerseSkeletonState extends State<_VerseSkeleton>
   }
 }
 
-// ── 하단 고정 버튼 바 ─────────────────────────────────────────
-class _FixedBottomBar extends StatelessWidget {
-  final bool         isDark;
-  final Color        primary;
-  final VoidCallback onCommentary;
-  final int          commentaryCount;
-  final VoidCallback onHymns;
-  final int          hymnCount;
-  final VoidCallback onNextChapter;
-  final VoidCallback onRibbons;
-  final VoidCallback onBibleList;
-  final VoidCallback onListen;
-
-  const _FixedBottomBar({
-    required this.isDark,
-    required this.primary,
-    required this.onCommentary,
-    required this.commentaryCount,
-    required this.onHymns,
-    required this.hymnCount,
-    required this.onNextChapter,
-    required this.onRibbons,
-    required this.onBibleList,
-    required this.onListen,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bg  = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final sub = const Color(0xFF8E8E93);
-    final div = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        border: Border(top: BorderSide(color: div, width: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 54,
-          child: Row(
-            children: [
-              _FBtn(icon: Icons.headphones_rounded, label: '듣기', color: sub, onTap: onListen),
-              // 주석: 이 장 주석 개수 배지, 없으면 흐리게
-              Expanded(
-                child: Tooltip(
-                  message: commentaryCount > 0
-                      ? '이 장 주석 $commentaryCount개'
-                      : '이 장은 아직 주석이 없어요',
-                  child: GestureDetector(
-                    onTap: onCommentary,
-                    behavior: HitTestBehavior.opaque,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Badge(
-                          isLabelVisible: commentaryCount > 0,
-                          backgroundColor: const Color(0xFFC9A84C),
-                          textColor: const Color(0xFF0D1B2A),
-                          label: Text('$commentaryCount'),
-                          child: Icon(
-                            commentaryCount > 0
-                                ? Icons.menu_book_rounded
-                                : Icons.menu_book_outlined,
-                            color: commentaryCount > 0 ? sub : sub.withValues(alpha: 0.45),
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text('주석',
-                            style: TextStyle(
-                                fontSize: 10,
-                                color: commentaryCount > 0 ? sub : sub.withValues(alpha: 0.45))),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // 찬송: 이 장 말씀에 바탕을 둔 찬송 수, 없으면 흐리게
-              Expanded(
-                child: Tooltip(
-                  message: hymnCount > 0 ? '이 장 찬송 $hymnCount곡' : '이 장과 이어진 찬송은 아직 없어요',
-                  child: GestureDetector(
-                    onTap: onHymns,
-                    behavior: HitTestBehavior.opaque,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Badge(
-                          isLabelVisible: hymnCount > 0,
-                          backgroundColor: const Color(0xFFC9A84C),
-                          textColor: const Color(0xFF0D1B2A),
-                          label: Text('$hymnCount'),
-                          child: Icon(Icons.music_note_rounded,
-                              color: hymnCount > 0 ? sub : sub.withValues(alpha: 0.45),
-                              size: 22),
-                        ),
-                        const SizedBox(height: 2),
-                        Text('찬송',
-                            style: TextStyle(
-                                fontSize: 10,
-                                color: hymnCount > 0 ? sub : sub.withValues(alpha: 0.45))),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              // 중앙 다음 장 강조
-              Expanded(
-                child: GestureDetector(
-                  onTap: onNextChapter,
-                  behavior: HitTestBehavior.opaque,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.skip_next_rounded, color: primary, size: 26),
-                      Text('다음 장',
-                          style: TextStyle(
-                              fontSize: 10,
-                              color: primary,
-                              fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              ),
-              _FBtn(icon: Icons.bookmarks_rounded, label: '책갈피', color: sub, onTap: onRibbons),
-              _FBtn(icon: Icons.auto_stories_rounded, label: '성경 전체', color: sub, onTap: onBibleList),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ── 뒤로 가기 칩 ──────────────────────────────────────────────
 class _BackChip extends StatelessWidget {
   final String label;
@@ -2602,28 +2447,6 @@ class _RibbonSheetState extends State<_RibbonSheet> {
       ]),
     );
   }
-}
-
-class _FBtn extends StatelessWidget {
-  final IconData icon; final String label;
-  final Color color;   final VoidCallback onTap;
-  const _FBtn({required this.icon, required this.label,
-      required this.color, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          behavior: HitTestBehavior.opaque,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: color, size: 22),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 10, color: color)),
-            ],
-          ),
-        ),
-      );
 }
 
 // ── 절 액션바 (한 줄 심플 바) ────────────────────────────────
@@ -2948,11 +2771,4 @@ class _VerseMemoSheetState extends State<_VerseMemoSheet> {
   }
 }
 
-// ── ⋯ AppBar 메뉴 액션 ────────────────────────────────────────
-enum _ReadMenuAction {
-  listen,
-  verseMemos,
-  marginNotes,
-  meditation,
-  help,
-}
+

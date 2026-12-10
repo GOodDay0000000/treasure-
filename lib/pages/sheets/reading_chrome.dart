@@ -1,0 +1,376 @@
+// lib/pages/sheets/reading_chrome.dart
+//
+// 본문 화면의 버튼들 (2026-12-10 새 배치).
+// 읽는 동안엔 지금 자리를 보여 주는 작은 알약만, 여백을 탭하면 떠 있는 막대
+// [성경] [듣기] [⋯] — 애플 북스의 읽기 메뉴 · iOS 26 떠 있는 막대에서 따옴.
+// 장 끝에는 '이 장과 함께'(찬송·주석 미리보기)와 다음 장 카드 — 스포티파이 가사 카드 ·
+// 유튜브 댓글 미리보기에서 따옴.
+
+import 'package:flutter/material.dart';
+import '../../services/commentary_service.dart';
+import '../../services/hymn_service.dart';
+
+const _gold = Color(0xFFC9A84C);
+
+enum ReadingMenuItem {
+  hymns,
+  commentary,
+  ribbons,
+  pen,
+  search,
+  viewSettings,
+  verseMemos,
+  marginNotes,
+  meditation,
+  help,
+}
+
+Color _surface(bool isDark) => isDark ? const Color(0xFF1B2D3F) : Colors.white;
+Color _hair(bool isDark) =>
+    isDark ? const Color(0xFF2C3E50) : const Color(0xFFE2DED6);
+Color _ink(bool isDark) =>
+    isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+Color _sub(bool isDark) =>
+    isDark ? const Color(0xFF9AAABB) : const Color(0xFF6B6B70);
+
+/// 아래 가운데에 떠 있는 막대. 접히면 '28:12' 알약.
+class ReadingFloatingBar extends StatelessWidget {
+  final bool expanded, isDark;
+  final Color primary;
+  final String position;
+  final int hymnCount, commentaryCount;
+  final VoidCallback onExpand, onBible, onListen;
+  final ValueChanged<ReadingMenuItem> onMenu;
+
+  const ReadingFloatingBar({
+    super.key,
+    required this.expanded,
+    required this.isDark,
+    required this.primary,
+    required this.position,
+    required this.hymnCount,
+    required this.commentaryCount,
+    required this.onExpand,
+    required this.onBible,
+    required this.onListen,
+    required this.onMenu,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: ScaleTransition(scale: Tween(begin: 0.9, end: 1.0).animate(anim), child: child),
+      ),
+      child: expanded ? _bar(context) : _pill(),
+    );
+  }
+
+  Widget _shell({required Widget child, Key? key}) => Material(
+        key: key,
+        color: _surface(isDark),
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
+        shape: StadiumBorder(side: BorderSide(color: _hair(isDark), width: 0.6)),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+
+  Widget _pill() => _shell(
+        key: const ValueKey('pill'),
+        child: InkWell(
+          onTap: onExpand,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 7, 14, 7),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.menu_book_rounded, size: 15, color: _sub(isDark)),
+              const SizedBox(width: 6),
+              Text(position,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _sub(isDark),
+                      fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _bar(BuildContext context) {
+    final fg = _ink(isDark);
+    final extras = hymnCount + commentaryCount;
+    return _shell(
+      key: const ValueKey('bar'),
+      child: SizedBox(
+        height: 54,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(width: 6),
+          _BarButton(icon: Icons.auto_stories_rounded, label: '성경', color: fg, onTap: onBible),
+          _BarButton(icon: Icons.headphones_rounded, label: '듣기', color: fg, onTap: onListen),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: PopupMenuButton<ReadingMenuItem>(
+              tooltip: '읽기 메뉴',
+              position: PopupMenuPosition.over,
+              offset: const Offset(0, -12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              color: _surface(isDark),
+              onSelected: onMenu,
+              itemBuilder: (_) => _menuItems(),
+              child: Container(
+                width: 52,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: isDark ? 0.18 : 0.08),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                alignment: Alignment.center,
+                child: Badge(
+                  isLabelVisible: extras > 0,
+                  smallSize: 7,
+                  backgroundColor: _gold,
+                  child: Icon(Icons.more_horiz_rounded, color: fg, size: 24),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  List<PopupMenuEntry<ReadingMenuItem>> _menuItems() {
+    final fg = _ink(isDark), sub = _sub(isDark);
+    PopupMenuItem<ReadingMenuItem> item(ReadingMenuItem v, IconData icon, String label,
+            {int? count, String? hint}) =>
+        PopupMenuItem<ReadingMenuItem>(
+          value: v,
+          height: 44,
+          child: Row(children: [
+            Icon(icon, size: 19, color: fg),
+            const SizedBox(width: 12),
+            Text(label, style: TextStyle(fontSize: 14.5, color: fg)),
+            const Spacer(),
+            if (count != null)
+              Text(count > 0 ? '$count' : '없음',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: count > 0 ? _gold : sub.withValues(alpha: 0.6))),
+            if (hint != null) Text(hint, style: TextStyle(fontSize: 12, color: sub)),
+          ]),
+        );
+    return [
+      item(ReadingMenuItem.hymns, Icons.music_note_rounded, '찬송', count: hymnCount),
+      item(ReadingMenuItem.commentary, Icons.menu_book_rounded, '주석', count: commentaryCount),
+      item(ReadingMenuItem.ribbons, Icons.bookmarks_rounded, '책갈피'),
+      const PopupMenuDivider(),
+      item(ReadingMenuItem.pen, Icons.edit_outlined, '펜으로 쓰기'),
+      item(ReadingMenuItem.search, Icons.search_rounded, '검색'),
+      item(ReadingMenuItem.viewSettings, Icons.text_fields_rounded, '보기 설정', hint: '글씨·글꼴'),
+      const PopupMenuDivider(),
+      item(ReadingMenuItem.verseMemos, Icons.edit_note_rounded, '말씀메모'),
+      item(ReadingMenuItem.marginNotes, Icons.draw_outlined, '여백 노트'),
+      item(ReadingMenuItem.meditation, Icons.swipe_up_rounded, '한 절씩 묵상'),
+      item(ReadingMenuItem.help, Icons.help_outline_rounded, '도움말'),
+    ];
+  }
+}
+
+class _BarButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _BarButton(
+      {required this.icon, required this.label, required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 21, color: color),
+            const SizedBox(width: 7),
+            Text(label,
+                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: color)),
+          ]),
+        ),
+      );
+}
+
+/// 장 끝: '이 장과 함께' 찬송·주석 미리보기 + 앞뒤 장으로.
+class ChapterEndSection extends StatelessWidget {
+  final String bookKey;
+  final int chapter, totalChapters;
+  final bool isDark;
+  final Color primary;
+  final VoidCallback onHymns, onCommentary;
+  final VoidCallback? onPrev, onNext;
+
+  const ChapterEndSection({
+    super.key,
+    required this.bookKey,
+    required this.chapter,
+    required this.totalChapters,
+    required this.isDark,
+    required this.primary,
+    required this.onHymns,
+    required this.onCommentary,
+    this.onPrev,
+    this.onNext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = _sub(isDark);
+    return FutureBuilder<(List<ChapterHymn>, ChapterCommentary?)>(
+      future: () async {
+        final h = await HymnService().forChapter(bookKey, chapter);
+        final c = await CommentaryService().getChapter(bookKey, chapter);
+        return (h, c);
+      }(),
+      builder: (_, snap) {
+        final hymns = snap.data?.$1 ?? const <ChapterHymn>[];
+        final com = snap.data?.$2;
+        final comFirst = (com?.sortedEntries() ?? const []).cast<MapEntry<String, String>>();
+        return Padding(
+          padding: const EdgeInsets.only(top: 28),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: Container(width: 44, height: 0.8, color: _hair(isDark)),
+            ),
+            if (hymns.isNotEmpty || comFirst.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Text('이 장과 함께',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sub)),
+              const SizedBox(height: 10),
+            ],
+            if (hymns.isNotEmpty)
+              _TeaserCard(
+                isDark: isDark,
+                icon: Icons.music_note_rounded,
+                label: '찬송 ${hymns.length}',
+                title: '${hymns.first.hymn.number}장 ${hymns.first.hymn.title}',
+                more: hymns.length > 1 ? '외 ${hymns.length - 1}곡' : null,
+                onTap: onHymns,
+              ),
+            if (comFirst.isNotEmpty)
+              _TeaserCard(
+                isDark: isDark,
+                icon: Icons.menu_book_rounded,
+                label: '주석 ${com!.entryCount}',
+                title: '${comFirst.first.key}절 · ${comFirst.first.value.replaceAll('\n', ' ')}',
+                muted: true,
+                onTap: onCommentary,
+              ),
+            const SizedBox(height: 14),
+            if (onNext != null)
+              Material(
+                color: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: primary.withValues(alpha: 0.35)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onNext,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                    child: Row(children: [
+                      Text('${chapter + 1}장 계속 읽기',
+                          style: TextStyle(
+                              fontSize: 15.5, fontWeight: FontWeight.w700, color: isDark ? _gold : primary)),
+                      const Spacer(),
+                      Icon(Icons.arrow_forward_rounded, color: isDark ? _gold : primary),
+                    ]),
+                  ),
+                ),
+              )
+            else
+              Center(
+                child: Text('이 책의 끝이에요',
+                    style: TextStyle(fontSize: 13, color: sub)),
+              ),
+            if (onPrev != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: onPrev,
+                  icon: Icon(Icons.arrow_back_rounded, size: 16, color: sub),
+                  label: Text('${chapter - 1}장', style: TextStyle(fontSize: 13, color: sub)),
+                ),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _TeaserCard extends StatelessWidget {
+  final bool isDark, muted;
+  final IconData icon;
+  final String label, title;
+  final String? more;
+  final VoidCallback onTap;
+  const _TeaserCard({
+    required this.isDark,
+    required this.icon,
+    required this.label,
+    required this.title,
+    required this.onTap,
+    this.more,
+    this.muted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: isDark ? const Color(0xFF16273A) : const Color(0xFFF7F4EE),
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(icon, size: 13, color: _gold),
+                    const SizedBox(width: 4),
+                    Text(label,
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700, color: _gold)),
+                    if (more != null) ...[
+                      const SizedBox(width: 6),
+                      Text(more!, style: TextStyle(fontSize: 11.5, color: _sub(isDark))),
+                    ],
+                  ]),
+                  const SizedBox(height: 3),
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14,
+                          color: muted ? _sub(isDark) : _ink(isDark),
+                          fontWeight: muted ? FontWeight.w400 : FontWeight.w600)),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: _sub(isDark)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
