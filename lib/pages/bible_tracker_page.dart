@@ -1,79 +1,32 @@
 // lib/pages/bible_tracker_page.dart
 //
-// 바이블 트래커 — 읽기 플랜 / 오늘 분량 / 스트릭 / 퀘스트
-// SharedPreferences 저장:
-//   tracker_plan              : 'nt30' | 'core90' | 'mcheyne365' | 'custom' | ''
-//   tracker_start             : 'YYYY-MM-DD'
-//   tracker_read_dates        : List<String> 'YYYY-MM-DD'
-//   tracker_quests_completed  : List<String> 퀘스트 id
-//   tracker_read_chapters     : experience_service의 voyager_read_chapters 재활용
+// 바이블 트래커 — 읽기 플랜 · 오늘 분량 · 연속 읽기 · 달력 · 통계 · 퀘스트
+//
+// 읽기 기록은 본문에서 장을 펼칠 때 자동으로 쌓인다 (ReadingLogService).
+// 플랜 일정·진행 계산: services/reading_plan_service.dart
+// SharedPreferences:
+//   tracker_plan / tracker_start / tracker_custom / tracker_manual_done  (플랜)
+//   tracker_read_dates        손으로 '읽음' 표시한 날 (예전 기록 포함, 연속 읽기에 합침)
+//   tracker_quests_completed  퀘스트 id
+//   tracker_plans_finished    끝낸 플랜 이름 목록
+
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_strings.dart';
+import '../models/verse_ref.dart';
 import '../services/experience_service.dart';
+import '../services/reading_log_service.dart';
+import '../services/reading_plan_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
-import '../models/verse_ref.dart';
 
-// ── 플랜 정의 ────────────────────────────────────────────────
-class TrackerPlan {
-  final String id;
-  final String emoji;
-  final String name;
-  final String desc;
-  final int days;
-  final List<String> books;     // 대상 책 key 목록
-  const TrackerPlan({
-    required this.id,
-    required this.emoji,
-    required this.name,
-    required this.desc,
-    required this.days,
-    required this.books,
-  });
+const _gold = Color(0xFFC9A84C);
+const _flame = Color(0xFFFF6B35);
 
-  static const List<String> _nt = [
-    'matthew','mark','luke','john','acts','romans','1corinthians',
-    '2corinthians','galatians','ephesians','philippians','colossians',
-    '1thessalonians','2thessalonians','1timothy','2timothy','titus',
-    'philemon','hebrews','james','1peter','2peter','1john','2john',
-    '3john','jude','revelation',
-  ];
-  static const List<String> _core = [
-    'genesis','exodus','psalms','proverbs','isaiah','daniel',
-    ..._nt,
-  ];
-
-  static const List<TrackerPlan> all = [
-    TrackerPlan(
-      id: 'nt30', emoji: '📅', name: '30일 신약 완독',
-      desc: '신약 27권을 30일에 읽기', days: 30, books: _nt,
-    ),
-    TrackerPlan(
-      id: 'core90', emoji: '📅', name: '90일 신구약 핵심',
-      desc: '구약 핵심 + 신약 전체', days: 90, books: _core,
-    ),
-    TrackerPlan(
-      id: 'mcheyne365', emoji: '📅', name: '1년 성경 완독 (맥체인)',
-      desc: '1년에 신약 2회·구약 1회', days: 365, books: [],
-    ),
-    TrackerPlan(
-      id: 'custom', emoji: '✏️', name: '직접 설정',
-      desc: '내 속도로 자유롭게', days: 0, books: [],
-    ),
-  ];
-
-  static TrackerPlan? byId(String id) {
-    for (final p in all) {
-      if (p.id == id) return p;
-    }
-    return null;
-  }
-}
-
-// ── 퀘스트 정의 ──────────────────────────────────────────────
+// ── 퀘스트 ───────────────────────────────────────────────────
 class TrackerQuest {
   final String id;
   final String emoji;
@@ -88,57 +41,46 @@ class TrackerQuest {
     required this.done,
   });
 
+  static bool _allRead(TrackerSnapshot s, List<String> books) => books.every((b) {
+        final n = PlanBooks.chapters[b] ?? 0;
+        for (var c = 1; c <= n; c++) {
+          if (!s.readChapters.contains('$b:$c')) return false;
+        }
+        return true;
+      });
+
   static final List<TrackerQuest> all = [
-    TrackerQuest(
-      id: 'first_chapter', emoji: '🏆', title: '첫 장 읽기',
-      expReward: 10,
-      done: (s) => s.readChapters.isNotEmpty,
-    ),
-    TrackerQuest(
-      id: 'streak_7', emoji: '🏆', title: '7일 연속 읽기',
-      expReward: 50,
-      done: (s) => s.streak >= 7,
-    ),
-    TrackerQuest(
-      id: 'nt_complete', emoji: '🏆', title: '신약 완독',
-      expReward: 200,
-      done: (s) => TrackerPlan._nt.every((k) => s.readBooks.contains(k)),
-    ),
-    TrackerQuest(
-      id: 'ot_complete', emoji: '🏆', title: '구약 완독',
-      expReward: 300,
-      done: (s) {
-        final otKeys =
-            BookSelectPage.oldTestament.map((b) => b['key'] as String);
-        return otKeys.every((k) => s.readBooks.contains(k));
-      },
-    ),
-    TrackerQuest(
-      id: 'bible_complete', emoji: '🏆', title: '66권 완독',
-      expReward: 1000,
-      done: (s) {
-        final all = BookSelectPage.allBooks
-            .map((b) => b['key'] as String);
-        return all.every((k) => s.readBooks.contains(k));
-      },
-    ),
+    TrackerQuest(id: 'first_chapter', emoji: '⚓', title: '첫 장 읽기', expReward: 10,
+        done: (s) => s.readChapters.isNotEmpty),
+    TrackerQuest(id: 'streak_7', emoji: '🔥', title: '7일 연속 읽기', expReward: 50,
+        done: (s) => s.longest >= 7),
+    TrackerQuest(id: 'streak_30', emoji: '🔥', title: '30일 연속 읽기', expReward: 200,
+        done: (s) => s.longest >= 30),
+    TrackerQuest(id: 'plan_done', emoji: '🏁', title: '읽기 플랜 하나 끝내기', expReward: 150,
+        done: (s) => s.plansFinished > 0),
+    TrackerQuest(id: 'gospels_complete', emoji: '🕊️', title: '사복음서 완독', expReward: 100,
+        done: (s) => _allRead(s, PlanBooks.gospels)),
+    TrackerQuest(id: 'psalms_complete', emoji: '🎵', title: '시편 150편 완독', expReward: 150,
+        done: (s) => _allRead(s, ['psalms'])),
+    TrackerQuest(id: 'nt_complete', emoji: '✝️', title: '신약 완독', expReward: 200,
+        done: (s) => _allRead(s, PlanBooks.nt)),
+    TrackerQuest(id: 'ot_complete', emoji: '📜', title: '구약 완독', expReward: 300,
+        done: (s) => _allRead(s, PlanBooks.ot)),
+    TrackerQuest(id: 'bible_complete', emoji: '👑', title: '66권 완독', expReward: 1000,
+        done: (s) => _allRead(s, [...PlanBooks.ot, ...PlanBooks.nt])),
   ];
 }
 
-// ── 계산용 스냅샷 ───────────────────────────────────────────
 class TrackerSnapshot {
-  final Set<String> readChapters; // "book:chapter"
-  final Set<String> readBooks;    // "book"
-  final List<DateTime> readDates; // 정렬됨
+  final Set<String> readChapters; // 지금까지 펼친 장 "book:ch"
   final int streak;
-  final Set<String> completedQuestIds;
-
+  final int longest;
+  final int plansFinished;
   TrackerSnapshot({
     required this.readChapters,
-    required this.readBooks,
-    required this.readDates,
     required this.streak,
-    required this.completedQuestIds,
+    required this.longest,
+    required this.plansFinished,
   });
 }
 
@@ -151,13 +93,14 @@ class BibleTrackerPage extends StatefulWidget {
 }
 
 class _BibleTrackerPageState extends State<BibleTrackerPage> {
-  String _planId = '';
-  DateTime? _startDate;
-  Set<String> _readDates = {}; // 'YYYY-MM-DD'
+  ReadingPlan? _plan;
+  PlanProgress? _progress;
+  Map<String, List<String>> _log = {};
+  Set<String> _readDays = {};
   Set<String> _completedQuests = {};
-  String _version = kDefaultVersion;
-
   TrackerSnapshot? _snap;
+  String _version = kDefaultVersion;
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void initState() {
@@ -168,58 +111,76 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final readCh = await ExperienceService.getReadChapters();
-    final readBooks = await ExperienceService.getReadBooks();
-    final readDates =
-        (prefs.getStringList('tracker_read_dates') ?? <String>[]).toSet();
-    // 오늘 한 장이라도 읽었으면 오늘 날짜 자동 추가
-    final today = _isoDate(DateTime.now());
-    if (readCh.isNotEmpty && !readDates.contains(today)) {
-      // 기존 기록이 있을 때만 자동 추가 방지
+    final log = await ReadingLogService.load();
+    final manualDays = (prefs.getStringList('tracker_read_dates') ?? <String>[]).toSet();
+    final readDays = {...log.keys.where((k) => log[k]!.isNotEmpty), ...manualDays};
+
+    // 플랜
+    final planId = prefs.getString('tracker_plan') ?? '';
+    ReadingPlan? plan;
+    if (planId == 'custom') {
+      try {
+        final m = jsonDecode(prefs.getString('tracker_custom') ?? '') as Map<String, dynamic>;
+        plan = ReadingPlan.custom((m['books'] as List).cast<String>(), m['days'] as int,
+            name: m['name'] as String?);
+      } catch (_) {}
+    } else {
+      plan = ReadingPlan.preset(planId);
+    }
+    final start = DateTime.tryParse(prefs.getString('tracker_start') ?? '');
+    PlanProgress? progress;
+    if (plan != null && start != null) {
+      final startKey = isoDate(start);
+      final done = <String>{
+        for (final e in log.entries)
+          if (e.key.compareTo(startKey) >= 0) ...e.value,
+        ...?prefs.getStringList('tracker_manual_done'),
+      };
+      progress = PlanProgress.of(plan, start, done);
     }
 
-    final dates = readDates
-        .map((s) => DateTime.tryParse(s))
-        .whereType<DateTime>()
-        .toList()
-      ..sort();
-
-    final streak = _calcStreak(dates);
+    final finished = prefs.getStringList('tracker_plans_finished') ?? <String>[];
+    if (progress != null && progress.finished) {
+      final tag = '${progress.plan.name}@${isoDate(progress.start)}';
+      if (!finished.contains(tag)) {
+        finished.add(tag);
+        await prefs.setStringList('tracker_plans_finished', finished);
+      }
+    }
 
     if (!mounted) return;
     setState(() {
-      _planId = prefs.getString('tracker_plan') ?? '';
-      _startDate = DateTime.tryParse(prefs.getString('tracker_start') ?? '');
-      _readDates = readDates;
-      _completedQuests =
-          (prefs.getStringList('tracker_quests_completed') ?? <String>[])
-              .toSet();
+      _plan = plan;
+      _progress = progress;
+      _log = log;
+      _readDays = readDays;
       _version = prefs.getString('last_version') ?? kDefaultVersion;
+      _completedQuests =
+          (prefs.getStringList('tracker_quests_completed') ?? <String>[]).toSet();
       _snap = TrackerSnapshot(
         readChapters: readCh,
-        readBooks: readBooks,
-        readDates: dates,
-        streak: streak,
-        completedQuestIds: _completedQuests,
+        streak: ReadingLogService.currentStreak(readDays),
+        longest: ReadingLogService.longestStreak(readDays),
+        plansFinished: finished.length,
       );
     });
-
-    // 미완료 퀘스트 자동 완료 처리
     await _checkQuests();
   }
 
   Future<void> _checkQuests() async {
-    if (_snap == null) return;
+    final snap = _snap;
+    if (snap == null) return;
     final prefs = await SharedPreferences.getInstance();
     final completed = Set<String>.from(_completedQuests);
-    bool changed = false;
+    var changed = false;
     for (final q in TrackerQuest.all) {
-      if (!completed.contains(q.id) && q.done(_snap!)) {
+      if (!completed.contains(q.id) && q.done(snap)) {
         completed.add(q.id);
         await ExperienceService.addExp(q.expReward);
         changed = true;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${q.emoji} ${q.title} 완료 · +${q.expReward} EXP'),
+            content: Text('${q.emoji} ${q.title} 달성 · +${q.expReward} EXP'),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ));
@@ -227,490 +188,872 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
       }
     }
     if (changed) {
-      await prefs.setStringList(
-          'tracker_quests_completed', completed.toList());
+      await prefs.setStringList('tracker_quests_completed', completed.toList());
       if (mounted) setState(() => _completedQuests = completed);
     }
   }
 
-  Future<void> _selectPlan(TrackerPlan plan) async {
+  // ── 플랜 시작·바꾸기 ─────────────────────────────────────
+  Future<void> _startPlan(ReadingPlan plan, {Map<String, dynamic>? custom}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('tracker_plan', plan.id);
-    await prefs.setString(
-        'tracker_start', _isoDate(DateTime.now()));
-    if (!mounted) return;
-    setState(() {
-      _planId = plan.id;
-      _startDate = DateTime.now();
-    });
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${plan.emoji} ${plan.name} 시작!'),
-      behavior: SnackBarBehavior.floating,
-    ));
-  }
-
-  Future<void> _markTodayRead() async {
-    final prefs = await SharedPreferences.getInstance();
-    final today = _isoDate(DateTime.now());
-    final set = Set<String>.from(_readDates)..add(today);
-    await prefs.setStringList('tracker_read_dates', set.toList());
-    await ExperienceService.addExp(ExperienceService.expPerChapterRead);
+    await prefs.setString('tracker_start', isoDate(DateTime.now()));
+    await prefs.remove('tracker_manual_done');
+    if (custom != null) await prefs.setString('tracker_custom', jsonEncode(custom));
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Text('✓ 오늘 분량 완료! +10 EXP'),
+      content: Text('${plan.emoji} ${plan.name} 시작! 오늘 분량은 ${plan.schedule().first.length}장이에요'),
       behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 2),
     ));
   }
 
-  // ── 오늘 분량 계산 ───────────────────────────────────────
-  (String book, int chapter)? _todayAssignment() {
-    final plan = TrackerPlan.byId(_planId);
-    if (plan == null || plan.books.isEmpty || _startDate == null) return null;
-    final diff = DateTime.now().difference(_startDate!).inDays;
-    // 총 장 수 계산 (해당 plan의 책들)
-    final chapters = <(String, int)>[];
-    for (final bk in plan.books) {
-      final total = BookSelectPage.getChapterCount(bk);
-      for (int c = 1; c <= total; c++) {
-        chapters.add((bk, c));
-      }
-    }
-    if (chapters.isEmpty) return null;
-    // 하루당 장 수 = (total / days) 올림
-    final perDay = (chapters.length / plan.days).ceil();
-    final idx = (diff * perDay).clamp(0, chapters.length - 1);
-    return chapters[idx];
+  Future<void> _stopPlan() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('플랜을 그만둘까요?'),
+        content: const Text('읽은 기록과 연속 읽기는 그대로 남아요. 플랜 진행만 지워져요.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('취소')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('그만두기')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('tracker_plan');
+    await prefs.remove('tracker_start');
+    await prefs.remove('tracker_manual_done');
+    await _load();
   }
 
+  void _openPlanPicker() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _PlanPickerSheet(
+        currentId: _plan?.id,
+        onPick: (p, custom) {
+          Navigator.pop(context);
+          _startPlan(p, custom: custom);
+        },
+      ),
+    );
+  }
+
+  // 손으로 '읽음' 표시 (종이 성경으로 읽은 날 등)
+  Future<void> _toggleManual(Chapter c) async {
+    final prefs = await SharedPreferences.getInstance();
+    final set = (prefs.getStringList('tracker_manual_done') ?? <String>[]).toSet();
+    final k = PlanProgress.key(c);
+    if (set.contains(k)) {
+      set.remove(k);
+    } else {
+      set.add(k);
+      final days = (prefs.getStringList('tracker_read_dates') ?? <String>[]).toSet()
+        ..add(isoDate(DateTime.now()));
+      await prefs.setStringList('tracker_read_dates', days.toList());
+    }
+    await prefs.setStringList('tracker_manual_done', set.toList());
+    await _load();
+  }
+
+  Future<void> _markTodayAll() async {
+    final p = _progress;
+    if (p == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final set = (prefs.getStringList('tracker_manual_done') ?? <String>[]).toSet()
+      ..addAll([...p.behind, ...p.today].map(PlanProgress.key));
+    await prefs.setStringList('tracker_manual_done', set.toList());
+    final days = (prefs.getStringList('tracker_read_dates') ?? <String>[]).toSet()
+      ..add(isoDate(DateTime.now()));
+    await prefs.setStringList('tracker_read_dates', days.toList());
+    await _load();
+  }
+
+  void _openChapter(Chapter c) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BibleReadPage(
+          version: _version,
+          bookKey: c.$1,
+          bookName: BibleBookNames.get(c.$1, AppLocale.current),
+          chapter: c.$2,
+          totalChapters: BookSelectPage.getChapterCount(c.$1),
+        ),
+      ),
+    ).then((_) => _load());
+  }
+
+  String _label(Chapter c) => '${BibleBookNames.get(c.$1, AppLocale.current)} ${c.$2}장';
+
+  // ── 화면 ────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC);
     final primary = Theme.of(context).colorScheme.primary;
-    const gold = Color(0xFFC9A84C);
 
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
         backgroundColor: bg,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded,
-              color: primary, size: 20),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: primary, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('바이블 트래커',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('바이블 트래커', style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
+        actions: [
+          if (_plan != null)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert_rounded),
+              onSelected: (v) {
+                if (v == 'change') _openPlanPicker();
+                if (v == 'stop') _stopPlan();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'change', child: Text('다른 플랜으로 바꾸기')),
+                PopupMenuItem(value: 'stop', child: Text('플랜 그만두기')),
+              ],
+            ),
+        ],
       ),
       body: _snap == null
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
-                  _buildCurrentPlan(isDark, gold),
-                  const SizedBox(height: 20),
-                  _sectionLabel('플랜 목록', isDark),
+                  if (_progress == null)
+                    _noPlanCard(isDark, primary)
+                  else ...[
+                    _planCard(_progress!, isDark),
+                    const SizedBox(height: 12),
+                    _todayCard(_progress!, isDark, primary),
+                  ],
+                  const SizedBox(height: 22),
+                  _label2('나의 읽기', isDark),
                   const SizedBox(height: 10),
-                  ...TrackerPlan.all.map(
-                      (p) => _PlanTile(
-                            plan: p,
-                            selected: p.id == _planId,
-                            isDark: isDark,
-                            onTap: () => _selectPlan(p),
-                          )),
-                  const SizedBox(height: 20),
-                  _sectionLabel('오늘 읽을 분량', isDark),
-                  const SizedBox(height: 10),
-                  _buildTodayAssignment(isDark, gold),
-                  const SizedBox(height: 20),
-                  _sectionLabel('달력 (최근 30일)', isDark),
-                  const SizedBox(height: 10),
-                  _buildCalendar(isDark, gold),
-                  const SizedBox(height: 20),
-                  _sectionLabel('퀘스트', isDark),
+                  _statsRow(isDark),
+                  const SizedBox(height: 12),
+                  _calendar(isDark),
+                  const SizedBox(height: 22),
+                  _label2('퀘스트', isDark),
                   const SizedBox(height: 10),
                   ...TrackerQuest.all.map((q) => _QuestTile(
                         quest: q,
                         completed: _completedQuests.contains(q.id),
                         isDark: isDark,
                       )),
-                  const SizedBox(height: 28),
                 ],
               ),
             ),
     );
   }
 
-  Widget _sectionLabel(String t, bool isDark) => Padding(
-        padding: const EdgeInsets.only(left: 4, top: 4),
+  Widget _label2(String t, bool isDark) => Padding(
+        padding: const EdgeInsets.only(left: 4),
         child: Text(t,
             style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color:
-                    isDark ? Colors.grey.shade400 : Colors.grey.shade600)),
+                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600)),
       );
 
-  Widget _buildCurrentPlan(bool isDark, Color gold) {
-    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-
-    final plan = TrackerPlan.byId(_planId);
-    final totalDays = plan?.days ?? 0;
-    final elapsed = _startDate == null
-        ? 0
-        : DateTime.now().difference(_startDate!).inDays;
-    final remain = totalDays > 0 ? (totalDays - elapsed).clamp(0, totalDays) : 0;
-    final pct = totalDays > 0
-        ? (elapsed / totalDays).clamp(0.0, 1.0)
-        : 0.0;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardBg,
+  BoxDecoration _card(bool isDark, {Color? border}) => BoxDecoration(
+        color: isDark ? const Color(0xFF1B2D3F) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: gold.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: gold.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                  child: Text(plan?.emoji ?? '🧭',
-                      style: const TextStyle(fontSize: 22))),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(plan?.name ?? '플랜 없음',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: text)),
-                  const SizedBox(height: 2),
-                  Text(plan == null
-                      ? '아래에서 플랜을 선택해 항해를 시작해요'
-                      : plan.desc,
-                      style: TextStyle(fontSize: 12, color: sub)),
-                ],
-              ),
-            ),
-            // 스트릭
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF6B35).withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(children: [
-                const Text('🔥', style: TextStyle(fontSize: 14)),
-                const SizedBox(width: 3),
-                Text('${_snap!.streak}',
-                    style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFFF6B35))),
-              ]),
-            ),
-          ]),
-          if (plan != null && totalDays > 0) ...[
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: pct,
-                minHeight: 6,
-                backgroundColor: isDark
-                    ? const Color(0xFF2C3E50)
-                    : const Color(0xFFE5E5EA),
-                valueColor: AlwaysStoppedAnimation(gold),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(children: [
-              Text('진행률 ${(pct * 100).toInt()}%',
-                  style: TextStyle(fontSize: 11, color: sub)),
-              const Spacer(),
-              Text('D-${remain == 0 ? 'Day' : remain}',
-                  style: TextStyle(
-                      fontSize: 11, color: gold,
-                      fontWeight: FontWeight.w700)),
-            ]),
-          ],
-        ],
-      ),
-    );
-  }
+        border: border == null ? null : Border.all(color: border),
+      );
 
-  Widget _buildTodayAssignment(bool isDark, Color gold) {
-    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+  Widget _noPlanCard(bool isDark, Color primary) {
     final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    final assign = _todayAssignment();
-
-    if (assign == null) {
-      return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(14),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _card(isDark, border: _gold.withValues(alpha: 0.35)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('🧭 읽기 플랜으로 항해를 시작해요',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: text)),
+        const SizedBox(height: 6),
+        Text('날마다 읽을 분량을 나눠 드려요. 본문을 펼치면 저절로 체크돼요.',
+            style: TextStyle(fontSize: 13, color: sub, height: 1.5)),
+        const SizedBox(height: 14),
+        for (final p in ReadingPlan.presets.take(3))
+          _PlanRow(plan: p, isDark: isDark, onTap: () => _startPlan(p)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _openPlanPicker,
+            child: Text('플랜 모두 보기 · 직접 만들기',
+                style: TextStyle(color: primary, fontWeight: FontWeight.w700)),
+          ),
         ),
-        child: Row(children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: sub),
-          const SizedBox(width: 10),
-          Expanded(
-              child: Text('플랜을 선택하면 오늘 분량이 자동 배정돼요',
-                  style: TextStyle(fontSize: 13, color: sub))),
-        ]),
-      );
-    }
+      ]),
+    );
+  }
 
-    final bookName = BibleBookNames.get(assign.$1, AppLocale.current);
-    final todayDone = _readDates.contains(_isoDate(DateTime.now()));
-
+  Widget _planCard(PlanProgress p, bool isDark) {
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final lead = p.lead;
+    final status = p.finished
+        ? '🎉 플랜을 끝까지 읽었어요!'
+        : lead >= 0
+            ? (lead == 0 ? '일정대로 읽고 있어요' : '$lead장 앞서 있어요')
+            : '${-lead}장 밀렸어요 · 천천히 따라잡아요';
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: gold.withOpacity(0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(Icons.auto_stories_rounded, color: gold, size: 20),
-            const SizedBox(width: 8),
-            Text('$bookName ${assign.$2}장',
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: text)),
-          ]),
+      decoration: _card(isDark, border: _gold.withValues(alpha: 0.3)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: _gold.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: Text(p.plan.emoji, style: const TextStyle(fontSize: 22)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.plan.name,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: text)),
+              const SizedBox(height: 2),
+              Text('${p.dayIndex + 1}일째 / ${p.plan.days}일 · $status',
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: lead < 0 && !p.finished ? _flame : sub)),
+            ]),
+          ),
+          _StreakChip(streak: _snap!.streak),
+        ]),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: p.ratio,
+            minHeight: 7,
+            backgroundColor: isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA),
+            valueColor: const AlwaysStoppedAnimation(_gold),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          Text('${p.doneCount} / ${p.total}장 · ${(p.ratio * 100).toStringAsFixed(p.ratio < 0.1 ? 1 : 0)}%',
+              style: TextStyle(fontSize: 11.5, color: sub)),
+          const Spacer(),
+          GestureDetector(
+            onTap: () => _openSchedule(p),
+            child: Text(p.daysLeft == 0 ? '마지막 날 · 일정 보기' : '${p.daysLeft}일 남음 · 일정 보기',
+                style: const TextStyle(
+                    fontSize: 11.5, color: _gold, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _todayCard(PlanProgress p, bool isDark, Color primary) {
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final next = p.next;
+    final behind = p.behind;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: _card(isDark),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('오늘 읽을 분량',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: text)),
+          const SizedBox(width: 8),
+          if (p.todayDone)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: _gold.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text('완료',
+                  style: TextStyle(fontSize: 11, color: _gold, fontWeight: FontWeight.w800)),
+            ),
+          const Spacer(),
+          Text('${p.today.where(p.isDone).length}/${p.today.length}',
+              style: TextStyle(fontSize: 12, color: sub)),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final c in p.today) _chapterChip(c, p.isDone(c), isDark, primary),
+        ]),
+        if (behind.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () {
-                  Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => BibleReadPage(
-                      version: _version,
-                      bookKey: assign.$1,
-                      bookName: bookName,
-                      chapter: assign.$2,
-                      totalChapters:
-                          BookSelectPage.getChapterCount(assign.$1),
-                    ),
-                  )).then((_) => _load());
-                },
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('지금 읽기'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: gold,
-                  foregroundColor: const Color(0xFF0D1B2A),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
+          Text('지난 분량 ${behind.length}장이 남았어요',
+              style: const TextStyle(fontSize: 12.5, color: _flame, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final c in behind.take(8)) _chapterChip(c, false, isDark, primary),
+            if (behind.length > 8)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('외 ${behind.length - 8}장', style: TextStyle(fontSize: 12, color: sub)),
               ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: todayDone ? null : _markTodayRead,
-              child: Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(
-                  color: todayDone
-                      ? gold
-                      : (isDark
-                          ? const Color(0xFF2C3E50)
-                          : const Color(0xFFE5E5EA)),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.check_rounded,
-                  color: todayDone
-                      ? const Color(0xFF0D1B2A)
-                      : sub,
-                  size: 22,
-                ),
-              ),
-            ),
           ]),
         ],
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: next == null ? null : () => _openChapter(next),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(next == null ? '모두 읽었어요' : '${_label(next)}부터 읽기'),
+              style: FilledButton.styleFrom(
+                backgroundColor: _gold,
+                foregroundColor: const Color(0xFF0D1B2A),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: '종이 성경으로 읽었어요 (오늘 분량 모두 읽음 표시)',
+            child: OutlinedButton(
+              onPressed: p.todayDone && behind.isEmpty ? null : _markTodayAll,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              ),
+              child: const Icon(Icons.done_all_rounded, size: 20),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text('장을 누르면 본문이 열리고 저절로 체크돼요 · 꾹 누르면 읽음 표시만',
+            style: TextStyle(fontSize: 11, color: sub)),
+      ]),
+    );
+  }
+
+  Widget _chapterChip(Chapter c, bool done, bool isDark, Color primary) {
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    return GestureDetector(
+      onTap: () => _openChapter(c),
+      onLongPress: () => _toggleManual(c),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: done ? _gold.withValues(alpha: 0.16) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+              color: done ? _gold : (isDark ? const Color(0xFF2C3E50) : const Color(0xFFDADDE3))),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (done) ...[
+            const Icon(Icons.check_rounded, size: 15, color: _gold),
+            const SizedBox(width: 4),
+          ],
+          Text(_label(c),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: done ? _gold : text)),
+        ]),
       ),
     );
   }
 
-  Widget _buildCalendar(bool isDark, Color gold) {
-    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    // 최근 30일 격자 (오늘 기준 역순)
-    final today = DateTime.now();
-    final days = List.generate(30, (i) {
-      final d = today.subtract(Duration(days: 29 - i));
-      return d;
-    });
+  void _openSchedule(PlanProgress p) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ScheduleSheet(
+        progress: p,
+        label: _label,
+        onOpen: (c) {
+          Navigator.pop(context);
+          _openChapter(c);
+        },
+      ),
+    );
+  }
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 8, height: 8,
-                decoration: BoxDecoration(
-                    color: gold, shape: BoxShape.circle)),
-              const SizedBox(width: 4),
-              Text('읽은 날',
-                  style: TextStyle(fontSize: 11, color: sub)),
-              const SizedBox(width: 14),
-              Container(
-                width: 8, height: 8,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF2C3E50)
-                      : const Color(0xFFE5E5EA),
-                  shape: BoxShape.circle,
-                ),
+  Widget _statsRow(bool isDark) {
+    final s = _snap!;
+    final now = DateTime.now();
+    final weekStart = dateOnly(now).subtract(Duration(days: now.weekday - 1));
+    var week = 0;
+    for (final e in _log.entries) {
+      final d = DateTime.tryParse(e.key);
+      if (d != null && !d.isBefore(weekStart)) week += e.value.length;
+    }
+    final pct = s.readChapters.length / 1189 * 100;
+    Widget stat(String emoji, String value, String label) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: _card(isDark),
+            child: Column(children: [
+              Text(emoji, style: const TextStyle(fontSize: 18)),
+              const SizedBox(height: 4),
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A))),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11, color: isDark ? Colors.grey.shade500 : Colors.grey.shade600)),
+            ]),
+          ),
+        );
+    return Row(children: [
+      stat('🔥', '${s.streak}일', '연속 읽기'),
+      const SizedBox(width: 8),
+      stat('🏅', '${s.longest}일', '최장 연속'),
+      const SizedBox(width: 8),
+      stat('📅', '$week장', '이번 주'),
+      const SizedBox(width: 8),
+      stat('📖', '${pct.toStringAsFixed(pct < 10 ? 1 : 0)}%', '성경 전체'),
+    ]);
+  }
+
+  // 한 달 달력: 읽은 장 수만큼 진하게
+  Widget _calendar(bool isDark) {
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final empty = isDark ? const Color(0xFF243447) : const Color(0xFFEEF0F3);
+    final first = DateTime(_month.year, _month.month);
+    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
+    final lead = first.weekday % 7; // 일요일 시작
+    final today = isoDate(DateTime.now());
+    var readDaysInMonth = 0;
+
+    final cells = <Widget>[
+      for (final w in const ['일', '월', '화', '수', '목', '금', '토'])
+        Center(child: Text(w, style: TextStyle(fontSize: 11, color: sub))),
+      for (var i = 0; i < lead; i++) const SizedBox.shrink(),
+      for (var d = 1; d <= daysInMonth; d++)
+        () {
+          final key = isoDate(DateTime(_month.year, _month.month, d));
+          final n = _log[key]?.length ?? 0;
+          final manual = n == 0 && _readDays.contains(key);
+          if (n > 0 || manual) readDaysInMonth++;
+          final a = n == 0 ? (manual ? 0.45 : 0.0) : n <= 2 ? 0.45 : n <= 5 ? 0.7 : 1.0;
+          return Tooltip(
+            message: n > 0 ? '$d일 · $n장' : (manual ? '$d일 · 읽음 표시' : '$d일'),
+            child: Container(
+              decoration: BoxDecoration(
+                color: a == 0 ? empty : _gold.withValues(alpha: a),
+                borderRadius: BorderRadius.circular(8),
+                border: key == today ? Border.all(color: _flame, width: 1.6) : null,
               ),
-              const SizedBox(width: 4),
-              Text('없음',
-                  style: TextStyle(fontSize: 11, color: sub)),
-            ],
+              alignment: Alignment.center,
+              child: Text('$d',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: a >= 0.7 ? FontWeight.w700 : FontWeight.w500,
+                      color: a >= 0.7 ? const Color(0xFF0D1B2A) : text)),
+            ),
+          );
+        }(),
+    ];
+
+    final isThisMonth =
+        _month.year == DateTime.now().year && _month.month == DateTime.now().month;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+      decoration: _card(isDark),
+      child: Column(children: [
+        Row(children: [
+          IconButton(
+            icon: const Icon(Icons.chevron_left_rounded),
+            onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
           ),
-          const SizedBox(height: 10),
-          GridView.count(
-            crossAxisCount: 10,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            children: days.map((d) {
-              final read = _readDates.contains(_isoDate(d));
-              return Container(
-                decoration: BoxDecoration(
-                  color: read
-                      ? gold
-                      : (isDark
-                          ? const Color(0xFF2C3E50)
-                          : const Color(0xFFE5E5EA)),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              );
-            }).toList(),
+          Expanded(
+            child: Column(children: [
+              Text('${_month.year}년 ${_month.month}월',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: text)),
+              Text('읽은 날 $readDaysInMonth일', style: TextStyle(fontSize: 11, color: sub)),
+            ]),
           ),
-        ],
-      ),
+          IconButton(
+            icon: const Icon(Icons.chevron_right_rounded),
+            onPressed: isThisMonth
+                ? null
+                : () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        GridView.count(
+          crossAxisCount: 7,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 5,
+          crossAxisSpacing: 5,
+          children: cells,
+        ),
+      ]),
     );
   }
 }
 
-// ── 플랜 타일 ────────────────────────────────────────────────
-class _PlanTile extends StatelessWidget {
-  final TrackerPlan plan;
-  final bool selected;
+// ── 작은 위젯들 ─────────────────────────────────────────────
+class _StreakChip extends StatelessWidget {
+  final int streak;
+  const _StreakChip({required this.streak});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: _flame.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(children: [
+          const Text('🔥', style: TextStyle(fontSize: 14)),
+          const SizedBox(width: 3),
+          Text('$streak',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _flame)),
+        ]),
+      );
+}
+
+class _PlanRow extends StatelessWidget {
+  final ReadingPlan plan;
   final bool isDark;
+  final bool selected;
   final VoidCallback onTap;
-  const _PlanTile({
+  const _PlanRow({
     required this.plan,
-    required this.selected,
     required this.isDark,
     required this.onTap,
+    this.selected = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    const gold = Color(0xFFC9A84C);
-    final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
     final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-
-    return GestureDetector(
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? gold.withOpacity(0.12) : cardBg,
+          color: selected ? _gold.withValues(alpha: 0.12) : null,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
               color: selected
-                  ? gold
-                  : (isDark
-                      ? const Color(0xFF2C3E50)
-                      : const Color(0xFFE5E5EA)),
-              width: selected ? 2 : 1),
+                  ? _gold
+                  : (isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA))),
         ),
         child: Row(children: [
-          Text(plan.emoji, style: const TextStyle(fontSize: 22)),
+          Text(plan.emoji, style: const TextStyle(fontSize: 20)),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(plan.name,
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: selected ? gold : text)),
-                const SizedBox(height: 2),
-                Text(plan.desc,
-                    style: TextStyle(fontSize: 12, color: sub)),
-              ],
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(plan.name,
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: text)),
+              const SizedBox(height: 2),
+              Text(plan.desc, style: TextStyle(fontSize: 12, color: sub)),
+            ]),
           ),
-          if (selected)
-            Icon(Icons.check_circle_rounded, color: gold, size: 22),
+          if (selected) const Icon(Icons.check_circle_rounded, color: _gold, size: 20),
         ]),
       ),
     );
   }
 }
 
-// ── 퀘스트 타일 ─────────────────────────────────────────────
+/// 플랜 고르기 + 직접 만들기
+class _PlanPickerSheet extends StatefulWidget {
+  final String? currentId;
+  final void Function(ReadingPlan plan, Map<String, dynamic>? custom) onPick;
+  const _PlanPickerSheet({required this.currentId, required this.onPick});
+  @override
+  State<_PlanPickerSheet> createState() => _PlanPickerSheetState();
+}
+
+class _PlanPickerSheetState extends State<_PlanPickerSheet> {
+  // 직접 만들기
+  String _scope = 'nt';
+  String _book = 'genesis';
+  double _days = 60;
+
+  static const _scopes = {
+    'all': '성경 전체',
+    'ot': '구약',
+    'nt': '신약',
+    'gospels': '사복음서',
+    'book': '한 권',
+  };
+
+  List<String> get _books => switch (_scope) {
+        'all' => [...PlanBooks.ot, ...PlanBooks.nt],
+        'ot' => PlanBooks.ot,
+        'gospels' => PlanBooks.gospels,
+        'book' => [_book],
+        _ => PlanBooks.nt,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final total = PlanBooks.expand(_books).length;
+    final maxDays = total.clamp(1, 365).toDouble();
+    final days = _days.clamp(1, maxDays).round();
+    final perDay = (total / days);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      minChildSize: 0.5,
+      expand: false,
+      builder: (_, ctrl) => Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: ListView(
+          controller: ctrl,
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: sub.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('읽기 플랜',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: text)),
+            const SizedBox(height: 4),
+            Text('새 플랜을 고르면 오늘부터 다시 시작해요. 읽은 기록은 그대로 남아요.',
+                style: TextStyle(fontSize: 12.5, color: sub)),
+            const SizedBox(height: 14),
+            for (final p in ReadingPlan.presets)
+              _PlanRow(
+                plan: p,
+                isDark: isDark,
+                selected: p.id == widget.currentId,
+                onTap: () => widget.onPick(p, null),
+              ),
+            const SizedBox(height: 16),
+            Text('✏️ 직접 만들기',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: text)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final e in _scopes.entries)
+                ChoiceChip(
+                  label: Text(e.value),
+                  selected: _scope == e.key,
+                  onSelected: (_) => setState(() => _scope = e.key),
+                  showCheckmark: false,
+                ),
+            ]),
+            if (_scope == 'book') ...[
+              const SizedBox(height: 10),
+              DropdownButton<String>(
+                value: _book,
+                isExpanded: true,
+                items: [
+                  for (final b in [...PlanBooks.ot, ...PlanBooks.nt])
+                    DropdownMenuItem(
+                      value: b,
+                      child: Text(
+                          '${BibleBookNames.get(b, AppLocale.current)} (${PlanBooks.chapters[b]}장)'),
+                    ),
+                ],
+                onChanged: (v) => setState(() => _book = v ?? _book),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text('$days일 동안 · 하루 ${perDay < 1 ? '1장 이하' : '약 ${perDay.toStringAsFixed(perDay < 3 ? 1 : 0)}장'} (모두 $total장)',
+                style: TextStyle(fontSize: 13.5, color: text, fontWeight: FontWeight.w600)),
+            Slider(
+              value: days.toDouble(),
+              min: 1,
+              max: maxDays,
+              divisions: maxDays > 1 ? (maxDays - 1).round() : null,
+              activeColor: _gold,
+              onChanged: (v) => setState(() => _days = v),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = _scope == 'book'
+                    ? '${BibleBookNames.get(_book, AppLocale.current)} $days일'
+                    : '${_scopes[_scope]} $days일';
+                widget.onPick(
+                  ReadingPlan.custom(_books, days, name: name),
+                  {'books': _books, 'days': days, 'name': name},
+                );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: _gold,
+                foregroundColor: const Color(0xFF0D1B2A),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+              ),
+              child: const Text('이 플랜으로 시작'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 전체 일정: 날마다 읽을 장과 진행
+class _ScheduleSheet extends StatelessWidget {
+  final PlanProgress progress;
+  final String Function(Chapter) label;
+  final void Function(Chapter) onOpen;
+  const _ScheduleSheet({required this.progress, required this.label, required this.onOpen});
+
+  String _range(List<Chapter> day) {
+    if (day.isEmpty) return '쉬는 날';
+    final parts = <String>[];
+    var i = 0;
+    while (i < day.length) {
+      var j = i;
+      while (j + 1 < day.length &&
+          day[j + 1].$1 == day[i].$1 &&
+          day[j + 1].$2 == day[j].$2 + 1) {
+        j++;
+      }
+      final name = BibleBookNames.get(day[i].$1, AppLocale.current);
+      parts.add(i == j ? '$name ${day[i].$2}' : '$name ${day[i].$2}–${day[j].$2}');
+      i = j + 1;
+    }
+    return '${parts.join(', ')}장';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final p = progress;
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      minChildSize: 0.4,
+      expand: false,
+      builder: (_, ctrl) => Container(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(children: [
+          const SizedBox(height: 12),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: sub.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+            child: Row(children: [
+              Text('${p.plan.emoji} ${p.plan.name}',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: text)),
+              const Spacer(),
+              Text('${p.doneCount}/${p.total}장', style: TextStyle(fontSize: 12.5, color: sub)),
+            ]),
+          ),
+          Expanded(
+            child: ListView.builder(
+              controller: ctrl,
+              // 오늘 근처부터 보이게
+              itemCount: p.schedule.length,
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              itemBuilder: (_, d) {
+                final day = p.schedule[d];
+                final done = day.isNotEmpty && day.every(p.isDone);
+                final some = day.any(p.isDone);
+                final isToday = d == p.dayIndex;
+                final date = p.start.add(Duration(days: d));
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: day.isEmpty
+                      ? null
+                      : () => onOpen(day.firstWhere((c) => !p.isDone(c), orElse: () => day.first)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: isToday ? _gold.withValues(alpha: 0.1) : null,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(children: [
+                      Icon(
+                        done
+                            ? Icons.check_circle_rounded
+                            : some
+                                ? Icons.timelapse_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                        size: 20,
+                        color: done || some ? _gold : sub.withValues(alpha: 0.6),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 74,
+                        child: Text('${d + 1}일 · ${date.month}/${date.day}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: isToday ? _gold : sub,
+                                fontWeight: isToday ? FontWeight.w800 : FontWeight.w500)),
+                      ),
+                      Expanded(
+                        child: Text(_range(day),
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                color: done ? sub : text,
+                                decoration: done ? TextDecoration.lineThrough : null)),
+                      ),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _QuestTile extends StatelessWidget {
   final TrackerQuest quest;
   final bool completed;
   final bool isDark;
-  const _QuestTile({
-    required this.quest,
-    required this.completed,
-    required this.isDark,
-  });
+  const _QuestTile({required this.quest, required this.completed, required this.isDark});
 
   @override
   Widget build(BuildContext context) {
-    const gold = Color(0xFFC9A84C);
     final cardBg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
     final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: completed ? gold.withOpacity(0.1) : cardBg,
+        color: completed ? _gold.withValues(alpha: 0.1) : cardBg,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(children: [
@@ -722,55 +1065,18 @@ class _QuestTile extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: completed ? sub : text,
-                  decoration: completed
-                      ? TextDecoration.lineThrough
-                      : null)),
+                  decoration: completed ? TextDecoration.lineThrough : null)),
         ),
         Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
-            color: completed
-                ? gold.withOpacity(0.18)
-                : gold.withOpacity(0.12),
+            color: _gold.withValues(alpha: completed ? 0.18 : 0.12),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Text(
-            completed ? '✓ 완료' : '+${quest.expReward}',
-            style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: gold),
-          ),
+          child: Text(completed ? '✓ 달성' : '+${quest.expReward}',
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _gold)),
         ),
       ]),
     );
   }
-}
-
-// ── 유틸 ────────────────────────────────────────────────────
-String _isoDate(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-int _calcStreak(List<DateTime> dates) {
-  if (dates.isEmpty) return 0;
-  final todayStr = _isoDate(DateTime.now());
-  final yesterdayStr =
-      _isoDate(DateTime.now().subtract(const Duration(days: 1)));
-  final setStrs = dates.map(_isoDate).toSet();
-  // 오늘 또는 어제부터 역으로 연속 카운트
-  DateTime cursor;
-  if (setStrs.contains(todayStr)) {
-    cursor = DateTime.now();
-  } else if (setStrs.contains(yesterdayStr)) {
-    cursor = DateTime.now().subtract(const Duration(days: 1));
-  } else {
-    return 0;
-  }
-  int streak = 0;
-  while (setStrs.contains(_isoDate(cursor))) {
-    streak++;
-    cursor = cursor.subtract(const Duration(days: 1));
-  }
-  return streak;
 }

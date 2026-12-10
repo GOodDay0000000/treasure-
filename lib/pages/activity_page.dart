@@ -8,6 +8,7 @@ import 'verse_memo_page.dart';
 import 'dictionary_page.dart';
 import 'my_page.dart';
 import 'bible_tracker_page.dart';
+import 'kids_bible_page.dart';
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key});
@@ -150,12 +151,23 @@ class _ActivityPageState extends State<ActivityPage> {
                   icon: Icons.track_changes_rounded,
                   iconColor: const Color(0xFF00BCD4),
                   title: '바이블 트래커',
-                  subtitle: '읽기 플랜 · 스트릭 · 퀘스트',
+                  subtitle: '읽기 플랜 · 연속 읽기 · 달력 · 퀘스트',
+                  isDark: isDark,
+                  divColor: div,
+                  showDivider: true,
+                  badge: null,
+                  onTap: () => _push(const BibleTrackerPage()),
+                ),
+                _ToolTile(
+                  icon: Icons.child_care_rounded,
+                  iconColor: const Color(0xFFF4A64C),
+                  title: '어린이 성경',
+                  subtitle: '성경 이야기 48편 · 들려주기 · 외울 말씀',
                   isDark: isDark,
                   divColor: div,
                   showDivider: false,
                   badge: null,
-                  onTap: () => _push(const BibleTrackerPage()),
+                  onTap: () => _push(const KidsBiblePage()),
                 ),
               ],
             ),

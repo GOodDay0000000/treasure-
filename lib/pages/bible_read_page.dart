@@ -32,6 +32,8 @@ import '../services/paragraph_service.dart';
 import '../services/page_ink_service.dart';
 import 'sheets/page_ink.dart';
 import 'sheets/paper_background.dart';
+import 'sheets/audio_player_bar.dart';
+import '../services/audio_bible_service.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
@@ -150,6 +152,16 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── 책갈피 (가름끈 세 가닥) ─────────────────────────────────
   List<ReadingSpot?> _ribbons = List.filled(RibbonService.ribbons.length, null);
 
+  // ── 음성 성경 (기기 음성으로 읽어 주기) ──────────────────────
+  final AudioBible _audio = AudioBible.instance;
+  int _audioShown = 0;                     // 마지막으로 따라간 절
+  DateTime _lastUserScroll = DateTime(2000);
+  int get _audioVerse => _audio.active &&
+          _audio.bookKey == widget.bookKey &&
+          _audio.chapter == _currentChapter
+      ? _audio.verse
+      : 0;
+
   // ── 하이라이트 절 만료 여부 ──────────────────────────────────
   bool _highlightExpired = false;
 
@@ -174,6 +186,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     ).animate(CurvedAnimation(parent: _barController, curve: Curves.easeOut));
 
     if (!widget.keepHistory) ReadingHistory.clear();
+    _audio.addListener(_onAudio);
     ParagraphService.load().then((_) {
       if (mounted) setState(() {});
       _refreshRangeSoon();
@@ -187,6 +200,9 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   @override
   void dispose() {
+    _audio.removeListener(_onAudio);
+    _audio.onChapterEnd = null;
+    _audio.stop();
     _pageController.dispose();
     _barController.dispose();
     _scrollController.dispose();
@@ -256,9 +272,86 @@ class _BibleReadPageState extends State<BibleReadPage>
     setState(() => _ink = strokes);
   }
 
+  // ── 음성 성경 ──────────────────────────────────────────────
+  void _onAudio() {
+    if (!mounted) return;
+    setState(() {});
+    final v = _audioVerse;
+    if (v > 0 && v != _audioShown) {
+      _audioShown = v;
+      // 손으로 스크롤한 지 얼마 안 됐으면 따라가지 않는다
+      if (DateTime.now().difference(_lastUserScroll).inSeconds >= 4) _scrollToVerse(v);
+    }
+  }
+
+  Future<void> _startAudio() async {
+    if (verses.isEmpty) return;
+    if (_inkMode) _toggleInkMode();
+    final sel = _prunedSelection().toList()..sort();
+    _updateTopVerse();
+    final from = sel.isNotEmpty ? sel.first : _topVerse;
+    _clearSelection();
+    _audio.onChapterEnd = _audioChapterEnd;
+    _audioShown = 0;
+    _lastUserScroll = DateTime(2000);
+    await _audio.start(
+      version: widget.version,
+      bookKey: widget.bookKey,
+      bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
+      chapter: _currentChapter,
+      verses: verses,
+      fromVerse: from,
+    );
+  }
+
+  bool _audioAdvancing = false;
+
+  // 장 끝 → 다음 장으로 넘기고 이어서 읽기
+  Future<bool> _audioChapterEnd(int chapter) async {
+    if (!mounted || chapter >= widget.totalChapters) {
+      if (mounted) _snack('${BibleBookNames.get(widget.bookKey, AppLocale.current)} 끝까지 읽었어요');
+      return false;
+    }
+    final next = chapter + 1;
+    final vs = await _fetchChapter(next);
+    if (!mounted) return false;
+    _audioAdvancing = true;
+    _pageController.jumpToPage(next - 1);
+    _pendingChapter = next;
+    _commitPageChange();
+    _audioAdvancing = false;
+    _lastUserScroll = DateTime(2000);
+    await _audio.start(
+      version: widget.version,
+      bookKey: widget.bookKey,
+      bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
+      chapter: next,
+      verses: vs,
+    );
+    return true;
+  }
+
+  // 손으로 다른 장으로 넘기면: 읽는 중이면 그 장 처음부터, 멈춰 있으면 플레이어를 닫는다
+  void _audioFollowPage(int chapter) {
+    if (_audioAdvancing || !_audio.active) return;
+    if (!_audio.playing) {
+      _audio.stop();
+      return;
+    }
+    _fetchChapter(chapter).then((vs) {
+      if (!mounted || chapter != _currentChapter) return;
+      _audio.start(
+        version: widget.version,
+        bookKey: widget.bookKey,
+        bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
+        chapter: chapter,
+        verses: vs,
+      );
+    });
+  }
+
   // ── 본문 필기 ──────────────────────────────────────────────
-  void _toggleInkMode() {
-    setState(() {
+  void _toggleInkMode() {    setState(() {
       _inkMode = !_inkMode;
       _inkUndo.clear();
       if (_inkMode) _selectedVerses = {};
@@ -527,6 +620,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     _loadBibleText(newChapter);
     _loadChapterData(newChapter);
     _saveLastRead();
+    _audioFollowPage(newChapter);
   }
 
   // ── 절 선택 (토글) ─────────────────────────────────────────
@@ -574,6 +668,9 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 스크롤 시 하단 바 숨김 ─────────────────────────────────
   void _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollStartNotification && notification.dragDetails != null) {
+      _lastUserScroll = DateTime.now();
+    }
     // PageView 자신의 넘김이 멈춤 → 장 전환 반영
     if (notification is ScrollEndNotification &&
         notification.depth == 0 &&
@@ -1096,6 +1193,9 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── ⋯ 메뉴 핸들러 ──────────────────────────────────────────
   void _onMenuSelected(_ReadMenuAction action) {
     switch (action) {
+      case _ReadMenuAction.listen:
+        _startAudio();
+        break;
       case _ReadMenuAction.meditation:
         _openMeditation();
         break;
@@ -1338,6 +1438,14 @@ class _BibleReadPageState extends State<BibleReadPage>
             onSelected: _onMenuSelected,
             itemBuilder: (_) => [
               PopupMenuItem<_ReadMenuAction>(
+                value: _ReadMenuAction.listen,
+                child: Row(children: const [
+                  Icon(Icons.headphones_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('들려주기 (음성 성경)'),
+                ]),
+              ),
+              PopupMenuItem<_ReadMenuAction>(
                 value: _ReadMenuAction.verseMemos,
                 child: Row(children: const [
                   Icon(Icons.edit_note_rounded, size: 18),
@@ -1488,8 +1596,20 @@ class _BibleReadPageState extends State<BibleReadPage>
               ),
             ),
 
+          // ── 음성 성경 플레이어 ───────────────────────────
+          if (_audio.active && _prunedSelection().isEmpty && !_inkMode)
+            Positioned(
+              left: 0, right: 0, bottom: 0,
+              child: AudioPlayerBar(
+                audio: _audio,
+                isDark: isDark,
+                label: '${_audio.chapter}:${_audio.verse}',
+                book: BibleBookNames.get(widget.bookKey, AppLocale.current),
+              ),
+            ),
+
           // ── 하단 고정 버튼 (스크롤 시 숨김) ─────────────
-          if (_prunedSelection().isEmpty && !_inkMode)
+          if (_prunedSelection().isEmpty && !_inkMode && !_audio.active)
             Positioned(
               left: 0, right: 0, bottom: 0,
               child: AnimatedSlide(
@@ -1610,9 +1730,10 @@ class _BibleReadPageState extends State<BibleReadPage>
       final isBookmarked = interactive && _bookmarksByVerse.containsKey(n);
       final hasMemo      = interactive && _memoVerseNumbers.contains(n);
       final isTarget     = interactive &&
-          !_highlightExpired &&
-          widget.highlightVerse == n &&
-          widget.chapter == chapter;
+          ((!_highlightExpired &&
+                  widget.highlightVerse == n &&
+                  widget.chapter == chapter) ||
+              _audioVerse == n);
       final ribbonColors = !interactive
           ? const <Color>[]
           : [
@@ -1878,9 +1999,10 @@ extension _VerseLinesView on _BibleReadPageState {
                   RibbonService.ribbons[r].color,
             ];
       final isTarget = interactive &&
-          !_highlightExpired &&
-          widget.highlightVerse == verseNum &&
-          widget.chapter == chapter;
+          ((!_highlightExpired &&
+                  widget.highlightVerse == verseNum &&
+                  widget.chapter == chapter) ||
+              _audioVerse == verseNum);
       final showCommentary =
           interactive && _showCommentaryMarks && _commentaryVerses.contains(verseNum);
 
@@ -2680,6 +2802,7 @@ class _VerseMemoSheetState extends State<_VerseMemoSheet> {
 
 // ── ⋯ AppBar 메뉴 액션 ────────────────────────────────────────
 enum _ReadMenuAction {
+  listen,
   verseMemos,
   marginNotes,
   meditation,

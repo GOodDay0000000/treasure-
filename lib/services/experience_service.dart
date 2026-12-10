@@ -5,6 +5,7 @@
 // - 등급: 🛶 돗단배 → ⛵ 범선 → 🚤 쾌속선 → 🛥️ 요트 → 🚢 방주
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'reading_log_service.dart';
 
 class VoyagerGrade {
   final String key;       // 저장 키
@@ -79,6 +80,8 @@ class ExperienceService {
 
   /// 장 완독 체크 — 처음 읽은 장이면 +10 지급하고 true 반환
   static Future<bool> markChapterRead(String bookKey, int chapter) async {
+    // 날짜별 읽기 기록은 매번 (트래커 연속 읽기·플랜 진행)
+    await ReadingLogService.log(bookKey, chapter);
     final prefs = await SharedPreferences.getInstance();
     final key = '$bookKey:$chapter';
     final set = (prefs.getStringList(_kReadChSet) ?? <String>[]).toSet();

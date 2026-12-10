@@ -10,6 +10,7 @@ import 'bible_read_page.dart';
 import 'search_page.dart';
 import 'verse_memo_page.dart';
 import 'bible_tracker_page.dart';
+import 'kids_bible_page.dart';
 import 'my_page.dart';
 import 'dictionary_page.dart';
 import '../models/verse_ref.dart';
@@ -228,6 +229,10 @@ class _BookSelectPageState extends State<BookSelectPage> {
       case 'tracker':
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const BibleTrackerPage()));
+        break;
+      case 'kids':
+        Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const KidsBiblePage()));
         break;
       case 'mypage':
         Navigator.push(context,
@@ -894,6 +899,7 @@ class _QuickActions extends StatelessWidget {
     'memo':       {'label': '말씀메모', 'icon': Icons.edit_note_rounded,        'available': true},
     'dictionary': {'label': '원어사전', 'icon': Icons.chrome_reader_mode_rounded, 'available': true},
     'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': true},
+    'kids':       {'label': '어린이',  'icon': Icons.child_care_rounded,        'available': true},
     'mypage':     {'label': '마이',   'icon': Icons.person_rounded,             'available': true},
   };
 

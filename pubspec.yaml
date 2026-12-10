@@ -44,6 +44,7 @@ dependencies:
   path: ^1.9.0
   google_fonts: ^6.2.1
   photo_view: ^0.15.0
+  flutter_tts: ^4.2.5
 
 
 
@@ -321,6 +322,7 @@ flutter:
     - assets/data/bible_dictionary_ko.json
     - assets/data/bible_names_ko.json
     - assets/data/paragraphs.json
+    - assets/data/kids_bible.json
     - assets/data/commentary/index.json
     - assets/data/commentary/genesis/
     - assets/data/commentary/exodus/
