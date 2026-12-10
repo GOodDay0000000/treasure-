@@ -545,7 +545,11 @@ class CommentaryLegend extends StatelessWidget {
           decoration: const BoxDecoration(color: _commentaryGold, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(count == 0 ? '이 책은 아직 주석이 없어요' : '주석 있는 장 $count / $total',
+        Text(count == 0
+                ? '이 책은 아직 주석이 없어요'
+                : count >= total
+                    ? '모든 장에 주석이 있어요'
+                    : '주석 있는 장 $count / $total',
             style: const TextStyle(fontSize: 12, color: sub)),
         const Spacer(),
         if (readCount > 0) ...[

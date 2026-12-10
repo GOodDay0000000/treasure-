@@ -242,9 +242,10 @@ class _BookSelectPageState extends State<BookSelectPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _BookPickerSheet(
+      builder: (_) => BiblePickerSheet(
         version: _version,
         recentKey: _bookKey,
+        recentChapter: _chapter,
         onSelect: (bookKey, bookName, chapter, {int? verse}) {
           Navigator.pop(context);
           _openReading(
@@ -990,23 +991,31 @@ class _QBtn extends StatelessWidget {
   }
 }
 
-// ── 책 선택 Bottom Sheet ───────────────────────────────────────
-class _BookPickerSheet extends StatefulWidget {
+// ── 성경 전체 보기 (권 › 장 › 절) ─────────────────────────────
+// 홈 '전체 보기' 카드와 본문 하단 '성경 전체'가 함께 쓰는 고르기 시트.
+class BiblePickerSheet extends StatefulWidget {
   final String version;
+  /// 최근(지금) 읽는 권·장 — 권 목록 '이어 읽기'와 장 격자 '읽던 곳' 표시.
   final String recentKey;
+  final int? recentChapter;
+  /// true면 처음부터 절까지 고른다 (본문 화면에서 열 때).
+  final bool startWithVerses;
   final void Function(String, String, int, {int? verse}) onSelect;
 
-  const _BookPickerSheet({
+  const BiblePickerSheet({
+    super.key,
     required this.version,
     required this.recentKey,
+    this.recentChapter,
+    this.startWithVerses = false,
     required this.onSelect,
   });
 
   @override
-  State<_BookPickerSheet> createState() => _BookPickerSheetState();
+  State<BiblePickerSheet> createState() => _BiblePickerSheetState();
 }
 
-class _BookPickerSheetState extends State<_BookPickerSheet>
+class _BiblePickerSheetState extends State<BiblePickerSheet>
     // TabController 재생성을 위해 여러 ticker 허용 mixin 사용
     // (이전 controller는 addPostFrameCallback에서 dispose → ticker 누수 방지)
     with TickerProviderStateMixin {
@@ -1014,7 +1023,7 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
   Map<String, dynamic>?   _selectedBook;
   int?                    _selectedChapter;
   int                     _verseCount   = 0;
-  bool                    _showVerseTab = false;
+  late bool               _showVerseTab = widget.startWithVerses;
 
   @override
   void initState() {
@@ -1063,14 +1072,17 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
 
   Future<void> _selectChapter(int chapter) async {
     setState(() => _selectedChapter = chapter);
+    if (!_showVerseTab) {
+      widget.onSelect(_selectedBook!['key'], _selectedBook!['name'], chapter);
+      return;
+    }
     try {
       final path = 'assets/bible/${widget.version}/${_selectedBook!['key']}/$chapter.json';
       final raw  = await rootBundle.loadString(path);
       final list = json.decode(raw) as List;
+      if (!mounted) return;
       setState(() => _verseCount = list.length);
-      if (_showVerseTab) _tab.animateTo(2);
-      else widget.onSelect(
-          _selectedBook!['key'], _selectedBook!['name'], chapter);
+      _tab.animateTo(2);
     } catch (_) {
       widget.onSelect(
           _selectedBook!['key'], _selectedBook!['name'], chapter);
@@ -1081,15 +1093,38 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
       _selectedBook!['key'], _selectedBook!['name'],
       _selectedChapter!, verse: verse);
 
+  // 권 목록의 '이어 읽기' — 읽던 장으로 바로 연다
+  void _resume() {
+    final book = [...BookSelectPage.oldTestament, ...BookSelectPage.newTestament]
+        .where((b) => b['key'] == widget.recentKey)
+        .firstOrNull;
+    if (book == null) return;
+    widget.onSelect(book['key'], book['name'], widget.recentChapter ?? 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark  = Theme.of(context).brightness == Brightness.dark;
     final bg      = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC);
     final primary = Theme.of(context).colorScheme.primary;
-    final sub     = const Color(0xFF8E8E93);
+    final text    = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    const sub     = Color(0xFF8E8E93);
+    final book    = _selectedBook;
+    final bookName = book == null
+        ? null
+        : BibleBookNames.get(book['key'] as String, AppLocale.current);
+
+    // 탭 이름이 고른 것으로 바뀐다: 권 › 창세기 › 28장
+    // 색은 TabBar가 정한다 (보고 있는 탭 = primary)
+    Widget tabLabel(String label, bool chosen) => Text(label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+            fontSize: 15,
+            fontWeight: chosen ? FontWeight.w700 : FontWeight.w500));
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.85,
+      initialChildSize: 0.88,
       maxChildSize:     0.95,
       minChildSize:     0.5,
       builder: (_, ctrl) => Container(
@@ -1100,67 +1135,68 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
         ),
         child: Column(
           children: [
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Container(
               width: 40, height: 4,
               decoration: BoxDecoration(
-                  color: sub.withOpacity(0.4),
+                  color: sub.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(2)),
             ),
-            const SizedBox(height: 4),
-            // 탭바 + 절 토글
-            Row(
-              children: [
-                Expanded(
-                  child: TabBar(
-                    controller: _tab,
-                    indicatorColor: primary,
-                    labelColor: primary,
-                    unselectedLabelColor: sub,
-                    tabs: [
-                      const Tab(text: '권'),
-                      Tab(child: Text('장',
-                          style: TextStyle(
-                              color: _selectedBook != null
-                                  ? primary : sub))),
-                      if (_showVerseTab)
-                        Tab(child: Text('절',
-                            style: TextStyle(
-                                color: _selectedChapter != null
-                                    ? primary : sub))),
-                    ],
-                  ),
-                ),
-                GestureDetector(
+            // 제목 + 절까지 고르기
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 2),
+              child: Row(children: [
+                Text('성경 전체',
+                    style: TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w800, color: text)),
+                const Spacer(),
+                InkWell(
+                  borderRadius: BorderRadius.circular(20),
                   onTap: _toggleVerseTab,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 6),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: _showVerseTab
-                          ? primary.withOpacity(0.12)
+                          ? primary.withValues(alpha: 0.12)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                          color: _showVerseTab
+                              ? primary.withValues(alpha: 0.5)
+                              : sub.withValues(alpha: 0.4)),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.format_list_numbered_rounded,
-                            size: 14,
-                            color: _showVerseTab ? primary : sub),
-                        const SizedBox(width: 3),
-                        Text('절',
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: _showVerseTab ? primary : sub,
-                                fontWeight: _showVerseTab
-                                    ? FontWeight.w600
-                                    : FontWeight.normal)),
-                      ],
-                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(
+                          _showVerseTab
+                              ? Icons.check_rounded
+                              : Icons.format_list_numbered_rounded,
+                          size: 15,
+                          color: _showVerseTab ? primary : sub),
+                      const SizedBox(width: 4),
+                      Text('절까지 고르기',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: _showVerseTab ? primary : sub)),
+                    ]),
                   ),
                 ),
+              ]),
+            ),
+            TabBar(
+              controller: _tab,
+              indicatorColor: primary,
+              labelColor: primary,
+              unselectedLabelColor: sub,
+              dividerColor: sub.withValues(alpha: 0.2),
+              tabs: [
+                Tab(child: tabLabel('권', false)),
+                Tab(child: tabLabel(bookName ?? '장', book != null)),
+                if (_showVerseTab)
+                  Tab(child: tabLabel(
+                      _selectedChapter != null ? '$_selectedChapter장' : '절',
+                      _selectedChapter != null)),
               ],
             ),
             Expanded(
@@ -1172,12 +1208,18 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
                       isDark: isDark,
                       selectedKey: _selectedBook?['key'],
                       recentKey: widget.recentKey,
+                      recentChapter: widget.recentChapter,
+                      onResume: _resume,
                       onSelect: _selectBook),
-                  _selectedBook != null
+                  book != null
                       ? _ChapterTabWidget(
                           isDark: isDark,
-                          book: _selectedBook!,
+                          book: book,
+                          bookName: bookName!,
                           selectedChapter: _selectedChapter,
+                          recentChapter: book['key'] == widget.recentKey
+                              ? widget.recentChapter
+                              : null,
                           onSelect: _selectChapter)
                       : _EmptyHintWidget(
                           icon: Icons.auto_stories_rounded,
@@ -1187,6 +1229,7 @@ class _BookPickerSheetState extends State<_BookPickerSheet>
                     _selectedChapter != null && _verseCount > 0
                         ? _VerseTabWidget(
                             isDark: isDark,
+                            title: '$bookName $_selectedChapter장',
                             verseCount: _verseCount,
                             onSelect: _selectVerse)
                         : _EmptyHintWidget(
@@ -1208,9 +1251,12 @@ class _BookTabWidget extends StatefulWidget {
   final bool isDark;
   final String? selectedKey;
   final String? recentKey;
+  final int? recentChapter;
+  final VoidCallback onResume;
   final ValueChanged<Map<String, dynamic>> onSelect;
   const _BookTabWidget({required this.isDark, required this.selectedKey,
-      required this.recentKey, required this.onSelect});
+      required this.recentKey, required this.recentChapter,
+      required this.onResume, required this.onSelect});
 
   @override
   State<_BookTabWidget> createState() => _BookTabWidgetState();
@@ -1316,21 +1362,36 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
       if (recent != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: InkWell(
+          // 이어 읽기: 누르면 읽던 장으로 바로 / 오른쪽 '장 고르기'는 그 권의 장 격자로
+          child: Material(
+            color: primary.withValues(alpha: isDark ? 0.16 : 0.07),
             borderRadius: BorderRadius.circular(12),
-            onTap: () => _select(recent),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(children: [
-                Icon(Icons.history_rounded, size: 20, color: primary),
-                const SizedBox(width: 8),
-                const Text('최근 읽은 권', style: TextStyle(fontSize: 15, color: sub)),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_nameOf(recent),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16,
-                        fontWeight: FontWeight.w600, color: primary))),
-              ]),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: widget.onResume,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                child: Row(children: [
+                  Icon(Icons.play_circle_fill_rounded, size: 22, color: primary),
+                  const SizedBox(width: 10),
+                  const Text('이어 읽기', style: TextStyle(fontSize: 14, color: sub)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                      widget.recentChapter != null
+                          ? '${_nameOf(recent)} ${widget.recentChapter}장'
+                          : _nameOf(recent),
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16,
+                          fontWeight: FontWeight.w700, color: primary))),
+                  TextButton(
+                    onPressed: () => _select(recent),
+                    style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: sub),
+                    child: const Text('장 고르기', style: TextStyle(fontSize: 13)),
+                  ),
+                ]),
+              ),
             ),
           ),
         ),
@@ -1553,54 +1614,66 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
   }
 }
 
-// ── 장 그리드 ──────────────────────────────────────────────────
+// ── 장 격자 ──────────────────────────────────────────────────
 class _ChapterTabWidget extends StatelessWidget {
   final bool isDark;
   final Map<String, dynamic> book;
+  final String bookName;
   final int? selectedChapter;
+  final int? recentChapter;   // 이 권에서 읽던 장
   final ValueChanged<int> onSelect;
   const _ChapterTabWidget({required this.isDark, required this.book,
-      required this.selectedChapter, required this.onSelect});
+      required this.bookName, required this.selectedChapter,
+      required this.recentChapter, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
     final chapters = book['chapters'] as int;
-    final cellBg   = isDark ? const Color(0xFF1A1A2E) : Colors.white;
-    final border   = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
     final primary  = Theme.of(context).colorScheme.primary;
+    final text     = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     return FutureBuilder(
       future: loadChapterMarks(),
       builder: (_, snap) {
         final withCommentary = snap.data?.commentary[book['key']] ?? const <int>{};
+        // 모든 장에 주석이 있으면 점은 소음일 뿐 — 안내 줄에만 쓴다
+        final allCommentary = withCommentary.length >= chapters;
         final read = snap.data == null
             ? const <int>{}
             : readChaptersOf(snap.data!.read, book['key'] as String);
         return Column(children: [
+          _GridTitle(
+            title: bookName,
+            trailing: '$chapters장',
+            text: text,
+          ),
           CommentaryLegend(
               count: withCommentary.length, total: chapters, readCount: read.length),
           Expanded(
             child: GridView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 5, childAspectRatio: 1.0),
+                  crossAxisCount: 5,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.0),
               itemCount: chapters,
               itemBuilder: (_, i) {
-                final ch  = i + 1;
-                final sel = ch == selectedChapter;
-                return GestureDetector(
+                final ch = i + 1;
+                return _GridCell(
+                  isDark: isDark,
+                  selected: ch == selectedChapter,
+                  current: ch == recentChapter,
+                  read: read.contains(ch),
                   onTap: () => onSelect(ch),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: sel ? primary.withOpacity(0.08) : cellBg,
-                      border: Border.all(color: border, width: 0.5),
-                    ),
-                    child: ChapterCellLabel(
-                      chapter: ch,
-                      fontSize: 18,
-                      hasCommentary: withCommentary.contains(ch),
-                      read: read.contains(ch),
-                      color: sel ? primary : (isDark ? Colors.white : Colors.black),
-                      bold: sel,
-                    ),
+                  child: ChapterCellLabel(
+                    chapter: ch,
+                    fontSize: 18,
+                    hasCommentary: !allCommentary && withCommentary.contains(ch),
+                    read: read.contains(ch),
+                    color: ch == selectedChapter
+                        ? (isDark ? const Color(0xFF0D1B2A) : Colors.white)
+                        : (ch == recentChapter ? primary : text),
+                    bold: ch == selectedChapter || ch == recentChapter,
                   ),
                 );
               },
@@ -1612,48 +1685,108 @@ class _ChapterTabWidget extends StatelessWidget {
   }
 }
 
-// ── 절 그리드 ──────────────────────────────────────────────────
+// ── 절 격자 ──────────────────────────────────────────────────
 class _VerseTabWidget extends StatelessWidget {
   final bool isDark;
+  final String title;
   final int verseCount;
   final ValueChanged<int> onSelect;
-  const _VerseTabWidget({required this.isDark, required this.verseCount,
-      required this.onSelect});
+  const _VerseTabWidget({required this.isDark, required this.title,
+      required this.verseCount, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    final cellBg = isDark ? const Color(0xFF1A1A2E) : Colors.white;
-    final border = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
-    final sub    = const Color(0xFF8E8E93);
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     return Column(children: [
-      Padding(
-        padding: const EdgeInsets.all(12),
-        child: Text('절을 선택하면 해당 위치로 바로 이동해요',
-            style: TextStyle(fontSize: 12, color: sub)),
+      _GridTitle(title: title, trailing: '$verseCount절', text: text),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text('절을 누르면 그 자리로 바로 열려요',
+              style: TextStyle(fontSize: 12, color: Color(0xFF8E8E93))),
+        ),
       ),
       Expanded(
         child: GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 5, childAspectRatio: 1.0),
+              crossAxisCount: 6,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.0),
           itemCount: verseCount,
           itemBuilder: (_, i) {
             final v = i + 1;
-            return GestureDetector(
+            return _GridCell(
+              isDark: isDark,
               onTap: () => onSelect(v),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: cellBg,
-                  border: Border.all(color: border, width: 0.5),
-                ),
-                child: Center(child: Text('$v', style: TextStyle(
-                    fontSize: 18,
-                    color: isDark ? Colors.white : Colors.black))),
-              ),
+              child: Center(child: Text('$v',
+                  style: TextStyle(fontSize: 16, color: text))),
             );
           },
         ),
       ),
     ]);
+  }
+}
+
+/// 격자 위 제목 줄: "창세기            50장"
+class _GridTitle extends StatelessWidget {
+  final String title, trailing;
+  final Color text;
+  const _GridTitle({required this.title, required this.trailing, required this.text});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+        child: Row(children: [
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w800, color: text)),
+          ),
+          Text(trailing,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF8E8E93))),
+        ]),
+      );
+}
+
+/// 장·절 칸 — 둥근 카드. 고른 칸은 채움, 읽던 칸은 테두리, 읽은 칸은 옅은 바탕.
+class _GridCell extends StatelessWidget {
+  final bool isDark;
+  final bool selected, current, read;
+  final VoidCallback onTap;
+  final Widget child;
+  const _GridCell({required this.isDark, required this.onTap, required this.child,
+      this.selected = false, this.current = false, this.read = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final cardBg  = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final border  = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
+    final readBg  = isDark ? const Color(0xFF1E3330) : const Color(0xFFF1F7F2);
+    return Material(
+      color: selected ? primary : (read ? readBg : cardBg),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected || current ? primary : border,
+              width: current && !selected ? 1.6 : 0.6,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
   }
 }
 
