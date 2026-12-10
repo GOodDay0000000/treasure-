@@ -1028,7 +1028,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                 ]),
                 section('건너뛰고 돌아오기', [
                   bullet('🔖 책갈피: 하단 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
-                  bullet('← 뒤로: 참조·성경 전체·책갈피로 건너뛰면 왼쪽 아래에 이전 자리 버튼이 생겨요'),
+                  bullet('← 뒤로: 참조·성경 전체·책갈피로 건너뛰면 왼쪽 아래에 이전 자리 버튼이 생겨요 (폰의 뒤로 버튼도 같아요)'),
                 ]),
                 section('복사하는 법', [
                   bullet('일반 모드: 절을 탭해서 선택 → 하단 바에서 복사'),
@@ -1067,7 +1067,14 @@ class _BibleReadPageState extends State<BibleReadPage>
     final bgColor   = isDark ? const Color(0xFF1A2535) : const Color(0xFFFFF8F0);
     final primary   = Theme.of(context).colorScheme.primary;
 
-    return Scaffold(
+    // 폰의 뒤로 버튼(시스템 뒤로): 건너뛰기 기록이 있으면 먼저 그 자리로,
+    // 없으면 평소처럼 화면을 닫는다. 위쪽 ← 버튼은 늘 홈으로 나간다.
+    return PopScope(
+      canPop: ReadingHistory.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _goBack();
+      },
+      child: Scaffold(
       key: _scaffoldKey,
       backgroundColor: bgColor,
       endDrawerEnableOpenDragGesture: true,
@@ -1089,6 +1096,12 @@ class _BibleReadPageState extends State<BibleReadPage>
             ),
       appBar: AppBar(
         backgroundColor: bgColor,
+        leading: IconButton(
+          tooltip: '닫기',
+          icon: const Icon(Icons.arrow_back_rounded),
+          // maybePop이 아니라 pop — 뒤로 가기 기록과 상관없이 본문을 닫는다
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text('${BibleBookNames.get(widget.bookKey, AppLocale.current)} ${AppLocale.s.chapter(_currentChapter)}',
             style: const TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
@@ -1297,7 +1310,7 @@ class _BibleReadPageState extends State<BibleReadPage>
             ),
         ],
       ),
-    );
+    ));
   }
 
   // ── 이웃 페이지 렌더 (스와이프 중 미리보기) ─────────────────
