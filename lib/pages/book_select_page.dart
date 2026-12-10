@@ -995,7 +995,7 @@ class _QBtn extends StatelessWidget {
 // 홈 '전체 보기' 카드와 본문 하단 '성경 전체'가 함께 쓰는 고르기 시트.
 class BiblePickerSheet extends StatefulWidget {
   final String version;
-  /// 최근(지금) 읽는 권·장 — 권 목록 '이어 읽기'와 장 격자 '읽던 곳' 표시.
+  /// 최근(지금) 읽는 권·장 — 처음 보일 구약/신약과 장 격자 '읽던 곳' 표시.
   final String recentKey;
   final int? recentChapter;
   /// true면 처음부터 절까지 고른다 (본문 화면에서 열 때).
@@ -1092,15 +1092,6 @@ class _BiblePickerSheetState extends State<BiblePickerSheet>
   void _selectVerse(int verse) => widget.onSelect(
       _selectedBook!['key'], _selectedBook!['name'],
       _selectedChapter!, verse: verse);
-
-  // 권 목록의 '이어 읽기' — 읽던 장으로 바로 연다
-  void _resume() {
-    final book = [...BookSelectPage.oldTestament, ...BookSelectPage.newTestament]
-        .where((b) => b['key'] == widget.recentKey)
-        .firstOrNull;
-    if (book == null) return;
-    widget.onSelect(book['key'], book['name'], widget.recentChapter ?? 1);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1208,8 +1199,6 @@ class _BiblePickerSheetState extends State<BiblePickerSheet>
                       isDark: isDark,
                       selectedKey: _selectedBook?['key'],
                       recentKey: widget.recentKey,
-                      recentChapter: widget.recentChapter,
-                      onResume: _resume,
                       onSelect: _selectBook),
                   book != null
                       ? _ChapterTabWidget(
@@ -1251,12 +1240,9 @@ class _BookTabWidget extends StatefulWidget {
   final bool isDark;
   final String? selectedKey;
   final String? recentKey;
-  final int? recentChapter;
-  final VoidCallback onResume;
   final ValueChanged<Map<String, dynamic>> onSelect;
   const _BookTabWidget({required this.isDark, required this.selectedKey,
-      required this.recentKey, required this.recentChapter,
-      required this.onResume, required this.onSelect});
+      required this.recentKey, required this.onSelect});
 
   @override
   State<_BookTabWidget> createState() => _BookTabWidgetState();
@@ -1313,10 +1299,6 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
     final books = searching
         ? _allBooks.where((b) => _matches(b, q)).toList()
         : (_showNew ? BookSelectPage.newTestament : BookSelectPage.oldTestament);
-    final recent = searching
-        ? null
-        : _allBooks.where((b) => b['key'] == widget.recentKey).firstOrNull;
-
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -1358,42 +1340,6 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
             const SizedBox(width: 8),
             Expanded(child: _testamentButton('신약', _showNew, true, primary, cardBg, border, text)),
           ]),
-        ),
-      if (recent != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          // 이어 읽기: 누르면 읽던 장으로 바로 / 오른쪽 '장 고르기'는 그 권의 장 격자로
-          child: Material(
-            color: primary.withValues(alpha: isDark ? 0.16 : 0.07),
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: widget.onResume,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-                child: Row(children: [
-                  Icon(Icons.play_circle_fill_rounded, size: 22, color: primary),
-                  const SizedBox(width: 10),
-                  const Text('이어 읽기', style: TextStyle(fontSize: 14, color: sub)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(
-                      widget.recentChapter != null
-                          ? '${_nameOf(recent)} ${widget.recentChapter}장'
-                          : _nameOf(recent),
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16,
-                          fontWeight: FontWeight.w700, color: primary))),
-                  TextButton(
-                    onPressed: () => _select(recent),
-                    style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: sub),
-                    child: const Text('장 고르기', style: TextStyle(fontSize: 13)),
-                  ),
-                ]),
-              ),
-            ),
-          ),
         ),
       if (!searching) _thumbIndex(primary, cardBg, border, text),
       Expanded(

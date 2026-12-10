@@ -32,7 +32,7 @@ void main() {
   testWidgets('picking a book moves to its chapter grid', (tester) async {
     await _pumpPicker(tester);
     expect(find.text('성경 전체'), findsOneWidget);
-    expect(find.text('창세기 3장'), findsOneWidget); // 이어 읽기 줄
+    expect(find.text('이어 읽기'), findsNothing); // 기능을 줄이려고 뺌
 
     await tester.tap(find.text('출애굽기'));
     await tester.pumpAndSettle();
@@ -66,13 +66,5 @@ void main() {
     await tester.tap(find.text('7'));
     await tester.pumpAndSettle();
     expect((key, ch, verse), ('exodus', 2, 7));
-  });
-
-  testWidgets('이어 읽기 opens the last chapter directly', (tester) async {
-    String? key; int? ch;
-    await _pumpPicker(tester, onSelect: (k, c, v) { key = k; ch = c; });
-    await tester.tap(find.text('창세기 3장'));
-    await tester.pumpAndSettle();
-    expect((key, ch), ('genesis', 3));
   });
 }
