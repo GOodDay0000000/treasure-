@@ -37,10 +37,33 @@ class AudioPlayerBar extends StatelessWidget {
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
           child: ListenableBuilder(
             listenable: audio,
-            builder: (ctx, _) => ListView(shrinkWrap: true, children: [
-              const ListTile(
-                title: Text('목소리', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('누르면 그 목소리로 바로 들려줘요. ✨는 사람 목소리에 가까운 것'),
+            builder: (ctx, _) {
+              final recorded = AudioBible.recordedAvailable && audio.version == 'korv' && !audio.bookKey.startsWith('kids:');
+              final deviceOn = !recorded || audio.source == 'device';
+              return ListView(shrinkWrap: true, children: [
+              if (recorded) ...[
+                const ListTile(
+                  title: Text('AI 낭독', style: TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text('미리 녹음해 둔 자연스러운 목소리 (인터넷 필요)'),
+                ),
+                for (final e in AudioBible.recordedVoices.entries)
+                  ListTile(
+                    dense: true,
+                    leading: Icon(
+                      audio.source == e.key ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                      color: audio.source == e.key ? _gold : null,
+                    ),
+                    title: Text('✨ ${e.value}'),
+                    subtitle: Text(audio.source == e.key && audio.active && !audio.usingRecorded
+                        ? '이 장은 아직 녹음이 없어 기기 목소리로 읽어요'
+                        : 'Supertonic ${e.key}'),
+                    onTap: () => audio.chooseSource(e.key),
+                  ),
+                const Divider(),
+              ],
+              ListTile(
+                title: Text(recorded ? '기기 목소리' : '목소리', style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('누르면 그 목소리로 바로 들려줘요. ✨는 사람 목소리에 가까운 것'),
               ),
               FutureBuilder<List<Map<String, String>>>(
                 future: voicesFuture,
@@ -64,10 +87,10 @@ class AudioPlayerBar extends StatelessWidget {
                       ListTile(
                         dense: true,
                         leading: Icon(
-                          v['name'] == audio.voiceName
+                          deviceOn && v['name'] == audio.voiceName
                               ? Icons.radio_button_checked_rounded
                               : Icons.radio_button_off_rounded,
-                          color: v['name'] == audio.voiceName ? _gold : null,
+                          color: deviceOn && v['name'] == audio.voiceName ? _gold : null,
                         ),
                         title: Text(
                           '${AudioBible.voiceScore(v['name']!) >= 40 ? '✨ ' : ''}${_voiceLabel(v['name']!)}',
@@ -118,7 +141,8 @@ class AudioPlayerBar extends StatelessWidget {
                     ),
                 ]),
               ),
-            ]),
+            ]);
+            },
           ),
         ),
       ),

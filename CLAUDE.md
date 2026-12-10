@@ -165,6 +165,9 @@ assets/
   - 앞/다음 절, 빠르기 0.8~1.5 ('audio_rate'), 잠들기 타이머(15/30/60분·장 끝), 장 끝 → 다음 장 이어 읽기
   - 안드로이드 매니페스트 queries에 TTS_SERVICE 필요 (넣어 둠)
   - 목소리 고르기 (플레이어 ⚙): 기기 목소리 중 사람 목소리에 가까운 것(Natural·향상됨·Google·network)을 자동으로 먼저, 'audio_voice_{언어}'
+  - AI 낭독 (2026-12-10): Supertonic 3(Supertone, 모델 OpenRAIL-M) 목소리 M5(차분한 남성)·F1(여성)로 미리 만든 장별 mp3+절 시각 json
+    (tools/audio_bible/generate.py, 결과 D:\bible_new\audio_out, venv D:\bible_new\tts_env2). 빌드 때 --dart-define=AUDIO_BASE_URL=... 로 주소를 주면
+    개역한글 장은 녹음으로 재생(just_audio), 파일 없으면 기기 목소리. 'audio_source' = M5|F1|device. 올려 둘 곳(호스팅)은 아직 안 정함
 
 ### 바이블 트래커 (2026-12-10 강화, bible_tracker_page.dart)
 - 읽기 기록: 본문에서 장을 펼치면 날짜별로 자동 기록 (services/reading_log_service.dart 'reading_log')
