@@ -32,6 +32,8 @@ class KidsStory {
   final int memChapter, memVerse;
   final List<String> think;
   final String prayer;
+  /// 이야기 속 핵심 구절 (개역한글 그대로 보여 줌)
+  final List<(String book, int chapter, int verse)> keyVerses;
 
   KidsStory.fromJson(Map<String, dynamic> j)
       : id = j['id'],
@@ -49,13 +51,20 @@ class KidsStory {
         memChapter = j['memory']['chapter'],
         memVerse = j['memory']['verse'],
         think = (j['think'] as List).cast<String>(),
-        prayer = j['prayer'];
+        prayer = j['prayer'],
+        keyVerses = [
+          for (final v in (j['verses'] as List? ?? const []))
+            (v['book'] as String, v['chapter'] as int, v['verse'] as int),
+        ];
 
   String refLabel() {
     final name = BibleBookNames.get(book, AppLocale.current);
     if (chapter == chapterEnd) return '$name $chapter:$verse–$verseEnd';
     return '$name $chapter:$verse–$chapterEnd:$verseEnd';
   }
+
+  static String verseLabel((String, int, int) v) =>
+      '${BibleBookNames.get(v.$1, AppLocale.current)} ${v.$2}:${v.$3}';
 
   String memLabel() => '${BibleBookNames.get(memBook, AppLocale.current)} $memChapter:$memVerse';
 
@@ -338,6 +347,7 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
   final _scroll = ScrollController();
   final _paraKeys = <int, GlobalKey>{};
   String? _memText;
+  List<String?> _keyTexts = [];
   bool _read = false;
   double _fontSize = 20;
 
@@ -378,19 +388,30 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
   Future<void> _loadStory() async {
     final prefs = await SharedPreferences.getInstance();
     final read = (prefs.getStringList('kids_read') ?? <String>[]).contains(_s.id);
-    String? mem;
-    try {
-      final raw = await rootBundle
-          .loadString('assets/bible/$kDefaultVersion/${_s.memBook}/${_s.memChapter}.json');
-      final list = (jsonDecode(raw) as List).map((e) => e.toString()).toList();
-      if (_s.memVerse <= list.length) mem = list[_s.memVerse - 1].trim();
-    } catch (_) {}
+    final mem = await _verseText((_s.memBook, _s.memChapter, _s.memVerse));
+    final keys = [for (final v in _s.keyVerses) await _verseText(v)];
     if (!mounted) return;
     setState(() {
       _read = read;
       _memText = mem;
+      _keyTexts = keys;
       _fontSize = prefs.getDouble('kids_font_size') ?? 20;
     });
+  }
+
+  // 개역한글(기본 번역본) 본문에서 그 절을 그대로 읽어 온다
+  final Map<String, List<String>> _chapters = {};
+  Future<String?> _verseText((String, int, int) v) async {
+    try {
+      final key = '${v.$1}/${v.$2}';
+      final list = _chapters[key] ??= (jsonDecode(await rootBundle
+                  .loadString('assets/bible/$kDefaultVersion/$key.json')) as List)
+          .map((e) => e.toString())
+          .toList();
+      return v.$3 <= list.length ? list[v.$3 - 1].trim() : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _markRead() async {
@@ -411,6 +432,7 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
     setState(() {
       _index = i;
       _memText = null;
+      _keyTexts = [];
       _paraKeys.clear();
       _shown = 0;
     });
@@ -550,6 +572,32 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
               ),
               child: Text(s.story[i],
                   style: TextStyle(fontSize: _fontSize, height: 1.75, color: text)),
+            ),
+          if (s.keyVerses.isNotEmpty)
+            box(
+              '성경은 이렇게 말해요',
+              Icons.menu_book_rounded,
+              tint,
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (var i = 0; i < s.keyVerses.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: i == s.keyVerses.length - 1 ? 0 : 14),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(i < _keyTexts.length ? (_keyTexts[i] ?? '') : '…',
+                          style: TextStyle(
+                              fontSize: _fontSize - 2,
+                              height: 1.75,
+                              color: text,
+                              fontFamily: 'NanumMyeongjo')),
+                      const SizedBox(height: 2),
+                      Text('— ${KidsStory.verseLabel(s.keyVerses[i])}',
+                          style: TextStyle(fontSize: 12, color: sub)),
+                    ]),
+                  ),
+                const SizedBox(height: 8),
+                Text('개역한글 성경 그대로예요',
+                    style: TextStyle(fontSize: 11, color: sub.withValues(alpha: 0.8))),
+              ]),
             ),
           box(
             '외울 말씀',

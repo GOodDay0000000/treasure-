@@ -15,7 +15,6 @@ import '../services/highlight_service.dart';
 import '../services/memo_service.dart';
 import 'memo_detail_page.dart';
 import 'verse_memo_page.dart';
-import 'dictionary_page.dart';
 import 'search_page.dart';
 import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
@@ -1297,7 +1296,8 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('← → 좌우 스와이프로 장 이동'),
                   bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (상단 글자 아이콘 → 보기 방식)'),
                   bullet('🔤 글자 크기: 상단 글자 아이콘 → 보기 설정'),
-                  bullet('💬 주석: 상단 책 아이콘 → 오른쪽에서 열림 (절을 선택하면 그 절부터, 오른쪽으로 밀면 닫힘)'),
+                  bullet('🎧 듣기: 하단 듣기 → 기기 음성으로 한 절씩 읽기 (빠르기 · 잠들기 타이머)'),
+                bullet('💬 주석: 하단 주석 (숫자 = 이 장 주석 수) → 오른쪽에서 열림 (절을 선택하면 그 절부터, 오른쪽으로 밀면 닫힘)'),
                 ]),
                 section('펜으로 쓰기', [
                   bullet('✏️ 상단 펜 아이콘 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
@@ -1414,27 +1414,12 @@ class _BibleReadPageState extends State<BibleReadPage>
             selectedIcon: Icon(Icons.edit_rounded, size: 22, color: primary),
             onPressed: verses.isEmpty ? null : _toggleInkMode,
           ),
-          // 주석: 한 번에 열기
+          // 검색
           IconButton(
-            tooltip: _commentaryCount > 0
-                ? '이 장 주석 $_commentaryCount개'
-                : '이 장은 아직 주석이 없어요',
-            onPressed: () => _openCommentary(),
-            icon: Badge(
-              isLabelVisible: _commentaryCount > 0,
-              backgroundColor: const Color(0xFFC9A84C),
-              textColor: const Color(0xFF0D1B2A),
-              label: Text('$_commentaryCount'),
-              child: Icon(
-                _commentaryCount > 0
-                    ? Icons.menu_book_rounded
-                    : Icons.menu_book_outlined,
-                size: 22,
-                color: _commentaryCount > 0
-                    ? null
-                    : Theme.of(context).iconTheme.color?.withValues(alpha: 0.35),
-              ),
-            ),
+            tooltip: '검색',
+            icon: const Icon(Icons.search_rounded, size: 22),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => SearchPage())),
           ),
           // 보기 설정: 글자 크기 · 클래식 모드
           IconButton(
@@ -1633,9 +1618,8 @@ class _BibleReadPageState extends State<BibleReadPage>
                   child: _FixedBottomBar(
                     isDark:   isDark,
                     primary:  primary,
-                    onDictionary:  () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => DictionaryPage())),
-                    onSearch: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SearchPage())),
+                    onCommentary:  () => _openCommentary(),
+                    commentaryCount: _commentaryCount,
                     onNextChapter: () => _pageController.nextPage(
                         duration: const Duration(milliseconds: 350),
                         curve: Curves.easeInOut),
@@ -2240,8 +2224,8 @@ class _VerseSkeletonState extends State<_VerseSkeleton>
 class _FixedBottomBar extends StatelessWidget {
   final bool         isDark;
   final Color        primary;
-  final VoidCallback onDictionary;
-  final VoidCallback onSearch;
+  final VoidCallback onCommentary;
+  final int          commentaryCount;
   final VoidCallback onNextChapter;
   final VoidCallback onRibbons;
   final VoidCallback onBibleList;
@@ -2250,8 +2234,8 @@ class _FixedBottomBar extends StatelessWidget {
   const _FixedBottomBar({
     required this.isDark,
     required this.primary,
-    required this.onDictionary,
-    required this.onSearch,
+    required this.onCommentary,
+    required this.commentaryCount,
     required this.onNextChapter,
     required this.onRibbons,
     required this.onBibleList,
@@ -2282,9 +2266,42 @@ class _FixedBottomBar extends StatelessWidget {
           height: 54,
           child: Row(
             children: [
-              _FBtn(icon: Icons.chrome_reader_mode_rounded, label: AppLocale.s.dictionary,   color: sub, onTap: onDictionary),
-              _FBtn(icon: Icons.search_rounded,             label: AppLocale.s.search,   color: sub, onTap: onSearch),
-              _FBtn(icon: Icons.headphones_rounded,         label: '듣기',   color: sub, onTap: onListen),
+              _FBtn(icon: Icons.headphones_rounded, label: '듣기', color: sub, onTap: onListen),
+              // 주석: 이 장 주석 개수 배지, 없으면 흐리게
+              Expanded(
+                child: Tooltip(
+                  message: commentaryCount > 0
+                      ? '이 장 주석 $commentaryCount개'
+                      : '이 장은 아직 주석이 없어요',
+                  child: GestureDetector(
+                    onTap: onCommentary,
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Badge(
+                          isLabelVisible: commentaryCount > 0,
+                          backgroundColor: const Color(0xFFC9A84C),
+                          textColor: const Color(0xFF0D1B2A),
+                          label: Text('$commentaryCount'),
+                          child: Icon(
+                            commentaryCount > 0
+                                ? Icons.menu_book_rounded
+                                : Icons.menu_book_outlined,
+                            color: commentaryCount > 0 ? sub : sub.withValues(alpha: 0.45),
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('주석',
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: commentaryCount > 0 ? sub : sub.withValues(alpha: 0.45))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               // 중앙 다음 장 강조
               Expanded(
                 child: GestureDetector(

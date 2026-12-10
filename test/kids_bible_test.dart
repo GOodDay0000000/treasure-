@@ -21,6 +21,7 @@ void main() {
         (r['book'], r['chapter'], r['verse']),
         (r['book'], r['chapterEnd'], r['verseEnd']),
         (m['book'], m['chapter'], m['verse']),
+        for (final k in (s['verses'] as List)) (k['book'], k['chapter'], k['verse']),
       ]) {
         expect(PlanBooks.chapters.containsKey(book), isTrue, reason: '${s['id']} $book');
         final f = File('assets/bible/korv/$book/$ch.json');
@@ -31,6 +32,7 @@ void main() {
       }
       expect((s['story'] as List).length, greaterThanOrEqualTo(6), reason: s['id']);
       expect((s['think'] as List).length, 2, reason: s['id']);
+      expect((s['verses'] as List).length, inInclusiveRange(2, 3), reason: s['id']);
       expect(s['prayer'], endsWith('아멘.'), reason: s['id']);
     }
   });
