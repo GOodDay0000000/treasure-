@@ -68,6 +68,10 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── 페이지 ─────────────────────────────────────────────────
   late PageController _pageController;
   late int _currentChapter;
+  // 넘기는 중에 바뀐 장 — 넘김이 멈춘 뒤(_commitPageChange)에 반영한다.
+  // PageView는 반쯤 넘긴 순간 onPageChanged를 부르는데, 그때 화면 전체를
+  // 다시 그리면 넘기는 애니메이션이 끊기고 떠나는 장이 맨 위로 튀기 때문.
+  int? _pendingChapter;
 
   // ── 본문 ───────────────────────────────────────────────────
   List<String> verses   = [];
@@ -240,6 +244,11 @@ class _BibleReadPageState extends State<BibleReadPage>
       // 실패는 조용히 무시 (선제 로드일 뿐)
       _fetchChapter(n).catchError((_) => <String>[]);
     }
+    // 바로 앞뒤 장 주석도 미리 읽어 둔다 — 넘긴 직후 JSON 해석이 몰리지 않게
+    for (final n in [chapter + 1, chapter - 1]) {
+      if (n < 1 || n > widget.totalChapters) continue;
+      CommentaryService().getChapter(widget.bookKey, n);
+    }
   }
 
   Future<void> _loadBibleText(int chapter) async {
@@ -345,7 +354,14 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 페이지 전환 ────────────────────────────────────────────
   void _onPageChanged(int pageIndex) {
-    final newChapter = pageIndex + 1;
+    _pendingChapter = pageIndex + 1;
+  }
+
+  // 넘김이 멈추면(가로 ScrollEnd) 그때 장 전환을 반영한다.
+  void _commitPageChange() {
+    final newChapter = _pendingChapter;
+    _pendingChapter = null;
+    if (newChapter == null || newChapter == _currentChapter) return;
     final cached = _chapterCache[newChapter];
     setState(() {
       _currentChapter = newChapter;
@@ -413,6 +429,13 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 스크롤 시 하단 바 숨김 ─────────────────────────────────
   void _onScrollNotification(ScrollNotification notification) {
+    // PageView 자신의 넘김이 멈춤 → 장 전환 반영
+    if (notification is ScrollEndNotification &&
+        notification.depth == 0 &&
+        notification.metrics.axis == Axis.horizontal) {
+      _commitPageChange();
+      return;
+    }
     if (notification is ScrollEndNotification &&
         notification.metrics.axis == Axis.vertical) {
       _updateTopVerse();
@@ -536,6 +559,7 @@ class _BibleReadPageState extends State<BibleReadPage>
         onOpenChapter: (ch) {
           Navigator.pop(sheetCtx);
           _pageController.jumpToPage(ch - 1);
+          _commitPageChange(); // 바로 반영 (아래 주석 시트가 새 장을 쓰도록)
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _openCommentary();
           });
@@ -604,6 +628,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     if (back != null && mounted) {
       if (back.chapter != _currentChapter) {
         _pageController.jumpToPage(back.chapter - 1);
+        _commitPageChange();
       }
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToVerse(back.verse));
     }
@@ -1098,14 +1123,16 @@ class _BibleReadPageState extends State<BibleReadPage>
                             isDark: isDark,
                             fontSize: _fontSize,
                           )
+                        // 이웃 → 현재로 바뀔 때는 같은 키 → 흐려졌다 나타나는 전환 없음
+                        // (뼈대 → 본문으로 바뀔 때만 부드럽게 나타남)
                         : (isCurrent
                             ? KeyedSubtree(
-                                key: ValueKey('cur-$ch'),
+                                key: ValueKey('ready-$ch'),
                                 child: _buildVerseList(
                                     isDark, textColor, primary),
                               )
                             : KeyedSubtree(
-                                key: ValueKey('nb-$ch'),
+                                key: ValueKey('ready-$ch'),
                                 child: _buildNeighborVerseList(
                                     pageVerses,
                                     ch,
