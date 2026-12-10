@@ -90,6 +90,8 @@ assets/
 │   ├── background.json       (49항목)
 │   ├── bible_stats.json      (22개 통계)
 │   ├── bible_dictionary_ko.json (성경 사전 337항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함)
+│   ├── bible_names_ko.json   (인물 152·지명 86 - STEPBible TIPNR CC BY 4.0, 이스턴에 없고 본문 10회 이상 나오는 이름,
+│   │                          한글 이름은 개역한글 표기(본문 대조 검사), 가족·처음 나오는 구절. tools/names/)
 │   ├── commentary/index.json (주석 있는 장 목록 - tools/build_commentary_index.py, 주석 바꾸면 다시 실행)
 │   └── commentary/{bookKey}/{chapter}.json (1,181장 / 전체 1,189장, 모두 한글 요약 korean_verses)
 │         - 교부 주석 750장: 19세기 공개도메인 영역본, 편집 주 16건 (tools/build_commentary.py + merge_commentary_ko.py)
@@ -128,6 +130,7 @@ assets/
 - 주석은 오른쪽 옆 패널 (2026-12-10, sheets/commentary_sheet.dart showCommentaryPanel): 바깥 탭·오른쪽으로 밀기·닫기 버튼으로 닫음
 - 뒤로 가기 (2026-12-10, services/reading_history.dart): 참조·성경 전체·책갈피·주석 장 이동으로 건너뛰기 직전 자리를 쌓고
   왼쪽 아래 '← 창세기 1:29' 칩으로 돌아감. 좌우 넘김은 기록 안 함. 메모리에만, 바깥에서 본문을 새로 열면 비움 (BibleReadPage.keepHistory)
+  - 폰 뒤로 버튼(PopScope)도 기록이 있으면 먼저 이전 자리로, AppBar ←는 늘 본문을 닫음
 - 책갈피 (2026-12-10, services/ribbon_service.dart): 가름끈 세 가닥(빨강·금색·파랑), 하단 바 '책갈피' → 꽂기/옮기기/빼기/바로 넘어가기,
   끈 꽂힌 절 옆에 끈 색 표시. SharedPreferences 'reading_ribbons'. 말씀메모 '표시만'(BookmarkService)과는 별개
 - 성경 전체 보기 (2026-12-10 정리): 홈 '전체 보기'와 본문 '성경 전체'가 같은 BiblePickerSheet(book_select_page.dart) 사용
@@ -180,7 +183,8 @@ assets/
    - 실제 폰에서 체감 확인 필요 (웹은 마우스 끌기 넘김이 안 돼 '다음 장' 버튼으로만 확인)
 
 2. 사전 탭
-   - 인물·지명 데이터 추가 검토 (오픈 데이터)
+   - (2026-12-10) 인물·지명 238개 추가 (TIPNR). 기사에 가족·나오는 구절 칩(누르면 본문)
+   - 남은 것: 지명 좌표(coords)는 데이터에만 있음 → 지도 보기, 동명이인 구별 표시 다듬기, 한글 설명 사람 감수
 
 (2026-11-26 정리 완료: 말씀메모 통합, 온보딩 알림 단계·그룹·어린이 성경 타일·NIV/ESV 준비 중·
  활동 빠른 실행·중복 다크모드 토글(마이페이지 하나만) 제거, 안 쓰는 페이지 삭제 — git 기록에 남아 있음.

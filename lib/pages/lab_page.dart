@@ -642,7 +642,8 @@ class _LabPageState extends State<LabPage> {
       hits.add(_SearchHit(
         kind: '성경 사전 · ${a.categoryLabel}',
         title: a.title,
-        subtitle: a.term,
+        // 같은 이름이 여럿인 인물(사가랴 등)은 영문 이름이 같아 설명으로 구별
+        subtitle: a.fromNames ? a.summary : a.term,
         detail: a.summary,
         score: s,
         onTap: () => _openArticle(a),
@@ -736,7 +737,13 @@ class _LabPageState extends State<LabPage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => _ArticleSheet(article: a),
+      builder: (sheetCtx) => _ArticleSheet(
+        article: a,
+        onOpenRef: (ref) {
+          Navigator.pop(sheetCtx);
+          _navigateToRefStr(ref);
+        },
+      ),
     );
   }
 
@@ -1874,10 +1881,17 @@ class _DictArticle {
   final String summary;
   final bool dated;       // 1897년 기준의 연대·지명 견해가 남아 있음
   final String note;      // 편집 주: 교파별 견해 차이, 오늘날의 일반적 이해
+  // ── 인물·지명 자료(STEPBible TIPNR)에만 있는 것 ──
+  final bool fromNames;
+  final int refCount;                    // 본문에 나오는 구절 수
+  final List<String> refs;               // 처음 나오는 구절 몇 개 'book:ch:v'
+  final Map<String, List<String>> family; // parents/siblings/partners/children → 한글 이름
   const _DictArticle({
     required this.id, required this.term, required this.category,
     required this.title, required this.aliases, required this.summary,
     required this.dated, required this.note,
+    this.fromNames = false, this.refCount = 0,
+    this.refs = const [], this.family = const {},
   });
 
   String get categoryLabel => switch (category) {
@@ -1896,29 +1910,65 @@ class _DictArticle {
         dated: m['dated'] as bool? ?? false,
         note: m['note'] as String? ?? '',
       );
+
+  factory _DictArticle.fromNamesJson(Map<String, dynamic> m) => _DictArticle(
+        id: 0,
+        term: m['term'] as String,
+        category: m['category'] as String,
+        title: m['title'] as String,
+        aliases: (m['aliases'] as List?)?.cast<String>() ?? const [],
+        summary: m['summary'] as String,
+        dated: false,
+        note: '',
+        fromNames: true,
+        refCount: m['refCount'] as int? ?? 0,
+        refs: (m['refs'] as List?)?.cast<String>() ?? const [],
+        family: {
+          for (final e in ((m['family'] as Map?) ?? const {}).entries)
+            e.key as String: (e.value as List).cast<String>(),
+        },
+      );
 }
 
 const _articleSource =
     'M.G. Easton, Illustrated Bible Dictionary (1897) · 공개 도메인 · 보물 앱 요약 번역';
+const _namesSource =
+    'STEPBible.org TIPNR (Tyndale House Cambridge) · CC BY 4.0 · 이름은 개역한글 표기, 설명은 보물 앱 요약 번역';
 
 Future<List<_DictArticle>>? _articlesCache;
 Future<List<_DictArticle>> _loadArticles() {
   return _articlesCache ??= () async {
+    final out = <_DictArticle>[];
     try {
       final raw = await rootBundle.loadString('assets/data/bible_dictionary_ko.json');
       final obj = jsonDecode(raw) as Map<String, dynamic>;
-      return (obj['entries'] as List)
-          .map((e) => _DictArticle.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return <_DictArticle>[];
-    }
+      out.addAll((obj['entries'] as List)
+          .map((e) => _DictArticle.fromJson(e as Map<String, dynamic>)));
+    } catch (_) {}
+    try {
+      // 이스턴 사전에 없는 인물·지명 (본문에 10번 이상 나오는 이름)
+      final raw = await rootBundle.loadString('assets/data/bible_names_ko.json');
+      final obj = jsonDecode(raw) as Map<String, dynamic>;
+      out.addAll((obj['entries'] as List)
+          .map((e) => _DictArticle.fromNamesJson(e as Map<String, dynamic>)));
+    } catch (_) {}
+    return out;
   }();
 }
 
 class _ArticleSheet extends StatelessWidget {
   final _DictArticle article;
-  const _ArticleSheet({required this.article});
+  final void Function(String ref)? onOpenRef;
+  const _ArticleSheet({required this.article, this.onOpenRef});
+
+  static const _familyLabels = {
+    'parents': '부모', 'siblings': '형제', 'partners': '배우자', 'children': '자녀',
+  };
+
+  String _refLabel(String ref) {
+    final p = ref.split(':');
+    return '${BibleBookNames.get(p[0], AppLocale.current)} ${p[1]}:${p[2]}';
+  }
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1970,6 +2020,57 @@ class _ArticleSheet extends StatelessWidget {
             const SizedBox(height: 18),
             Text(article.summary,
                 style: TextStyle(fontSize: 16, color: text, height: 1.75)),
+            if (article.family.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+                decoration: BoxDecoration(
+                  color: noteBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(children: [
+                  for (final e in _familyLabels.entries)
+                    if (article.family[e.key]?.isNotEmpty ?? false)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 52,
+                              child: Text(e.value,
+                                  style: TextStyle(fontSize: 13, color: sub, height: 1.5)),
+                            ),
+                            Expanded(
+                              child: Text(article.family[e.key]!.join(', '),
+                                  style: TextStyle(fontSize: 14, color: text, height: 1.5)),
+                            ),
+                          ],
+                        ),
+                      ),
+                ]),
+              ),
+            ],
+            if (article.refs.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                  article.refCount > article.refs.length
+                      ? '처음 나오는 곳 · 모두 ${article.refCount}절'
+                      : '나오는 곳',
+                  style: TextStyle(fontSize: 13,
+                      fontWeight: FontWeight.w600, color: sub)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final r in article.refs)
+                  ActionChip(
+                    label: Text(_refLabel(r)),
+                    labelStyle: TextStyle(fontSize: 13, color: primary),
+                    side: BorderSide(color: primary.withValues(alpha: 0.35)),
+                    backgroundColor: Colors.transparent,
+                    onPressed: onOpenRef == null ? null : () => onOpenRef!(r),
+                  ),
+              ]),
+            ],
             if (article.note.isNotEmpty) ...[
               const SizedBox(height: 18),
               Container(
@@ -2014,7 +2115,7 @@ class _ArticleSheet extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 20),
-            Text('출처: $_articleSource',
+            Text('출처: ${article.fromNames ? _namesSource : _articleSource}',
                 style: TextStyle(fontSize: 12, color: sub, height: 1.5)),
           ],
         ),
@@ -2105,10 +2206,25 @@ class _AllArticlesSheetState extends State<_AllArticlesSheet> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         child: Row(children: [
                           Expanded(
-                            child: Text(a.title,
-                                style: TextStyle(fontSize: 16,
-                                    fontWeight: FontWeight.w600, color: text)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(a.title,
+                                    style: TextStyle(fontSize: 16,
+                                        fontWeight: FontWeight.w600, color: text)),
+                                // 같은 이름의 다른 인물을 구별할 수 있게 한 줄 설명
+                                if (a.fromNames)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(a.summary,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 12.5, color: sub)),
+                                  ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Text(a.term, style: TextStyle(fontSize: 13, color: sub)),
                           const SizedBox(width: 4),
                           Icon(Icons.chevron_right_rounded, color: sub, size: 20),
