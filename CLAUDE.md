@@ -125,6 +125,11 @@ assets/
 - 여백 노트 잉크는 라이트/다크 짝 색(memo.dart kInkPairs)으로 저장값 그대로 두고 화면 밝기에 맞춰 그림
 - 읽은 흔적 (손때): 펼친 장(ExperienceService 'voyager_read_chapters')을 장 고르기 격자에 작은 ✓ + '읽은 장 n',
   홈 권 목록에 'n/전체장' + 얇은 금색 진행 줄 (loadChapterMarks / readChaptersOf, sheets/commentary_sheet.dart)
+- 주석은 오른쪽 옆 패널 (2026-12-10, sheets/commentary_sheet.dart showCommentaryPanel): 바깥 탭·오른쪽으로 밀기·닫기 버튼으로 닫음
+- 뒤로 가기 (2026-12-10, services/reading_history.dart): 참조·성경 전체·책갈피·주석 장 이동으로 건너뛰기 직전 자리를 쌓고
+  왼쪽 아래 '← 창세기 1:29' 칩으로 돌아감. 좌우 넘김은 기록 안 함. 메모리에만, 바깥에서 본문을 새로 열면 비움 (BibleReadPage.keepHistory)
+- 책갈피 (2026-12-10, services/ribbon_service.dart): 가름끈 세 가닥(빨강·금색·파랑), 하단 바 '책갈피' → 꽂기/옮기기/빼기/바로 넘어가기,
+  끈 꽂힌 절 옆에 끈 색 표시. SharedPreferences 'reading_ribbons'. 말씀메모 '표시만'(BookmarkService)과는 별개
 - 엄지 색인: 홈 권 목록 위 갈래 탭(구약 율법서·역사서·시가서·대선지서·소선지서 / 신약 복음서·역사서·바울 서신·일반 서신·예언서),
   누르면 그 갈래로 넘어감 (갈래 머리 높이로 위치 계산, book_select_page _jumpToGroup)
 

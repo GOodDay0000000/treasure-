@@ -22,24 +22,34 @@ class CommentarySheet extends StatelessWidget {
   /// 주석이 없는 장일 때 가까운 '주석 있는 장'으로 이동.
   final ValueChanged<int>? onOpenChapter;
 
+  /// true면 오른쪽에서 열리는 옆 패널 모양 (showCommentaryPanel).
+  final bool side;
+
   const CommentarySheet({
     super.key,
     required this.bookKey,
     required this.chapter,
     this.highlightVerse,
     this.onOpenChapter,
+    this.side = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
-    final primary = Theme.of(context).colorScheme.primary;
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
-    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
-    final divColor = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
-    final bookName = BibleBookNames.get(bookKey, AppLocale.current);
-
+    if (side) {
+      // 오른쪽 옆 패널: 화면 높이 전체, 왼쪽 모서리만 둥글게
+      return Material(
+        color: bg,
+        borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          left: false,
+          child: _content(context, null, isDark, bg),
+        ),
+      );
+    }
     return DraggableScrollableSheet(
       initialChildSize: 0.75,
       minChildSize: 0.4,
@@ -50,20 +60,36 @@ class CommentarySheet extends StatelessWidget {
           color: bg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        child: Column(
+        child: _content(context, ctrl, isDark, bg),
+      ),
+    );
+  }
+
+  Widget _content(
+      BuildContext context, ScrollController? ctrl, bool isDark, Color bg) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
+    final divColor = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
+    final bookName = BibleBookNames.get(bookKey, AppLocale.current);
+
+    return Column(
           children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 40, height: 4,
-              decoration: BoxDecoration(
-                color: sub.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(2),
+            if (!side) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                  color: sub.withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
+            ] else
+              const SizedBox(height: 6),
             const SizedBox(height: 12),
             // 헤더
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.only(left: 20, right: side ? 8 : 20),
               child: Row(children: [
                 Icon(Icons.menu_book_rounded, color: primary, size: 22),
                 const SizedBox(width: 10),
@@ -84,6 +110,12 @@ class CommentarySheet extends StatelessWidget {
                     ),
                   ],
                 )),
+                if (side)
+                  IconButton(
+                    tooltip: '닫기',
+                    icon: Icon(Icons.close_rounded, color: sub),
+                    onPressed: () => Navigator.pop(context),
+                  ),
               ]),
             ),
             const SizedBox(height: 12),
@@ -160,9 +192,7 @@ class CommentarySheet extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 
   static const _fatherNames = {
@@ -208,6 +238,52 @@ class CommentarySheet extends StatelessWidget {
     final hv = highlightVerse;
     return hv != null && ChapterCommentary.keyCovers(key, hv);
   }
+}
+
+/// 주석을 오른쪽에서 밀려 나오는 옆 패널로 연다.
+/// 바깥을 누르거나, 오른쪽으로 밀거나, 닫기 버튼으로 닫는다.
+Future<void> showCommentaryPanel(
+  BuildContext context, {
+  required String bookKey,
+  required int chapter,
+  int? highlightVerse,
+  ValueChanged<int>? onOpenChapter,
+}) {
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '주석 닫기',
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    transitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (ctx, _, __) {
+      final w = MediaQuery.of(ctx).size.width;
+      return Align(
+        alignment: Alignment.centerRight,
+        child: GestureDetector(
+          // 오른쪽으로 밀면 닫기
+          onHorizontalDragEnd: (d) {
+            if ((d.primaryVelocity ?? 0) > 250) Navigator.pop(ctx);
+          },
+          child: SizedBox(
+            width: (w * 0.88).clamp(0.0, 460.0),
+            height: double.infinity,
+            child: CommentarySheet(
+              bookKey: bookKey,
+              chapter: chapter,
+              highlightVerse: highlightVerse,
+              onOpenChapter: onOpenChapter,
+              side: true,
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (_, anim, __, child) => SlideTransition(
+      position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
+          .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+  );
 }
 
 /// 주석이 없는 장 — 같은 책에서 가까운 '주석 있는 장'을 보여 준다.

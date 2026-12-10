@@ -25,6 +25,8 @@ import '../services/commentary_service.dart';
 import 'sheets/cross_reference_sheet.dart';
 import '../services/cross_reference_service.dart';
 import '../services/experience_service.dart';
+import '../services/reading_history.dart';
+import '../services/ribbon_service.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
@@ -46,6 +48,9 @@ class BibleReadPage extends StatefulWidget {
   final int?   highlightVerse;
   /// 이어읽기: 읽던 절로 조용히 스크롤 (하이라이트 없이)
   final int?   resumeVerse;
+  /// 본문 안에서 건너뛰어 열린 경우 true — 뒤로 가기 기록을 이어 간다.
+  /// 홈·검색 등 바깥에서 열면 false라서 기록을 새로 시작한다.
+  final bool   keepHistory;
 
   const BibleReadPage({
     super.key,
@@ -56,6 +61,7 @@ class BibleReadPage extends StatefulWidget {
     required this.totalChapters,
     this.highlightVerse,
     this.resumeVerse,
+    this.keepHistory = false,
   });
 
   @override
@@ -121,6 +127,9 @@ class _BibleReadPageState extends State<BibleReadPage>
   int  _topVerse = 1;                     // 화면 맨 위 절 = 읽던 자리
   bool _resumed  = false;
 
+  // ── 책갈피 (가름끈 세 가닥) ─────────────────────────────────
+  List<ReadingSpot?> _ribbons = List.filled(RibbonService.ribbons.length, null);
+
   // ── 하이라이트 절 만료 여부 ──────────────────────────────────
   bool _highlightExpired = false;
 
@@ -144,7 +153,9 @@ class _BibleReadPageState extends State<BibleReadPage>
       end:   Offset.zero,
     ).animate(CurvedAnimation(parent: _barController, curve: Curves.easeOut));
 
+    if (!widget.keepHistory) ReadingHistory.clear();
     _loadPrefs();
+    _loadRibbons();
     _loadBibleText(_currentChapter);
     _loadChapterData(_currentChapter);
     _saveLastRead();
@@ -169,6 +180,11 @@ class _BibleReadPageState extends State<BibleReadPage>
       // 'verse_tap_enabled' 키는 더 이상 사용하지 않음.
       // 기존 사용자 저장값은 방치 (충돌 없음, 나중에 정리 가능).
     });
+  }
+
+  Future<void> _loadRibbons() async {
+    final r = await RibbonService.load();
+    if (mounted) setState(() => _ribbons = r);
   }
 
   Future<void> _savePrefs() async {
@@ -548,25 +564,76 @@ class _BibleReadPageState extends State<BibleReadPage>
         (selected.isNotEmpty
             ? selected.first
             : (_prunedSelection().isEmpty ? null : (_prunedSelection().toList()..sort()).first));
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetCtx) => CommentarySheet(
-        bookKey: widget.bookKey,
-        chapter: _currentChapter,
-        highlightVerse: focusVerse,
-        onOpenChapter: (ch) {
-          Navigator.pop(sheetCtx);
-          _pageController.jumpToPage(ch - 1);
-          _commitPageChange(); // 바로 반영 (아래 주석 시트가 새 장을 쓰도록)
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _openCommentary();
-          });
-        },
+    showCommentaryPanel(
+      context,
+      bookKey: widget.bookKey,
+      chapter: _currentChapter,
+      highlightVerse: focusVerse,
+      onOpenChapter: (ch) {
+        Navigator.pop(context);
+        _recordHere();
+        _pageController.jumpToPage(ch - 1);
+        _commitPageChange(); // 바로 반영 (다시 여는 주석이 새 장을 쓰도록)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openCommentary();
+        });
+      },
+    );
+  }
+
+  // ── 뒤로 가기 (브라우저처럼 직전에 보던 자리로) ──────────────
+  // 건너뛰기(참조·성경 전체·책갈피·주석 장 이동) 직전의 자리를 기록한다.
+  // 좌우로 넘기며 읽는 건 기록하지 않는다 (책장을 넘기는 것이므로).
+  void _recordHere() {
+    _updateTopVerse();
+    final sel = _prunedSelection().toList()..sort();
+    ReadingHistory.push(ReadingSpot(
+      bookKey: widget.bookKey,
+      chapter: _currentChapter,
+      verse: sel.isNotEmpty ? sel.first : _topVerse,
+    ));
+  }
+
+  /// 다른 자리로 건너뛴다. [record]면 지금 자리를 뒤로 가기 기록에 남긴다.
+  /// [quiet]면 하이라이트 없이 그 절로만 (뒤로 가기·책갈피).
+  void _goTo(String bookKey, int chapter,
+      {int? verse, bool record = true, bool quiet = false}) {
+    if (record) _recordHere();
+    _clearSelection();
+    if (bookKey == widget.bookKey && chapter == _currentChapter) {
+      setState(() {}); // 뒤로 가기 버튼 갱신
+      if (verse != null) _scrollToVerse(verse);
+      return;
+    }
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 200),
+        pageBuilder: (_, __, ___) => BibleReadPage(
+          version: widget.version,
+          bookKey: bookKey,
+          bookName: BibleBookNames.get(bookKey, AppLocale.current),
+          chapter: chapter,
+          totalChapters: BookSelectPage.getChapterCount(bookKey),
+          highlightVerse: quiet ? null : verse,
+          resumeVerse: quiet ? verse : null,
+          keepHistory: true,
+        ),
+        transitionsBuilder: (_, a, __, child) =>
+            FadeTransition(opacity: a, child: child),
       ),
     );
   }
+
+  void _goBack() {
+    final spot = ReadingHistory.pop();
+    if (spot == null) return;
+    _goTo(spot.bookKey, spot.chapter,
+        verse: spot.verse, record: false, quiet: true);
+  }
+
+  String _spotLabel(ReadingSpot s) =>
+      '${BibleBookNames.get(s.bookKey, AppLocale.current)} ${s.chapter}:${s.verse}';
 
   // ── 여백 노트 (오른쪽 필기 패널) ───────────────────────────
   void _openMarginNotes() {
@@ -787,20 +854,7 @@ class _BibleReadPageState extends State<BibleReadPage>
         verse: verse,
         onSelect: (CrossRef r) {
           Navigator.pop(context);
-          _clearSelection();
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BibleReadPage(
-                version: widget.version,
-                bookKey: r.bookKey,
-                bookName: BibleBookNames.get(r.bookKey, AppLocale.current),
-                chapter: r.chapter,
-                totalChapters: BookSelectPage.getChapterCount(r.bookKey),
-                highlightVerse: r.verse,
-              ),
-            ),
-          );
+          _goTo(r.bookKey, r.chapter, verse: r.verse);
         },
       ),
     );
@@ -816,19 +870,37 @@ class _BibleReadPageState extends State<BibleReadPage>
         version: widget.version,
         onSelect: (bookKey, bookName, chapter, {int? verse}) {
           Navigator.pop(context); // Bottom Sheet 닫기
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BibleReadPage(
-                version:       widget.version,
-                bookKey:       bookKey,
-                bookName:      bookName,
-                chapter:       chapter,
-                totalChapters: BookSelectPage.getChapterCount(bookKey),
-                highlightVerse: verse,
-              ),
-            ),
-          );
+          _goTo(bookKey, chapter, verse: verse);
+        },
+      ),
+    );
+  }
+
+  // ── 책갈피 시트 ─────────────────────────────────────────────
+  void _showRibbons() {
+    final sel = _prunedSelection().toList()..sort();
+    _updateTopVerse();
+    final here = ReadingSpot(
+      bookKey: widget.bookKey,
+      chapter: _currentChapter,
+      verse: sel.isNotEmpty ? sel.first : _topVerse,
+    );
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => _RibbonSheet(
+        spots: _ribbons,
+        here: here,
+        hereLabel: _spotLabel(here),
+        labelOf: _spotLabel,
+        onJump: (spot) {
+          Navigator.pop(sheetCtx);
+          _goTo(spot.bookKey, spot.chapter, verse: spot.verse, quiet: true);
+        },
+        onSet: (slot, spot) async {
+          final r = await RibbonService.set(slot, spot);
+          if (mounted) setState(() => _ribbons = r);
+          return r;
         },
       ),
     );
@@ -949,7 +1021,11 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('← → 좌우 스와이프로 장 이동'),
                   bullet('📜 클래식 모드: 장 전체를 이어진 글처럼 읽기 (상단 글자 아이콘 → 보기 설정)'),
                   bullet('🔤 글자 크기: 상단 글자 아이콘 → 보기 설정'),
-                  bullet('💬 주석: 상단 말풍선 아이콘 (절을 선택하면 그 절부터)'),
+                  bullet('💬 주석: 상단 책 아이콘 → 오른쪽에서 열림 (절을 선택하면 그 절부터, 오른쪽으로 밀면 닫힘)'),
+                ]),
+                section('건너뛰고 돌아오기', [
+                  bullet('🔖 책갈피: 하단 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
+                  bullet('← 뒤로: 참조·성경 전체·책갈피로 건너뛰면 왼쪽 아래에 이전 자리 버튼이 생겨요'),
                 ]),
                 section('복사하는 법', [
                   bullet('일반 모드: 절을 탭해서 선택 → 하단 바에서 복사'),
@@ -1194,9 +1270,26 @@ class _BibleReadPageState extends State<BibleReadPage>
                     onNextChapter: () => _pageController.nextPage(
                         duration: const Duration(milliseconds: 350),
                         curve: Curves.easeInOut),
+                    onRibbons:     _showRibbons,
                     onBibleList:   () => _showBiblePicker(),
                   ),
                 ),
+              ),
+            ),
+
+          // ── 뒤로 가기: 건너뛰기 전에 보던 자리 ────────────
+          if (!ReadingHistory.isEmpty && _prunedSelection().isEmpty)
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOut,
+              left: 12,
+              bottom: MediaQuery.of(context).padding.bottom +
+                  (_bottomBarVisible ? 54 + 10 : 14),
+              child: _BackChip(
+                label: _spotLabel(ReadingHistory.last!),
+                isDark: isDark,
+                primary: primary,
+                onTap: _goBack,
               ),
             ),
         ],
@@ -1308,6 +1401,14 @@ class _BibleReadPageState extends State<BibleReadPage>
           final isBookmarked = _bookmarksByVerse.containsKey(verseNum);
           final highlight   = _highlightsByVerse[verseNum];
           final hasMemo     = _memoVerseNumbers.contains(verseNum);
+          final ribbonColors = [
+            for (var r = 0; r < _ribbons.length; r++)
+              if (_ribbons[r] != null &&
+                  _ribbons[r]!.bookKey == widget.bookKey &&
+                  _ribbons[r]!.chapter == _currentChapter &&
+                  _ribbons[r]!.verse == verseNum)
+                RibbonService.ribbons[r].color,
+          ];
           final isTarget    = !_highlightExpired &&
                               widget.highlightVerse == verseNum &&
                               widget.chapter == _currentChapter;
@@ -1391,10 +1492,14 @@ class _BibleReadPageState extends State<BibleReadPage>
                       ),
                     ),
                     if (!isSelected &&
-                        (hasMemo || (_showCommentaryMarks && _commentaryVerses.contains(verseNum))))
+                        (hasMemo || ribbonColors.isNotEmpty ||
+                            (_showCommentaryMarks && _commentaryVerses.contains(verseNum))))
                       Padding(
                         padding: const EdgeInsets.only(top: 6, left: 4),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          // 책갈피 끈이 꽂힌 절
+                          for (final c in ribbonColors)
+                            Icon(Icons.bookmark_rounded, size: 16, color: c),
                           if (hasMemo)
                             Icon(Icons.edit_note_rounded,
                                 size: 16, color: primary.withOpacity(0.6)),
@@ -1599,6 +1704,7 @@ class _FixedBottomBar extends StatelessWidget {
   final VoidCallback onDictionary;
   final VoidCallback onSearch;
   final VoidCallback onNextChapter;
+  final VoidCallback onRibbons;
   final VoidCallback onBibleList;
 
   const _FixedBottomBar({
@@ -1607,6 +1713,7 @@ class _FixedBottomBar extends StatelessWidget {
     required this.onDictionary,
     required this.onSearch,
     required this.onNextChapter,
+    required this.onRibbons,
     required this.onBibleList,
   });
 
@@ -1654,11 +1761,170 @@ class _FixedBottomBar extends StatelessWidget {
                   ),
                 ),
               ),
+              _FBtn(icon: Icons.bookmarks_rounded, label: '책갈피', color: sub, onTap: onRibbons),
               _FBtn(icon: Icons.auto_stories_rounded, label: '성경 전체', color: sub, onTap: onBibleList),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+// ── 뒤로 가기 칩 ──────────────────────────────────────────────
+class _BackChip extends StatelessWidget {
+  final String label;
+  final bool isDark;
+  final Color primary;
+  final VoidCallback onTap;
+  const _BackChip({
+    required this.label,
+    required this.isDark,
+    required this.primary,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final fg = isDark ? const Color(0xFFC9A84C) : primary;
+    return Material(
+      color: bg,
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.25),
+      shape: StadiumBorder(
+          side: BorderSide(color: fg.withValues(alpha: 0.35))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 7, 14, 7),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.arrow_back_rounded, size: 18, color: fg),
+            const SizedBox(width: 6),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 책갈피 시트 (가름끈 세 가닥) ─────────────────────────────
+class _RibbonSheet extends StatefulWidget {
+  final List<ReadingSpot?> spots;
+  final ReadingSpot here;
+  final String hereLabel;
+  final String Function(ReadingSpot) labelOf;
+  final ValueChanged<ReadingSpot> onJump;
+  final Future<List<ReadingSpot?>> Function(int slot, ReadingSpot? spot) onSet;
+
+  const _RibbonSheet({
+    required this.spots,
+    required this.here,
+    required this.hereLabel,
+    required this.labelOf,
+    required this.onJump,
+    required this.onSet,
+  });
+
+  @override
+  State<_RibbonSheet> createState() => _RibbonSheetState();
+}
+
+class _RibbonSheetState extends State<_RibbonSheet> {
+  late List<ReadingSpot?> _spots = widget.spots;
+
+  Future<void> _set(int slot, ReadingSpot? spot) async {
+    final r = await widget.onSet(slot, spot);
+    if (mounted) setState(() => _spots = r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? const Color(0xFF7A90A4) : Colors.grey.shade600;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 4,
+                  decoration: BoxDecoration(
+                    color: sub.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('책갈피',
+                  style: TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w800, color: text)),
+              const SizedBox(height: 2),
+              Text('끈을 누르면 그 자리로 바로 넘어가요 · 지금 자리 ${widget.hereLabel}',
+                  style: TextStyle(fontSize: 12, color: sub)),
+              const SizedBox(height: 10),
+              for (var i = 0; i < RibbonService.ribbons.length; i++)
+                _row(i, text, sub, primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(int i, Color text, Color sub, Color primary) {
+    final ribbon = RibbonService.ribbons[i];
+    final spot = _spots[i];
+    final isHere = spot != null && spot.sameAs(widget.here);
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 0, right: 0),
+      leading: Icon(Icons.bookmark_rounded, color: ribbon.color, size: 30),
+      title: Text(
+        spot == null ? '비어 있음' : widget.labelOf(spot),
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: spot == null ? FontWeight.w400 : FontWeight.w700,
+          color: spot == null ? sub : text,
+        ),
+      ),
+      subtitle: Text(ribbon.name, style: TextStyle(fontSize: 11.5, color: sub)),
+      onTap: spot == null || isHere ? null : () => widget.onJump(spot),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (!isHere)
+          TextButton(
+            onPressed: () => _set(i, widget.here),
+            child: Text(spot == null ? '여기 꽂기' : '여기로 옮기기',
+                style: TextStyle(color: primary, fontWeight: FontWeight.w700)),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text('지금 자리', style: TextStyle(fontSize: 12, color: sub)),
+          ),
+        if (spot != null)
+          IconButton(
+            tooltip: '빼기',
+            icon: Icon(Icons.close_rounded, size: 18, color: sub),
+            onPressed: () => _set(i, null),
+          ),
+      ]),
     );
   }
 }
