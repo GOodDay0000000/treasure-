@@ -47,6 +47,7 @@ dependencies:
   flutter_tts: ^4.2.5
   just_audio: ^0.10.6
   http: ^1.6.0
+  url_launcher: ^6.3.3
 
 
 
@@ -325,6 +326,7 @@ flutter:
     - assets/data/bible_names_ko.json
     - assets/data/paragraphs.json
     - assets/data/kids_bible.json
+    - assets/data/hymns.json
     - assets/data/commentary/index.json
     - assets/data/commentary/genesis/
     - assets/data/commentary/exodus/

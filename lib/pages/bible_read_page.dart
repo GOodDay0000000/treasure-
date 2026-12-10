@@ -33,6 +33,8 @@ import 'sheets/page_ink.dart';
 import 'sheets/paper_background.dart';
 import 'sheets/audio_player_bar.dart';
 import '../services/audio_bible_service.dart';
+import '../services/hymn_service.dart';
+import 'sheets/hymn_panel.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
@@ -109,6 +111,9 @@ class _BibleReadPageState extends State<BibleReadPage>
   Set<int> _commentaryVerses   = {};   // 이 장에서 주석이 붙은 절
   int      _commentaryCount    = 0;    // 이 장 주석 항목 수 (0이면 없음)
   bool     _showCommentaryMarks = true; // 보기 설정: 절 옆 주석 표시
+  Set<int> _hymnVerses = {};          // 이 장에서 찬송 근거가 시작되는 절 (음표 표시)
+  int      _hymnCount  = 0;           // 이 장과 이어진 찬송 수
+  bool     _showHymnMarks = true;     // 보기 설정: 절 옆 찬송 표시
 
   // ── 절 선택 (다중 토글) ───────────────────────────────────
   // 각 절 탭 = 그 절만 토글. 이미 선택이면 해제, 아니면 추가.
@@ -221,6 +226,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       _fontSize    = prefs.getDouble('font_size') ?? 20.0;
       _verseLines  = prefs.getString('reading_layout') == 'lines';
       _showCommentaryMarks = prefs.getBool('show_commentary_marks') ?? true;
+      _showHymnMarks = prefs.getBool('show_hymn_marks') ?? true;
       _readingFont = prefs.getString('reading_font') ?? 'serif';
       // 'verse_tap_enabled' 키는 더 이상 사용하지 않음.
       // 기존 사용자 저장값은 방치 (충돌 없음, 나중에 정리 가능).
@@ -237,6 +243,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     await prefs.setDouble('font_size', _fontSize);
     await prefs.setString('reading_layout', _verseLines ? 'lines' : 'classic');
     await prefs.setBool('show_commentary_marks', _showCommentaryMarks);
+    await prefs.setBool('show_hymn_marks', _showHymnMarks);
     await prefs.setString('reading_font', _readingFont);
   }
 
@@ -265,6 +272,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       _memoVerseNumbers  = MemoService.getVerseNumbersWithMemos(widget.bookKey, chapter);
     });
     _loadCommentaryMarks(chapter);
+    _loadHymnMarks(chapter);
     _loadInk(chapter);
   }
 
@@ -421,6 +429,15 @@ class _BibleReadPageState extends State<BibleReadPage>
     setState(() {
       _commentaryVerses = ch?.coveredVerses() ?? <int>{};
       _commentaryCount  = ch?.entryCount ?? 0;
+    });
+  }
+
+  Future<void> _loadHymnMarks(int chapter) async {
+    final list = await HymnService().forChapter(widget.bookKey, chapter);
+    if (!mounted || chapter != _currentChapter) return;
+    setState(() {
+      _hymnVerses = HymnService.markVerses(list);
+      _hymnCount  = list.length;
     });
   }
 
@@ -615,6 +632,8 @@ class _BibleReadPageState extends State<BibleReadPage>
       _topVerse = 1;
       _commentaryVerses = <int>{};
       _commentaryCount = 0;
+      _hymnVerses = <int>{};
+      _hymnCount = 0;
       _verseKeys.clear();
       _visibleEnd = 0;
       _ink = [];
@@ -819,6 +838,26 @@ class _BibleReadPageState extends State<BibleReadPage>
         _commitPageChange(); // 바로 반영 (다시 여는 주석이 새 장을 쓰도록)
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _openCommentary();
+        });
+      },
+    );
+  }
+
+  // ── 찬송 옆 패널 ──────────────────────────────────────────
+  void _openHymns({int? verse}) {
+    final sel = _prunedSelection().toList()..sort();
+    showHymnPanel(
+      context,
+      bookKey: widget.bookKey,
+      chapter: _currentChapter,
+      highlightVerse: verse ?? (sel.isEmpty ? null : sel.first),
+      onOpenChapter: (ch) {
+        Navigator.pop(context);
+        _recordHere();
+        _pageController.jumpToPage(ch - 1);
+        _commitPageChange();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openHymns();
         });
       },
     );
@@ -1052,6 +1091,17 @@ class _BibleReadPageState extends State<BibleReadPage>
                     value: _showCommentaryMarks,
                     onChanged: (v) {
                       setState(() => _showCommentaryMarks = v);
+                      _savePrefs();
+                      setSheet(() {});
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('찬송 있는 절 표시', style: TextStyle(fontSize: 16)),
+                    subtitle: const Text('찬송가가 바탕을 둔 말씀 첫 절에 작은 음표가 붙어요. 누르면 그 찬송이 열려요.'),
+                    value: _showHymnMarks,
+                    onChanged: (v) {
+                      setState(() => _showHymnMarks = v);
                       _savePrefs();
                       setSheet(() {});
                     },
@@ -1620,6 +1670,8 @@ class _BibleReadPageState extends State<BibleReadPage>
                     primary:  primary,
                     onCommentary:  () => _openCommentary(),
                     commentaryCount: _commentaryCount,
+                    onHymns:       () => _openHymns(),
+                    hymnCount:     _hymnCount,
                     onNextChapter: () => _pageController.nextPage(
                         duration: const Duration(milliseconds: 350),
                         curve: Curves.easeInOut),
@@ -1841,6 +1893,24 @@ class _BibleReadPageState extends State<BibleReadPage>
           ),
         ));
       }
+      if (interactive && _showHymnMarks && _hymnVerses.contains(n) && !isSelected) {
+        spans.add(WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _openHymns(verse: n),
+            child: Transform.translate(
+              offset: Offset(0, -_fontSize * 0.3),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(1, 2, 3, 2),
+                child: Icon(Icons.music_note_rounded,
+                    size: _fontSize * 0.62,
+                    color: treasureGold.withValues(alpha: 0.85)),
+              ),
+            ),
+          ),
+        ));
+      }
       if (!isSelected && (ribbonColors.isNotEmpty || hasMemo)) {
         final s = _fontSize * 0.72;
         spans.add(WidgetSpan(
@@ -2001,6 +2071,8 @@ extension _VerseLinesView on _BibleReadPageState {
               _audioVerse == verseNum);
       final showCommentary =
           interactive && _showCommentaryMarks && _commentaryVerses.contains(verseNum);
+      final showHymn =
+          interactive && _showHymnMarks && _hymnVerses.contains(verseNum);
 
       Color? bg;
       if (isSelected) {
@@ -2073,7 +2145,7 @@ extension _VerseLinesView on _BibleReadPageState {
                 ]),
               ),
             ),
-            if (!isSelected && (hasMemo || ribbonColors.isNotEmpty || showCommentary))
+            if (!isSelected && (hasMemo || ribbonColors.isNotEmpty || showCommentary || showHymn))
               Padding(
                 padding: const EdgeInsets.only(top: 6, left: 4),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -2089,6 +2161,17 @@ extension _VerseLinesView on _BibleReadPageState {
                       child: Padding(
                         padding: const EdgeInsets.all(4),
                         child: Icon(Icons.menu_book_rounded,
+                            size: 15,
+                            color: treasureGold.withValues(alpha: 0.85)),
+                      ),
+                    ),
+                  if (showHymn)
+                    InkResponse(
+                      radius: 18,
+                      onTap: () => _openHymns(verse: verseNum),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(Icons.music_note_rounded,
                             size: 15,
                             color: treasureGold.withValues(alpha: 0.85)),
                       ),
@@ -2226,6 +2309,8 @@ class _FixedBottomBar extends StatelessWidget {
   final Color        primary;
   final VoidCallback onCommentary;
   final int          commentaryCount;
+  final VoidCallback onHymns;
+  final int          hymnCount;
   final VoidCallback onNextChapter;
   final VoidCallback onRibbons;
   final VoidCallback onBibleList;
@@ -2236,6 +2321,8 @@ class _FixedBottomBar extends StatelessWidget {
     required this.primary,
     required this.onCommentary,
     required this.commentaryCount,
+    required this.onHymns,
+    required this.hymnCount,
     required this.onNextChapter,
     required this.onRibbons,
     required this.onBibleList,
@@ -2297,6 +2384,35 @@ class _FixedBottomBar extends StatelessWidget {
                             style: TextStyle(
                                 fontSize: 10,
                                 color: commentaryCount > 0 ? sub : sub.withValues(alpha: 0.45))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // 찬송: 이 장 말씀에 바탕을 둔 찬송 수, 없으면 흐리게
+              Expanded(
+                child: Tooltip(
+                  message: hymnCount > 0 ? '이 장 찬송 $hymnCount곡' : '이 장과 이어진 찬송은 아직 없어요',
+                  child: GestureDetector(
+                    onTap: onHymns,
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Badge(
+                          isLabelVisible: hymnCount > 0,
+                          backgroundColor: const Color(0xFFC9A84C),
+                          textColor: const Color(0xFF0D1B2A),
+                          label: Text('$hymnCount'),
+                          child: Icon(Icons.music_note_rounded,
+                              color: hymnCount > 0 ? sub : sub.withValues(alpha: 0.45),
+                              size: 22),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('찬송',
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: hymnCount > 0 ? sub : sub.withValues(alpha: 0.45))),
                       ],
                     ),
                   ),
