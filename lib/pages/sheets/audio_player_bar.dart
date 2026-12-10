@@ -1,7 +1,7 @@
 // lib/pages/sheets/audio_player_bar.dart
 //
 // 음성 성경 플레이어 막대 — 본문 아래에 붙는다.
-// 이전 절 · 재생/멈춤 · 다음 절 · 빠르기 · 잠들기 타이머 · 닫기
+// 이전 절 · 재생/멈춤 · 다음 절 · 빠르기 · 설정(목소리·잠들기 타이머) · 닫기
 
 import 'package:flutter/material.dart';
 
@@ -25,39 +25,112 @@ class AudioPlayerBar extends StatelessWidget {
 
   String _rateText(double r) => r == 1.0 ? '1×' : '${r.toString().replaceAll(RegExp(r'0$'), '')}×';
 
-  void _pickSleep(BuildContext context) {
+  // 듣기 설정: 목소리 고르기 + 잠들기 타이머
+  void _openSettings(BuildContext context) {
+    final voicesFuture = audio.voices();
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const ListTile(
-            title: Text('잠들기 타이머', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('정한 때가 되면 읽던 절을 마치고 멈춰요'),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+          child: ListenableBuilder(
+            listenable: audio,
+            builder: (ctx, _) => ListView(shrinkWrap: true, children: [
+              const ListTile(
+                title: Text('목소리', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('누르면 그 목소리로 바로 들려줘요. ✨는 사람 목소리에 가까운 것'),
+              ),
+              FutureBuilder<List<Map<String, String>>>(
+                future: voicesFuture,
+                builder: (ctx, snap) {
+                  if (!snap.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    );
+                  }
+                  final list = snap.data!;
+                  if (list.isEmpty) {
+                    return const ListTile(
+                      leading: Icon(Icons.info_outline_rounded),
+                      title: Text('이 기기에서 고를 수 있는 목소리가 없어요'),
+                      subtitle: Text('기본 목소리로 읽어요'),
+                    );
+                  }
+                  return Column(children: [
+                    for (final v in list)
+                      ListTile(
+                        dense: true,
+                        leading: Icon(
+                          v['name'] == audio.voiceName
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_off_rounded,
+                          color: v['name'] == audio.voiceName ? _gold : null,
+                        ),
+                        title: Text(
+                          '${AudioBible.voiceScore(v['name']!) >= 40 ? '✨ ' : ''}${_voiceLabel(v['name']!)}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(v['locale']!, style: const TextStyle(fontSize: 11)),
+                        onTap: () => audio.chooseVoice(v),
+                      ),
+                  ]);
+                },
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  '더 자연스러운 목소리는 기기에서 받을 수 있어요.\n'
+                  '· 안드로이드: 설정 › 텍스트 음성 변환 › Google 음성 데이터\n'
+                  '· 아이폰: 설정 › 손쉬운 사용 › 읽기 및 말하기 › 음성 › 한국어 (향상됨·프리미엄)\n'
+                  '· PC: 엣지 브라우저의 \'Natural\' 목소리',
+                  style: TextStyle(fontSize: 12, height: 1.5),
+                ),
+              ),
+              const Divider(),
+              const ListTile(
+                title: Text('잠들기 타이머', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('정한 때가 되면 읽던 절을 마치고 멈춰요'),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final m in const [0, 15, 30, 60])
+                    ChoiceChip(
+                      label: Text(m == 0 ? '이 장 끝에서' : '$m분 뒤'),
+                      selected: m == 0 ? audio.sleepAtChapterEnd : false,
+                      onSelected: (_) {
+                        audio.setSleep(m);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  if (audio.sleepOn)
+                    ActionChip(
+                      avatar: const Icon(Icons.timer_off_outlined, size: 18),
+                      label: const Text('타이머 끄기'),
+                      onPressed: () {
+                        audio.setSleep(null);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                ]),
+              ),
+            ]),
           ),
-          for (final m in const [0, 15, 30, 60])
-            ListTile(
-              leading: Icon(m == 0 ? Icons.last_page_rounded : Icons.bedtime_outlined),
-              title: Text(m == 0 ? '이 장 끝에서' : '$m분 뒤'),
-              onTap: () {
-                audio.setSleep(m);
-                Navigator.pop(ctx);
-              },
-            ),
-          if (audio.sleepOn)
-            ListTile(
-              leading: const Icon(Icons.timer_off_outlined),
-              title: const Text('타이머 끄기'),
-              onTap: () {
-                audio.setSleep(null);
-                Navigator.pop(ctx);
-              },
-            ),
-          const SizedBox(height: 8),
-        ]),
+        ),
       ),
     );
   }
 
+  // 'Microsoft SunHi Online (Natural) - Korean (Korea)' → 'SunHi (Natural)'
+  static String _voiceLabel(String name) {
+    var s = name.replaceAll(RegExp(r'^Microsoft\s+'), '').replaceAll(RegExp(r'\s+-\s+.*$'), '');
+    s = s.replaceAll(' Online', '');
+    return s.isEmpty ? name : s;
+  }
   @override
   Widget build(BuildContext context) {
     final bg = isDark ? const Color(0xFF1B2D3F) : Colors.white;
@@ -141,17 +214,17 @@ class AudioPlayerBar extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
           ),
           IconButton(
-            tooltip: '잠들기 타이머',
+            tooltip: '목소리 · 잠들기 타이머',
             visualDensity: VisualDensity.compact,
             icon: sleepText == null
-                ? Icon(Icons.bedtime_outlined, color: sub)
+                ? Icon(Icons.tune_rounded, color: sub)
                 : Badge(
                     backgroundColor: _gold,
                     textColor: const Color(0xFF0D1B2A),
                     label: Text(sleepText, style: const TextStyle(fontSize: 9)),
                     child: const Icon(Icons.bedtime_rounded, color: _gold),
                   ),
-            onPressed: () => _pickSleep(context),
+            onPressed: () => _openSettings(context),
           ),
           IconButton(
             tooltip: '닫기',

@@ -5,6 +5,7 @@
 // 인터넷 없이도 된다. 목소리는 기기(안드로이드·iOS·브라우저)가 가진 것을 쓴다.
 //
 // 설정 (SharedPreferences): 'audio_rate' 읽기 빠르기 (1.0 = 보통)
+//   'audio_voice_{ko-KR|en-US|zh-CN}' 고른 목소리 이름 (없으면 기기에서 가장 자연스러운 것을 자동으로)
 
 import 'dart:async';
 
@@ -31,6 +32,8 @@ class AudioBible extends ChangeNotifier {
   bool active = false;  // 플레이어가 열려 있음
   bool playing = false; // 소리가 나는 중
   double rate = 1.0;
+  String version = 'korv';
+  String? voiceName;  // 지금 쓰는 목소리
   DateTime? sleepAt;    // 이때 멈춤
   bool sleepAtChapterEnd = false;
   Timer? _sleepTimer;
@@ -52,12 +55,119 @@ class AudioBible extends ChangeNotifier {
       tts.setErrorHandler((_) => _onDone(_gen));
       _ready = true;
     }
-    await tts.setLanguage(switch (version) {
-      'kjv' => 'en-US',
-      'chiun' => 'zh-CN',
-      _ => 'ko-KR',
-    });
+    this.version = version;
+    await tts.setLanguage(langOf(version));
+    await _applyVoice();
     await _applyRate();
+  }
+
+  static String langOf(String version) => switch (version) {
+        'kjv' => 'en-US',
+        'chiun' => 'zh-CN',
+        _ => 'ko-KR',
+      };
+
+  static const _samples = {
+    'ko-KR': '태초에 하나님이 천지를 창조하시니라',
+    'en-US': 'In the beginning God created the heaven and the earth.',
+    'zh-CN': '起初，神創造天地。',
+  };
+
+  /// 목소리 이름으로 자연스러움 점수 (높을수록 사람 목소리에 가까움)
+  /// 엣지 'Online (Natural)', 아이폰 '향상됨/Premium', 안드로이드 '-network', 크롬 'Google'
+  static int voiceScore(String name) {
+    final n = name.toLowerCase();
+    var s = 0;
+    if (n.contains('natural') || n.contains('neural')) s += 50;
+    if (n.contains('premium') || n.contains('enhanced') || name.contains('향상') || name.contains('고품질')) s += 40;
+    if (n.contains('network')) s += 15;
+    if (n.contains('google')) s += 20;
+    if (n.contains('online')) s += 5;
+    if (n.contains('compact')) s -= 10;
+    return s;
+  }
+
+  /// 이 번역본 언어로 읽을 수 있는 기기 목소리 (자연스러운 순)
+  Future<List<Map<String, String>>> voices([String? forVersion]) async {
+    final tts = _tts ??= FlutterTts();
+    final lang = langOf(forVersion ?? version).toLowerCase();
+    final prefix = lang.substring(0, 2);
+    List raw = const [];
+    for (var i = 0; i < 3; i++) {
+      // 브라우저는 목소리 목록을 늦게 채운다
+      try {
+        raw = (await tts.getVoices as List?) ?? const [];
+      } catch (_) {
+        raw = const [];
+      }
+      if (raw.isNotEmpty) break;
+      await Future.delayed(const Duration(milliseconds: 300));
+    }
+    final list = <Map<String, String>>[];
+    final seen = <String>{};
+    for (final v in raw) {
+      if (v is! Map) continue;
+      final name = '${v['name'] ?? ''}';
+      final locale = '${v['locale'] ?? ''}'.replaceAll('_', '-');
+      if (name.isEmpty || !locale.toLowerCase().startsWith(prefix)) continue;
+      if (!seen.add(name)) continue;
+      list.add({'name': name, 'locale': locale});
+    }
+    // 점수 높은 순, 같으면 같은 지역(ko-KR) 먼저
+    list.sort((a, b) {
+      final d = voiceScore(b['name']!).compareTo(voiceScore(a['name']!));
+      if (d != 0) return d;
+      final ra = a['locale']!.toLowerCase() == lang ? 0 : 1;
+      final rb = b['locale']!.toLowerCase() == lang ? 0 : 1;
+      return ra.compareTo(rb);
+    });
+    return list;
+  }
+
+  Future<void> _applyVoice() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('audio_voice_${langOf(version)}');
+    final list = await voices();
+    if (list.isEmpty) {
+      voiceName = null;
+      return;
+    }
+    final pick = list.firstWhere((v) => v['name'] == saved, orElse: () => list.first);
+    voiceName = pick['name'];
+    try {
+      await _tts?.setVoice(pick);
+    } catch (_) {}
+  }
+
+  /// 목소리를 고르고 바로 들려준다 (읽는 중이면 지금 절을, 아니면 보기 문장을)
+  Future<void> chooseVoice(Map<String, String> v) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('audio_voice_${langOf(version)}', v['name']!);
+    final tts = _tts ??= FlutterTts();
+    voiceName = v['name'];
+    try {
+      await tts.setVoice(v);
+    } catch (_) {}
+    notifyListeners();
+    if (playing) {
+      await _speakCurrent();
+    } else {
+      _gen++;
+      await tts.stop();
+      await tts.setLanguage(langOf(version));
+      await tts.setVoice(v);
+      await _applyRate();
+      await tts.speak(_samples[langOf(version)] ?? '');
+    }
+  }
+
+  /// 처음 상태(자동으로 가장 자연스러운 목소리)로
+  Future<void> resetVoice() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('audio_voice_${langOf(version)}');
+    final list = await voices();
+    if (list.isNotEmpty) await chooseVoice(list.first);
+    await prefs.remove('audio_voice_${langOf(version)}');
   }
 
   // flutter_tts 빠르기: 안드로이드·iOS는 0.5가 보통, 웹은 1.0이 보통
