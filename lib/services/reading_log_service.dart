@@ -5,12 +5,32 @@
 // SharedPreferences 'reading_log' = {"2026-12-10": ["genesis:1", ...], ...}
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// 바이블 트래커 켜기/끄기 ('tracker_enabled', 기본 켜짐).
+/// 끄면 홈 단축·활동 탭에서 트래커가 사라지고 날짜별 기록도 멈춘다.
+/// 켜 둔 동안 쌓인 기록·플랜은 지우지 않는다.
+class TrackerSettings {
+  static const _key = 'tracker_enabled';
+  static final ValueNotifier<bool> enabled = ValueNotifier(true);
+
+  static Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    enabled.value = prefs.getBool(_key) ?? true;
+  }
+
+  static Future<void> set(bool on) async {
+    enabled.value = on;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_key, on);
+  }
+}
 
 class ReadingLogService {
   static const _key = 'reading_log';
@@ -30,6 +50,7 @@ class ReadingLogService {
   /// 오늘 이 장을 읽었다고 적는다 (같은 날 같은 장은 한 번만)
   static Future<void> log(String bookKey, int chapter, {DateTime? at}) async {
     final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('tracker_enabled') ?? true)) return; // 트래커 꺼짐
     final all = await load();
     final day = isoDate(at ?? DateTime.now());
     final list = all[day] ??= [];

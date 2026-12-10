@@ -58,6 +58,8 @@ class BibleReadPage extends StatefulWidget {
   /// 본문 안에서 건너뛰어 열린 경우 true — 뒤로 가기 기록을 이어 간다.
   /// 홈·검색 등 바깥에서 열면 false라서 기록을 새로 시작한다.
   final bool   keepHistory;
+  /// 열자마자 음성 성경으로 읽기 시작 (홈 '듣기')
+  final bool   autoListen;
 
   const BibleReadPage({
     super.key,
@@ -69,6 +71,7 @@ class BibleReadPage extends StatefulWidget {
     this.highlightVerse,
     this.resumeVerse,
     this.keepHistory = false,
+    this.autoListen = false,
   });
 
   @override
@@ -284,12 +287,14 @@ class _BibleReadPageState extends State<BibleReadPage>
     }
   }
 
-  Future<void> _startAudio() async {
+  bool _autoListened = false;
+
+  Future<void> _startAudio({int? fromVerse}) async {
     if (verses.isEmpty) return;
     if (_inkMode) _toggleInkMode();
     final sel = _prunedSelection().toList()..sort();
-    _updateTopVerse();
-    final from = sel.isNotEmpty ? sel.first : _topVerse;
+    if (fromVerse == null) _updateTopVerse();
+    final from = fromVerse ?? (sel.isNotEmpty ? sel.first : _topVerse);
     _clearSelection();
     _audio.onChapterEnd = _audioChapterEnd;
     _audioShown = 0;
@@ -527,6 +532,12 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 이어읽기: 읽던 절로 (처음 한 번만) ─────────────────────
   void _maybeResume(int chapter) {
+    if (widget.autoListen && !_autoListened && chapter == widget.chapter) {
+      _autoListened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startAudio(fromVerse: widget.resumeVerse ?? 1);
+      });
+    }
     final v = widget.resumeVerse;
     if (_resumed || v == null || v <= 1 || chapter != widget.chapter) return;
     _resumed = true;
@@ -1630,6 +1641,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                         curve: Curves.easeInOut),
                     onRibbons:     _showRibbons,
                     onBibleList:   () => _showBiblePicker(),
+                    onListen:      () => _startAudio(),
                   ),
                 ),
               ),
@@ -2233,6 +2245,7 @@ class _FixedBottomBar extends StatelessWidget {
   final VoidCallback onNextChapter;
   final VoidCallback onRibbons;
   final VoidCallback onBibleList;
+  final VoidCallback onListen;
 
   const _FixedBottomBar({
     required this.isDark,
@@ -2242,6 +2255,7 @@ class _FixedBottomBar extends StatelessWidget {
     required this.onNextChapter,
     required this.onRibbons,
     required this.onBibleList,
+    required this.onListen,
   });
 
   @override
@@ -2270,6 +2284,7 @@ class _FixedBottomBar extends StatelessWidget {
             children: [
               _FBtn(icon: Icons.chrome_reader_mode_rounded, label: AppLocale.s.dictionary,   color: sub, onTap: onDictionary),
               _FBtn(icon: Icons.search_rounded,             label: AppLocale.s.search,   color: sub, onTap: onSearch),
+              _FBtn(icon: Icons.headphones_rounded,         label: '듣기',   color: sub, onTap: onListen),
               // 중앙 다음 장 강조
               Expanded(
                 child: GestureDetector(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
 import 'package:google_fonts/google_fonts.dart';
+import 'services/reading_log_service.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'pages/splash_page.dart';
@@ -32,6 +33,7 @@ void main() async {
   await BookmarkService.init();
   await HighlightService.init();
   await MemoService.init();
+  await TrackerSettings.load();
 
   final prefs = await SharedPreferences.getInstance();
   final isDark = prefs.getBool('dark_mode') ?? false;

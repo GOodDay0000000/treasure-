@@ -11,6 +11,8 @@ import 'search_page.dart';
 import 'verse_memo_page.dart';
 import 'bible_tracker_page.dart';
 import 'kids_bible_page.dart';
+import 'main_navigation_page.dart';
+import '../services/reading_log_service.dart';
 import 'my_page.dart';
 import 'dictionary_page.dart';
 import '../models/verse_ref.dart';
@@ -142,7 +144,11 @@ class _BookSelectPageState extends State<BookSelectPage> {
   String _bookName    = '창세기';
   int    _chapter     = 1;
   int    _verse       = 1;   // 읽던 절 (책갈피 끈)
-  static const _defaultShortcuts = ['search', 'memo', 'dictionary', 'tracker'];
+  static const _maxShortcuts = 8; // 두 줄 × 4
+  static const _defaultShortcuts = [
+    'search', 'memo', 'dictionary', 'tracker',
+    'listen', 'kids', 'lab', 'mypage',
+  ];
   List<String> _shortcuts = List.of(_defaultShortcuts);
 
   @override
@@ -164,10 +170,14 @@ class _BookSelectPageState extends State<BookSelectPage> {
         .where(_QuickActions.allShortcuts.containsKey)
         .toSet()
         .toList();
-    final shortcuts = [
-      ...saved.take(4),
-      ..._defaultShortcuts.where((k) => !saved.contains(k)),
-    ].take(4).toList();
+    // 예전(4개 한 줄)에 저장한 사람도 새 기본값으로 두 줄을 채운다
+    final shortcuts = prefs.getStringList('main_shortcuts') == null ||
+            prefs.getInt('main_shortcuts_v') != 2
+        ? [
+            ...saved,
+            ..._defaultShortcuts.where((k) => !saved.contains(k)),
+          ].take(_maxShortcuts).toList()
+        : saved.take(_maxShortcuts).toList();
 
     if (mounted) {
       setState(() {
@@ -184,6 +194,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
   Future<void> _saveShortcuts() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('main_shortcuts', _shortcuts);
+    await prefs.setInt('main_shortcuts_v', 2);
   }
 
   // ── 읽기 화면 이동 ─────────────────────────────────────────
@@ -229,6 +240,25 @@ class _BookSelectPageState extends State<BookSelectPage> {
       case 'tracker':
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const BibleTrackerPage()));
+        break;
+      case 'listen':
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BibleReadPage(
+              version:       _version,
+              bookKey:       _bookKey,
+              bookName:      _bookName,
+              chapter:       _chapter,
+              totalChapters: BookSelectPage.getChapterCount(_bookKey),
+              resumeVerse:   _verse,
+              autoListen:    true,
+            ),
+          ),
+        ).then((_) => _loadPrefs());
+        break;
+      case 'lab':
+        MainNavigationPage.of(context)?.goToTab(1);
         break;
       case 'kids':
         Navigator.push(context,
@@ -434,14 +464,16 @@ class _BookSelectPageState extends State<BookSelectPage> {
                           fontWeight: FontWeight.w600,
                           color: text)),
                   const SizedBox(height: 6),
-                  Text('원하는 기능을 4개 선택하세요',
+                  Text('원하는 기능을 8개까지 고르세요 (두 줄)',
                       style: TextStyle(fontSize: 13, color: sub)),
                   const SizedBox(height: 16),
                   // 현재 선택 미리보기
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 18,
+                      runSpacing: 10,
                       children: _shortcuts.map((key) {
                         final info = _QuickActions.allShortcuts[key]
                             ?? _QuickActions.allShortcuts['search']!;
@@ -468,7 +500,9 @@ class _BookSelectPageState extends State<BookSelectPage> {
                   const SizedBox(height: 16),
                   Divider(height: 1, color: div),
                   // 전체 옵션
-                  ..._QuickActions.allShortcuts.entries.map((entry) {
+                  ..._QuickActions.allShortcuts.entries
+                      .where((e) => e.key != 'tracker' || TrackerSettings.enabled.value)
+                      .map((entry) {
                     final isSel = _shortcuts.contains(entry.key);
                     final info  = entry.value;
                     final avail = info['available'] as bool;
@@ -481,7 +515,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
                                       _shortcuts.remove(entry.key));
                                   setModal(() {});
                                 }
-                              } else if (_shortcuts.length < 4) {
+                              } else if (_shortcuts.length < _maxShortcuts) {
                                 setState(() => _shortcuts.add(entry.key));
                                 setModal(() {});
                               } else {
@@ -899,31 +933,48 @@ class _QuickActions extends StatelessWidget {
     'memo':       {'label': '말씀메모', 'icon': Icons.edit_note_rounded,        'available': true},
     'dictionary': {'label': '원어사전', 'icon': Icons.chrome_reader_mode_rounded, 'available': true},
     'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': true},
+    'listen':     {'label': '듣기',   'icon': Icons.headphones_rounded,         'available': true},
     'kids':       {'label': '어린이',  'icon': Icons.child_care_rounded,        'available': true},
+    'lab':        {'label': '성경사전', 'icon': Icons.local_library_rounded,   'available': true},
     'mypage':     {'label': '마이',   'icon': Icons.person_rounded,             'available': true},
   };
 
   @override
   Widget build(BuildContext context) {
     final cardBg = isDark ? const Color(0xFF16213E) : Colors.white;
-    return Column(
+    return ValueListenableBuilder<bool>(
+      valueListenable: TrackerSettings.enabled,
+      builder: (_, trackerOn, _) {
+        // 트래커를 끄면 그 자리는 빼고, 4칸씩 두 줄로 놓는다
+        final keys = shortcuts.where((k) => k != 'tracker' || trackerOn).toList();
+        final rows = <List<String>>[
+          for (var i = 0; i < keys.length; i += 4)
+            keys.sublist(i, (i + 4).clamp(0, keys.length)),
+        ];
+        return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: shortcuts.map((key) {
-            final info = allShortcuts[key] ?? allShortcuts['search']!;
-            return _QBtn(
-              icon:        info['icon'] as IconData,
-              label:       info['label'] as String,
-              isDark:      isDark,
-              primary:     primary,
-              cardBg:      cardBg,
-              onTap:       () => onTap(key),
-              onLongPress: onCustomize,
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 10),
+        for (final row in rows) ...[
+          Row(
+            children: [
+              for (final key in row)
+                Expanded(
+                  child: Center(
+                    child: _QBtn(
+                      icon:        (allShortcuts[key] ?? allShortcuts['search']!)['icon'] as IconData,
+                      label:       (allShortcuts[key] ?? allShortcuts['search']!)['label'] as String,
+                      isDark:      isDark,
+                      primary:     primary,
+                      cardBg:      cardBg,
+                      onTap:       () => onTap(key),
+                      onLongPress: onCustomize,
+                    ),
+                  ),
+                ),
+              for (var i = row.length; i < 4; i++) const Expanded(child: SizedBox()),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
         GestureDetector(
           onTap: onCustomize,
           child: Row(
@@ -939,6 +990,8 @@ class _QuickActions extends StatelessWidget {
           ),
         ),
       ],
+    );
+      },
     );
   }
 }

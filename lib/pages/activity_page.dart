@@ -9,6 +9,7 @@ import 'dictionary_page.dart';
 import 'my_page.dart';
 import 'bible_tracker_page.dart';
 import 'kids_bible_page.dart';
+import '../services/reading_log_service.dart';
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key});
@@ -145,8 +146,11 @@ class _ActivityPageState extends State<ActivityPage> {
               color: cardBg,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: TrackerSettings.enabled,
+              builder: (_, trackerOn, _) => Column(
               children: [
+                if (trackerOn)
                 _ToolTile(
                   icon: Icons.track_changes_rounded,
                   iconColor: const Color(0xFF00BCD4),
@@ -171,6 +175,7 @@ class _ActivityPageState extends State<ActivityPage> {
                 ),
               ],
             ),
+            ),
           ),
 
           const SizedBox(height: 28),
@@ -185,6 +190,22 @@ class _ActivityPageState extends State<ActivityPage> {
             ),
             child: Column(
               children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: TrackerSettings.enabled,
+                  builder: (_, on, _) => _SettingRow(
+                    icon: Icons.track_changes_rounded,
+                    iconColor: const Color(0xFF00BCD4),
+                    title: '바이블 트래커 사용',
+                    isDark: isDark,
+                    divColor: div,
+                    showDivider: true,
+                    trailing: Switch(
+                      value: on,
+                      onChanged: (v) => TrackerSettings.set(v),
+                    ),
+                    onTap: () => TrackerSettings.set(!on),
+                  ),
+                ),
                 _SettingRow(
                   icon: Icons.person_rounded,
                   iconColor: primary,

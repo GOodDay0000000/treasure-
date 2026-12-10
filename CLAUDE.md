@@ -151,9 +151,10 @@ assets/
   - 권 목록엔 이어 읽기 줄 없음 (기능이 많아 보여서 뺌 — 이어 읽기는 홈 카드에만)
   - 장·절 격자: 책 이름 제목 줄, 둥근 카드 칸, 읽던 장 테두리, 읽은 장 옅은 초록, 모든 장에 주석 있으면 점 숨김
   - test/bible_picker_test.dart
+- 홈 단축 버튼 (2026-12-10): 4칸 × 두 줄, 최대 8개 ('main_shortcuts', 'main_shortcuts_v'=2). 기본 = 검색·말씀메모·원어사전·트래커 / 듣기·어린이·성경사전(사전 탭)·마이
 - 엄지 색인: 홈 권 목록 위 갈래 탭(구약 율법서·역사서·시가서·대선지서·소선지서 / 신약 복음서·역사서·바울 서신·일반 서신·예언서),
   누르면 그 갈래로 넘어감 (갈래 머리 높이로 위치 계산, book_select_page _jumpToGroup)
-- 음성 성경 (2026-12-10, services/audio_bible_service.dart AudioBible, sheets/audio_player_bar.dart): ⋮ '들려주기'
+- 음성 성경 (2026-12-10, services/audio_bible_service.dart AudioBible, sheets/audio_player_bar.dart): 본문 하단 바 '듣기' · ⋮ '들려주기' · 홈 단축 '듣기'(이어읽기 자리에서 바로 읽기, BibleReadPage.autoListen)
   - 기기 음성 합성(flutter_tts)으로 한 절씩 → 녹음 저작권 없음, 오프라인. 읽는 절 표시·따라 스크롤(손으로 스크롤하면 4초 쉼)
   - 앞/다음 절, 빠르기 0.8~1.5 ('audio_rate'), 잠들기 타이머(15/30/60분·장 끝), 장 끝 → 다음 장 이어 읽기
   - 안드로이드 매니페스트 queries에 TTS_SERVICE 필요 (넣어 둠)
@@ -163,6 +164,7 @@ assets/
 - 플랜 (services/reading_plan_service.dart): 1년 통독 · 1년 구약·신약 함께 · 90일 핵심 · 90일 신약 · 30일 신약 · 40일 사복음서 · 60일 시편·잠언 · 직접 만들기(범위+일수)
   - 장을 날마다 고르게 나눔, 오늘 분량 칩(누르면 본문, 꾹 누르면 읽음 표시), 밀린 분량, 앞섬/밀림, 전체 일정 시트
 - 연속·최장 연속·이번 주·성경 전체 %, 월 달력(읽은 장 수만큼 진하게), 퀘스트 9개 (EXP)
+- 켜기/끄기: 활동 탭 설정 '바이블 트래커 사용' (TrackerSettings 'tracker_enabled'). 끄면 홈 단축·활동 타일이 숨고 날짜별 기록도 멈춤 (쌓인 기록·플랜은 그대로)
 - test/reading_plan_test.dart
 
 ### 어린이 성경 (2026-12-10, kids_bible_page.dart): 활동 탭 · 홈 단축 '어린이'
