@@ -35,7 +35,7 @@
   배경: #F7F9FC / 카드: #FFFFFF
   포인트: #1B4F72 (네이비) / 텍스트: #1A1A1A
 
-성경 읽기 화면: 라이트 #FFF8F0 / 다크 #1A2535
+성경 읽기 화면: 라이트 #FFFFFF 흰 종이(옅은 섬유 결 + 오른쪽 금박, sheets/paper_background.dart) / 다크 #1A2535
 활동/마이페이지: 라이트 #F8F6F2 / 다크 #1A1A2E
 ```
 
@@ -119,6 +119,16 @@ assets/
   - 장 고르기(본문·홈) 격자에 주석 있는 장 금색 점 + '주석 있는 장 n / 전체'
   - 주석 없는 장은 같은 책의 가까운 주석 있는 장으로 이동하는 칩
 - 펼친 자리 그대로 (2026-11-28): 화면 맨 위 절을 'last_read_verse'로 저장, 홈 이어읽기가 그 절로 열림 (resumeVerse, 하이라이트 없이)
+- 실물 성경 고증 (2026-12-10):
+  - 본문은 문단으로 이어 쓰기 + 작은 위첨자 절 번호(1절은 큰 장 숫자가 대신), 왼쪽 맞춤(양쪽 맞춤은 한글 간격이 깨짐)
+    문단 위치: assets/data/paragraphs.json (World English Bible 공개 도메인 USFM의 \p·\q 표시, tools/paragraphs/)
+  - 절 탭은 TextSpan 인식기, 절 위치는 각 절 첫머리 0폭 표지(_verseKeys)로 계산
+  - 주석 있는 절은 관주 표시처럼 위첨자 금빛 점, 선택·의미는 글자 위 형광/밑줄
+  - 쪽 머리: AppBar 제목이 지금 보이는 범위 '창세기 1:1–8' + 가는 겹줄
+- 본문 펜 (2026-12-10, sheets/page_ink.dart, services/page_ink_service.dart): AppBar 펜 아이콘
+  - 펜(잉크 4색) · 형광펜(4색, 거의 수평이면 곧게 폄) · 지우개(획 단위) · 되돌리기, 한 손가락=쓰기, 두 손가락=넘기기
+  - SharedPreferences 'page_ink:{book}:{ch}', 획마다 쓸 때의 보기(글씨 크기|글꼴|폭) 저장 → 같은 보기에서만 그림,
+    다르면 '그 보기로' 안내. 여백 노트는 ⋮ 메뉴·오른쪽 끝 밀기로 옮김
 - 종이 성경 느낌: 본문 명조 글꼴 NanumMyeongjo (OFL, assets/fonts, 보기 설정에서 명조/고딕 'reading_font'), 장 머리(권 이름 + 큰 장 숫자 + 닻 장식선)
 - 여백 노트 (sheets/margin_note_panel.dart): AppBar 펜 아이콘 또는 오른쪽 끝을 밀면 오른쪽에서 열리는 필기 패널
   - 글 / 손글씨(공책 줄, 잉크 4색, 되돌리기) → 말씀메모(MemoService, 손글씨는 drawing 블록)로 절과 함께 저장

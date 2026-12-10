@@ -109,7 +109,7 @@ class _MeditationScrollPageState extends State<MeditationScrollPage> {
     final sub  = isDark ? const Color(0xFF7A90A4) : const Color(0xFF8A7F6E);
     final bg = isDark
         ? const [Color(0xFF0D1B2A), Color(0xFF1A2535)]
-        : const [Color(0xFFFFF8F0), Color(0xFFF3E9D8)];
+        : const [Color(0xFFFFFFFF), Color(0xFFF6F2EA)]; // 본문과 같은 흰 종이
 
     return Scaffold(
       extendBodyBehindAppBar: true,
