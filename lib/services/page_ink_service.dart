@@ -50,21 +50,24 @@ class InkStroke {
 }
 
 /// 보기 상태 → 필기 짝맞춤 키. 폭은 8px 단위로 묶어 작은 차이는 같은 보기로 본다.
+/// lines: 절마다 보기(한 절씩 줄 바꿈). 클래식(문단)은 예전 키와 같게 꼬리표 없음.
 String inkLayoutKey({
   required double fontSize,
   required String font,
   required double width,
+  bool lines = false,
 }) =>
-    '${fontSize.toStringAsFixed(0)}|$font|${(width / 8).round() * 8}';
+    '${fontSize.toStringAsFixed(0)}|$font|${(width / 8).round() * 8}${lines ? '|lines' : ''}';
 
-/// 레이아웃 키에서 글씨 크기·글꼴 꺼내기 (다른 보기로 쓴 필기 안내용)
-({double fontSize, String font, double width})? parseInkLayout(String key) {
+/// 레이아웃 키에서 보기 상태 꺼내기 (다른 보기로 쓴 필기 안내용)
+({double fontSize, String font, double width, bool lines})? parseInkLayout(String key) {
   final p = key.split('|');
-  if (p.length != 3) return null;
+  if (p.length < 3) return null;
   return (
     fontSize: double.tryParse(p[0]) ?? 20,
     font: p[1],
     width: double.tryParse(p[2]) ?? 0,
+    lines: p.length > 3 && p[3] == 'lines',
   );
 }
 
