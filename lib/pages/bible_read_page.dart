@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/verse_ref.dart';
@@ -617,7 +618,7 @@ class _BibleReadPageState extends State<BibleReadPage>
           ctx,
           duration:  const Duration(milliseconds: 450),
           curve:     Curves.easeOutCubic,
-          alignment: 0.1,
+          alignment: 0.16,
         );
       });
     });
@@ -720,21 +721,23 @@ class _BibleReadPageState extends State<BibleReadPage>
         notification.metrics.axis == Axis.vertical) {
       _updateTopVerse();
     }
+    // 읽으며 내려가면 막대·머리를 접고, 손으로 되올리면 다시 펼친다 (iOS 26 방식).
+    // 사람이 넘길 때만 — 앱이 펼친 자리로 옮기는 스크롤에는 반응하지 않는다
+    if (notification is UserScrollNotification &&
+        notification.metrics.axis == Axis.vertical &&
+        !_inkMode) {
+      if (notification.direction == ScrollDirection.reverse && _bottomBarVisible) {
+        setState(() => _bottomBarVisible = false);
+      } else if (notification.direction == ScrollDirection.forward && !_bottomBarVisible) {
+        setState(() => _bottomBarVisible = true);
+      }
+    }
     if (notification is ScrollUpdateNotification) {
       // 쪽 머리 범위는 넘기는 동안에도 (0.12초마다) 따라 바뀐다
       if (notification.metrics.axis == Axis.vertical &&
           DateTime.now().difference(_lastRangeCheck).inMilliseconds > 120) {
         _lastRangeCheck = DateTime.now();
         _updateTopVerse();
-      }
-      if (_inkMode) return; // 필기 중엔 아래 막대(도구)를 숨기지 않는다
-      // 읽으며 내려가면 막대를 접어 자리 알약만, 손으로 되올리면 다시 펼친다 (iOS 26 방식)
-      if (notification.metrics.axis != Axis.vertical) return;
-      final d =notification.scrollDelta ?? 0;
-      if (d > 3 && _bottomBarVisible) {
-        setState(() => _bottomBarVisible = false);
-      } else if (d < -10 && !_bottomBarVisible) {
-        setState(() => _bottomBarVisible = true);
       }
     }
   }
@@ -1459,56 +1462,6 @@ class _BibleReadPageState extends State<BibleReadPage>
               onGoToVerse: _scrollToVerse,
               onChanged: () => _loadChapterData(_currentChapter),
             ),
-      appBar: AppBar(
-        backgroundColor: bgColor,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        // 쪽 머리 아래 가는 겹줄 (종이 성경 머리글 선)
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(4),
-          child: Column(children: [
-            Container(height: 0.8, color: ruleColor),
-            const SizedBox(height: 1.6),
-            Container(height: 0.5, color: ruleColor),
-          ]),
-        ),
-        leading: IconButton(
-          tooltip: '닫기',
-          icon: const Icon(Icons.arrow_back_rounded),
-          // maybePop이 아니라 pop — 뒤로 가기 기록과 상관없이 본문을 닫는다
-          onPressed: () => Navigator.pop(context),
-        ),
-        // 쪽 머리: 이 화면에 보이는 범위 (종이 성경 윗단처럼)
-        // 쪽 머리: 이 화면에 보이는 범위. 누르면 성경 전체 (책·장 고르기)
-        title: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => _showBiblePicker(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(_runningHead(),
-                      maxLines: 1,
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                          fontFamily: _bodyFont)),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Icon(Icons.expand_more_rounded, size: 18, color: textColor.withValues(alpha: 0.5)),
-            ]),
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          // 오른쪽 균형용 (← 버튼과 같은 넓이) — 버튼은 아래 떠 있는 막대 ⋯ 메뉴에
-          const SizedBox(width: 48),
-        ],
-      ),
       body: PaperBackground(
         isDark: isDark,
         child: Stack(
@@ -1575,6 +1528,29 @@ class _BibleReadPageState extends State<BibleReadPage>
               },
             ),
           ),
+
+          // 떠 있는 막대 뒤 본문이 비치지 않게 아래쪽을 종이색으로 흐림
+          if (_prunedSelection().isEmpty && !_inkMode && !_audio.active)
+            Positioned(
+              left: 0, right: 0, bottom: 0,
+              height: MediaQuery.of(context).padding.bottom + 96,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, 0.55, 1],
+                      colors: [
+                        bgColor.withValues(alpha: 0),
+                        bgColor.withValues(alpha: 0.82),
+                        bgColor,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
           // ── 절 선택 액션바 ────────────────────────────────
           Positioned(
@@ -1669,6 +1645,71 @@ class _BibleReadPageState extends State<BibleReadPage>
                 onTap: _goBack,
               ),
             ),
+          // ── 쪽 머리 (읽으며 내려가면 막대와 함께 위로 숨음) ──
+          Positioned(
+            left: 0, right: 0, top: 0,
+            child: AnimatedSlide(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              offset: _bottomBarVisible || _inkMode ? Offset.zero : const Offset(0, -1),
+              child: AppBar(
+                backgroundColor: bgColor,
+                surfaceTintColor: Colors.transparent,
+                scrolledUnderElevation: 0,
+                // 쪽 머리 아래 가는 겹줄 (종이 성경 머리글 선)
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(4),
+                  child: Column(children: [
+                    Container(height: 0.8, color: ruleColor),
+                    const SizedBox(height: 1.6),
+                    Container(height: 0.5, color: ruleColor),
+                  ]),
+                ),
+                leading: IconButton(
+                  tooltip: '닫기',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  // maybePop이 아니라 pop — 뒤로 가기 기록과 상관없이 본문을 닫는다
+                  onPressed: () => Navigator.pop(context),
+                ),
+                // 쪽 머리: 이 화면에 보이는 범위 (종이 성경 윗단처럼)
+                // 쪽 머리: 이 화면에 보이는 범위. 누르면 성경 전체 (책·장 고르기)
+                title: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _showBiblePicker(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(_runningHead(),
+                              maxLines: 1,
+                              style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                  fontFamily: _bodyFont)),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(Icons.expand_more_rounded, size: 18, color: textColor.withValues(alpha: 0.5)),
+                    ]),
+                  ),
+                ),
+                centerTitle: true,
+                actions: [
+                  // 오른쪽 균형용 (← 버튼과 같은 넓이) — 버튼은 아래 떠 있는 막대 ⋯ 메뉴에
+                  const SizedBox(width: 48),
+                ],
+              ),
+            ),
+          ),
+          // 머리가 숨어도 상태 표시줄 밑으로 글자가 비치지 않게
+          Positioned(
+            left: 0, right: 0, top: 0,
+            height: MediaQuery.of(context).padding.top,
+            child: ColoredBox(color: bgColor),
+          ),
         ],
       ),
       ),
@@ -1701,7 +1742,9 @@ class _BibleReadPageState extends State<BibleReadPage>
     );
   }
 
-  static const _pagePadding = EdgeInsets.fromLTRB(22, 12, 22, 130);
+  // 위쪽은 겹쳐 떠 있는 쪽 머리 높이만큼 비움
+  double get _headerHeight => MediaQuery.of(context).padding.top + kToolbarHeight + 4;
+  EdgeInsets get _pagePadding => EdgeInsets.fromLTRB(22, 12 + _headerHeight, 22, 130);
 
   // ── 본문: 종이 성경처럼 문단으로 이어 쓰기 ──────────────────
   // 절 번호는 작은 위첨자, 새 문단에서만 줄을 바꾼다 (문단: assets/data/paragraphs.json).
@@ -2223,7 +2266,7 @@ class _VerseSkeletonState extends State<_VerseSkeleton>
     final lineH = widget.fontSize * 1.4;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.only(left: 20, right: 20, top: 12, bottom: 130),
+      padding: EdgeInsets.only(left: 20, right: 20, top: 16 + MediaQuery.of(context).padding.top + kToolbarHeight, bottom: 130),
       physics: const NeverScrollableScrollPhysics(),
       child: AnimatedBuilder(
         animation: _ctrl,

@@ -113,14 +113,16 @@ class ReadingFloatingBar extends StatelessWidget {
           _BarButton(icon: Icons.headphones_rounded, label: '듣기', color: fg, onTap: onListen),
           Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: PopupMenuButton<ReadingMenuItem>(
-              tooltip: '읽기 메뉴',
-              position: PopupMenuPosition.over,
-              offset: const Offset(0, -12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              color: _surface(isDark),
-              onSelected: onMenu,
-              itemBuilder: (_) => _menuItems(),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () async {
+                final v = await showReadingMenuSheet(context,
+                    isDark: isDark,
+                    primary: primary,
+                    hymnCount: hymnCount,
+                    commentaryCount: commentaryCount);
+                if (v != null) onMenu(v);
+              },
               child: Container(
                 width: 52,
                 height: 40,
@@ -143,42 +145,104 @@ class ReadingFloatingBar extends StatelessWidget {
     );
   }
 
-  List<PopupMenuEntry<ReadingMenuItem>> _menuItems() {
-    final fg = _ink(isDark), sub = _sub(isDark);
-    PopupMenuItem<ReadingMenuItem> item(ReadingMenuItem v, IconData icon, String label,
-            {int? count, String? hint}) =>
-        PopupMenuItem<ReadingMenuItem>(
-          value: v,
-          height: 44,
-          child: Row(children: [
-            Icon(icon, size: 19, color: fg),
-            const SizedBox(width: 12),
-            Text(label, style: TextStyle(fontSize: 14.5, color: fg)),
-            const Spacer(),
-            if (count != null)
-              Text(count > 0 ? '$count' : '없음',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: count > 0 ? _gold : sub.withValues(alpha: 0.6))),
-            if (hint != null) Text(hint, style: TextStyle(fontSize: 12, color: sub)),
-          ]),
+}
+
+/// ⋯ 메뉴: 위에 자주 쓰는 넷(찬송·주석·책갈피·펜)을 큰 칸으로, 아래는 목록 —
+/// iOS 공유 시트처럼. 고른 항목을 돌려준다.
+Future<ReadingMenuItem?> showReadingMenuSheet(
+  BuildContext context, {
+  required bool isDark,
+  required Color primary,
+  required int hymnCount,
+  required int commentaryCount,
+}) {
+  final fg = _ink(isDark), sub = _sub(isDark);
+  return showModalBottomSheet<ReadingMenuItem>(
+    context: context,
+    backgroundColor: _surface(isDark),
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (ctx) {
+      Widget tile(ReadingMenuItem v, IconData icon, String label, {int? count}) {
+        final has = count == null || count > 0;
+        return Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Material(
+              color: isDark ? const Color(0xFF16273A) : const Color(0xFFF5F2EC),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.pop(ctx, v),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Column(children: [
+                    Badge(
+                      isLabelVisible: count != null && count > 0,
+                      label: Text('$count', style: const TextStyle(fontSize: 10)),
+                      backgroundColor: _gold,
+                      textColor: const Color(0xFF1A1A1A),
+                      offset: const Offset(10, -6),
+                      child: Icon(icon,
+                          size: 26, color: has ? fg : sub.withValues(alpha: 0.55)),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: has ? fg : sub.withValues(alpha: 0.7))),
+                  ]),
+                ),
+              ),
+            ),
+          ),
         );
-    return [
-      item(ReadingMenuItem.hymns, Icons.music_note_rounded, '찬송', count: hymnCount),
-      item(ReadingMenuItem.commentary, Icons.menu_book_rounded, '주석', count: commentaryCount),
-      item(ReadingMenuItem.ribbons, Icons.bookmarks_rounded, '책갈피'),
-      const PopupMenuDivider(),
-      item(ReadingMenuItem.pen, Icons.edit_outlined, '펜으로 쓰기'),
-      item(ReadingMenuItem.search, Icons.search_rounded, '검색'),
-      item(ReadingMenuItem.viewSettings, Icons.text_fields_rounded, '보기 설정', hint: '글씨·글꼴'),
-      const PopupMenuDivider(),
-      item(ReadingMenuItem.verseMemos, Icons.edit_note_rounded, '말씀메모'),
-      item(ReadingMenuItem.marginNotes, Icons.draw_outlined, '여백 노트'),
-      item(ReadingMenuItem.meditation, Icons.swipe_up_rounded, '한 절씩 묵상'),
-      item(ReadingMenuItem.help, Icons.help_outline_rounded, '도움말'),
-    ];
-  }
+      }
+
+      Widget row(ReadingMenuItem v, IconData icon, String label, {String? hint}) => ListTile(
+            dense: true,
+            visualDensity: const VisualDensity(vertical: -1),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 22),
+            leading: Icon(icon, size: 21, color: fg),
+            title: Text(label, style: TextStyle(fontSize: 15, color: fg)),
+            trailing: hint == null
+                ? null
+                : Text(hint, style: TextStyle(fontSize: 12.5, color: sub)),
+            onTap: () => Navigator.pop(ctx, v),
+          );
+
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(children: [
+                tile(ReadingMenuItem.hymns, Icons.music_note_rounded, '찬송', count: hymnCount),
+                tile(ReadingMenuItem.commentary, Icons.menu_book_rounded, '주석',
+                    count: commentaryCount),
+                tile(ReadingMenuItem.ribbons, Icons.bookmarks_rounded, '책갈피'),
+                tile(ReadingMenuItem.pen, Icons.edit_outlined, '펜'),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            Divider(height: 1, indent: 22, endIndent: 22, color: _hair(isDark)),
+            const SizedBox(height: 4),
+            row(ReadingMenuItem.search, Icons.search_rounded, '검색'),
+            row(ReadingMenuItem.viewSettings, Icons.text_fields_rounded, '보기 설정',
+                hint: '글씨·글꼴'),
+            row(ReadingMenuItem.verseMemos, Icons.edit_note_rounded, '말씀메모'),
+            row(ReadingMenuItem.marginNotes, Icons.draw_outlined, '여백 노트'),
+            row(ReadingMenuItem.meditation, Icons.swipe_up_rounded, '한 절씩 묵상'),
+            row(ReadingMenuItem.help, Icons.help_outline_rounded, '도움말'),
+          ]),
+        ),
+      );
+    },
+  );
 }
 
 class _BarButton extends StatelessWidget {
