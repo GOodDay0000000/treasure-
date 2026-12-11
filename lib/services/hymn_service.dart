@@ -82,6 +82,30 @@ class HymnService {
     return _all!;
   }
 
+  // 찬송 번호 → 앱 안에서 틀 유튜브 영상 id (assets/data/hymn_videos.json, tools/hymns/)
+  Map<int, String>? _videos;
+
+  /// 앱 안 유튜브 플레이어로 틀 영상 id. 없으면 null → 유튜브 검색으로 연다.
+  Future<String?> videoFor(int number) async {
+    if (_videos == null) {
+      try {
+        final raw = await rootBundle.loadString('assets/data/hymn_videos.json');
+        loadVideos(raw);
+      } catch (_) {
+        _videos = {};
+      }
+    }
+    return _videos![number];
+  }
+
+  void loadVideos(String raw) {
+    final m = jsonDecode(raw) as Map<String, dynamic>;
+    _videos = {
+      for (final e in m.entries)
+        if (e.value is String && (e.value as String).isNotEmpty) int.parse(e.key): e.value as String,
+    };
+  }
+
   /// 테스트에서도 쓰려고 문자열로 받는다.
   void load(String raw) {
     final list = (jsonDecode(raw) as List)

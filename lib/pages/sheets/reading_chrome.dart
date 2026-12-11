@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/commentary_service.dart';
 import '../../services/hymn_service.dart';
+import 'hymn_video_player.dart';
 
 const _gold = Color(0xFFC9A84C);
 
@@ -216,6 +217,22 @@ class ListenPlaylist extends StatefulWidget {
 class _ListenPlaylistState extends State<ListenPlaylist> {
   int _tab = 0; // 0 말씀 · 1 찬양
   late Future<List<ChapterHymn>> _hymns;
+  // 앱 안에서 재생 중인 찬송 (영상 id가 있을 때)
+  ChapterHymn? _playing;
+  String? _playingId;
+
+  Future<void> _playHymn(ChapterHymn h) async {
+    final id = await HymnService().videoFor(h.hymn.number);
+    if (!mounted) return;
+    if (id == null) {
+      _open(h.hymn.listenUri); // 아직 영상을 못 고른 곡은 유튜브 검색으로
+      return;
+    }
+    setState(() {
+      _playing = h;
+      _playingId = id;
+    });
+  }
 
   @override
   void initState() {
@@ -393,6 +410,20 @@ class _ListenPlaylistState extends State<ListenPlaylist> {
       future: _hymns,
       builder: (_, snap) {
         final hymns = snap.data ?? const <ChapterHymn>[];
+        if (_playing != null && _playingId != null) {
+          return HymnVideoView(
+            key: ValueKey(_playingId),
+            videoId: _playingId!,
+            number: _playing!.hymn.number,
+            title: _playing!.hymn.title,
+            isDark: isDark,
+            accent: accent,
+            onBack: () => setState(() {
+              _playing = null;
+              _playingId = null;
+            }),
+          );
+        }
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           label('찬송가 · 이 장 말씀으로 지은 곡', hymns.isEmpty ? null : '${hymns.length}곡'),
           if (snap.connectionState != ConnectionState.done)
@@ -412,7 +443,7 @@ class _ListenPlaylistState extends State<ListenPlaylist> {
                 children: [
                   for (final h in hymns)
                     InkWell(
-                      onTap: () => _open(h.hymn.listenUri),
+                      onTap: () => _playHymn(h),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
                         child: Row(children: [

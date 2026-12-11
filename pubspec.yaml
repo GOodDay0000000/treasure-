@@ -48,6 +48,7 @@ dependencies:
   just_audio: ^0.10.6
   http: ^1.6.0
   url_launcher: ^6.3.3
+  youtube_player_iframe: ^6.0.4
 
 
 
@@ -327,6 +328,7 @@ flutter:
     - assets/data/paragraphs.json
     - assets/data/kids_bible.json
     - assets/data/hymns.json
+    - assets/data/hymn_videos.json
     - assets/data/commentary/index.json
     - assets/data/commentary/genesis/
     - assets/data/commentary/exodus/

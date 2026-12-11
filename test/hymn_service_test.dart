@@ -31,4 +31,11 @@ void main() {
       expect(u.queryParameters['search_query'], '새찬송가 338장 내 주를 가까이 하게 함은');
     });
   });
+
+  test('in-app video ids by hymn number, empty ones skipped', () async {
+    final s = HymnService()..loadVideos('{"570": "abcdefghijk", "338": ""}');
+    expect(await s.videoFor(570), 'abcdefghijk');
+    expect(await s.videoFor(338), isNull);
+    expect(await s.videoFor(8), isNull);
+  });
 }
