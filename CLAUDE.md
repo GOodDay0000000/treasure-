@@ -158,8 +158,8 @@ assets/
     - 찬양: 이 장 말씀으로 지은 찬송(누르면 유튜브) + '근거 말씀 · 원곡 자세히'(찬송 패널) + CCM 한 줄(유튜브 검색 '{책} {장}장 CCM')
     - 찬송이 있으면 듣기·찬양 칸에 금색 점. 찬송·CCM 녹음은 앱에 넣지 않음 (저작권)
     - 앱 안에서 듣기 (2026-12-11): 찬송을 누르면 창 안에서 유튜브 공식 임베드 플레이어로 재생 (youtube_player_iframe, sheets/hymn_video_player.dart).
-      영상 id = assets/data/hymn_videos.json (145/181곡, tools/hymns/videos_part*.json 검토용 원본 + merge_videos.py). oEmbed로 임베드 허용 확인한 것만.
-      주로 '방주의 은혜' 채널. 못 고른 36곡(105~209 사이)은 유튜브 검색으로 열림 → 다시 찾아 채우기. 화면 끄면 멈춤(유튜브 약관)
+      영상 id = assets/data/hymn_videos.json (181/181곡, tools/hymns/videos_part*.json 검토용 원본 + merge_videos.py). oEmbed로 임베드 허용 확인한 것만.
+      주로 '방주의 은혜'(101곡) · '모든것이하나님은혜'(25곡). 들어 볼 곡(반주만·영어·성가대 등): 131 · 538 · 535 · 112 · 123 · 150 · 371 · 615. 화면 끄면 멈춤(유튜브 약관)
   - 더 보기 = 아래에서 올라오는 시트: 위 큰 칸 펜 · 검색 · 보기 설정 · 말씀메모 / 아래 목록 여백 노트 · 한 절씩 묵상 · 도움말 (showReadingMenuSheet)
   - 읽으며 손으로 내려가면 위 쪽 머리도 함께 위로 숨고 막대는 '29:14' 자리 알약으로 접힘 (UserScrollNotification — 앱이 펼친 자리로 옮기는 스크롤엔 반응 안 함).
     되올리거나 여백 탭(절 아닌 곳)·알약 탭으로 위아래 함께 펼침. 쪽 머리는 Scaffold appBar가 아니라 본문 위에 겹쳐 떠 있음(_pagePadding 위쪽 = 머리 높이). 첫 실행 안내 'reading_chrome_hint'
