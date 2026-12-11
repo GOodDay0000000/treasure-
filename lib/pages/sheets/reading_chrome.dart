@@ -7,7 +7,6 @@
 // 유튜브 댓글 미리보기에서 따옴.
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../services/commentary_service.dart';
 import '../../services/hymn_service.dart';
 
@@ -181,187 +180,141 @@ class _BarButton extends StatelessWidget {
       );
 }
 
-/// 듣기: 말씀 듣기 + 이 장 찬송 + CCM 찾기를 한곳에 (스포티파이 '다음 재생'처럼).
-/// 찬송·CCM 녹음은 앱에 넣지 않고 유튜브 검색으로 연다 (저작권).
-Future<void> showListenSheet(
-  BuildContext context, {
-  required bool isDark,
-  required Color primary,
-  required String bookName,
-  required int chapter,
-  required int topVerse,
-  required List<ChapterHymn> hymns,
-  required ValueChanged<int> onListenWord,
-  required VoidCallback onOpenHymns,
-}) {
-  final fg = _ink(isDark), sub = _sub(isDark);
-  final accent = isDark ? _gold : primary;
-  final card = isDark ? const Color(0xFF16273A) : const Color(0xFFF5F2EC);
+/// 듣기를 누르면 막대 바로 위에 뜨는 재생목록 (애플 뮤직 '다음 재생' · 스포티파이 대기열처럼).
+/// 이 장부터 책 끝까지 장이 줄줄이 이어진다. 찬송은 맨 아래 한 줄로만.
+class ListenPlaylist extends StatelessWidget {
+  final bool isDark;
+  final Color primary;
+  final String bookName;
+  final int chapter, totalChapters, topVerse, hymnCount;
+  final int? Function(int chapter) verseCount;
+  final void Function(int chapter, int fromVerse) onPlay;
+  final VoidCallback onHymns, onClose;
 
-  Future<void> open(BuildContext ctx, Uri uri) async {
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && ctx.mounted) {
-      ScaffoldMessenger.of(ctx)
-          .showSnackBar(const SnackBar(content: Text('유튜브를 열 수 없어요')));
-    }
-  }
+  const ListenPlaylist({
+    super.key,
+    required this.isDark,
+    required this.primary,
+    required this.bookName,
+    required this.chapter,
+    required this.totalChapters,
+    required this.topVerse,
+    required this.hymnCount,
+    required this.verseCount,
+    required this.onPlay,
+    required this.onHymns,
+    required this.onClose,
+  });
 
-  Widget section(String title, {String? trailing}) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 8),
-        child: Row(children: [
-          Text(title,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: sub)),
-          const Spacer(),
-          if (trailing != null) Text(trailing, style: TextStyle(fontSize: 12, color: sub)),
-        ]),
-      );
+  @override
+  Widget build(BuildContext context) {
+    final fg = _ink(isDark), sub = _sub(isDark);
+    final accent = isDark ? _gold : primary;
+    final last = (chapter + 4).clamp(chapter, totalChapters);
+    final rest = totalChapters - last;
 
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: _surface(isDark),
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (ctx) {
-      final shown = hymns.take(3).toList();
-      return SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // ── 말씀 듣기 ──
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Material(
-                  color: accent.withValues(alpha: isDark ? 0.16 : 0.08),
-                  borderRadius: BorderRadius.circular(16),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      onListenWord(1);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
-                      child: Row(children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-                          child: Icon(Icons.play_arrow_rounded,
-                              color: isDark ? const Color(0xFF0D1B2A) : Colors.white, size: 28),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('말씀 듣기',
-                                style: TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.w700, color: fg)),
-                            const SizedBox(height: 2),
-                            Text('$bookName $chapter장 처음부터',
-                                style: TextStyle(fontSize: 13, color: sub)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-              if (topVerse > 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: ActionChip(
-                      avatar: Icon(Icons.play_arrow_rounded, size: 18, color: accent),
-                      label: Text('읽던 $chapter:$topVerse절부터'),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        onListenWord(topVerse);
-                      },
-                    ),
-                  ),
-                ),
-
-              // ── 이 장 찬송 ──
-              section('이 장 말씀으로 지은 찬송',
-                  trailing: hymns.isEmpty ? null : '${hymns.length}곡'),
-              if (hymns.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: Text('이 장에 바탕을 둔 찬송은 아직 없어요',
-                      style: TextStyle(fontSize: 13.5, color: sub)),
-                )
-              else ...[
-                for (final h in shown)
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                    leading: Container(
-                      width: 44,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: card,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text('${h.hymn.number}',
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w700, color: _gold)),
-                    ),
-                    title: Text(h.hymn.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 15, color: fg)),
-                    subtitle: Text(
-                        h.ref.v1 == h.ref.v2
-                            ? '${h.ref.chapter}:${h.ref.v1}'
-                            : '${h.ref.chapter}:${h.ref.v1}–${h.ref.v2}',
-                        style: TextStyle(fontSize: 12, color: sub)),
-                    trailing: Icon(Icons.play_circle_outline_rounded, color: accent),
-                    onTap: () => open(ctx, h.hymn.listenUri),
-                  ),
-                Padding(
+    Widget row(int ch) {
+      final now = ch == chapter;
+      final n = verseCount(ch);
+      return InkWell(
+        onTap: () => onPlay(ch, 1),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 9, 10, 9),
+          child: Row(children: [
+            SizedBox(
+              width: 30,
+              child: now
+                  ? Icon(Icons.play_circle_fill_rounded, color: accent, size: 26)
+                  : Text('${ch - chapter + 1}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: sub,
+                          fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('$bookName $ch장',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: now ? FontWeight.w700 : FontWeight.w500,
+                        color: now ? accent : fg)),
+                if (now || n != null)
+                  Text(
+                      [if (now) '지금 펼친 장', if (n != null) '$n절'].join(' · '),
+                      style: TextStyle(fontSize: 12, color: sub)),
+              ]),
+            ),
+            if (now && topVerse > 1)
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: accent,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        onOpenHymns();
-                      },
-                      child: Text(
-                          hymns.length > shown.length
-                              ? '찬송 ${hymns.length}곡 모두 · 근거 말씀 보기'
-                              : '근거 말씀 · 원곡 자세히 보기',
-                          style: TextStyle(color: accent)),
-                    ),
-                  ),
                 ),
-              ],
-
-              // ── CCM ──
-              section('CCM'),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                leading: Icon(Icons.queue_music_rounded, color: fg),
-                title: Text('$bookName $chapter장 CCM 찾아 듣기',
-                    style: TextStyle(fontSize: 15, color: fg)),
-                subtitle: Text('유튜브에서 열려요', style: TextStyle(fontSize: 12, color: sub)),
-                trailing: Icon(Icons.open_in_new_rounded, size: 19, color: sub),
-                onTap: () => open(
-                    ctx,
-                    Uri.https('www.youtube.com', '/results',
-                        {'search_query': '$bookName $chapter장 CCM'})),
+                onPressed: () => onPlay(ch, topVerse),
+                child: Text('$topVerse절부터', style: const TextStyle(fontSize: 13)),
               ),
-            ]),
-          ),
+          ]),
         ),
       );
-    },
-  );
+    }
+
+    return Material(
+      color: _surface(isDark),
+      elevation: 10,
+      shadowColor: Colors.black.withValues(alpha: isDark ? 0.55 : 0.2),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: _hair(isDark), width: 0.6),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 6, 2),
+          child: Row(children: [
+            Icon(Icons.queue_music_rounded, size: 19, color: fg),
+            const SizedBox(width: 8),
+            Text('재생목록',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg)),
+            const Spacer(),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: '닫기',
+              icon: Icon(Icons.close_rounded, size: 20, color: sub),
+              onPressed: onClose,
+            ),
+          ]),
+        ),
+        for (var ch = chapter; ch <= last; ch++) row(ch),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(54, 2, 16, 10),
+          child: Text(
+              rest > 0
+                  ? '장 끝에서 다음 장으로 이어져요 · 뒤로 $rest장 더'
+                  : (last == totalChapters ? '$bookName 끝까지 이어져요' : ''),
+              style: TextStyle(fontSize: 11.5, color: sub)),
+        ),
+        if (hymnCount > 0) ...[
+          Divider(height: 1, color: _hair(isDark)),
+          InkWell(
+            onTap: onHymns,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+              child: Row(children: [
+                const Icon(Icons.music_note_rounded, size: 17, color: _gold),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('이 말씀으로 지은 찬송 $hymnCount곡',
+                      style: TextStyle(fontSize: 13.5, color: fg)),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 20, color: sub),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 /// ⋯ 메뉴: 위에 자주 쓰는 넷(찬송·주석·책갈피·펜)을 큰 칸으로, 아래는 목록 —

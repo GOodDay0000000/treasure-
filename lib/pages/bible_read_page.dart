@@ -727,7 +727,10 @@ class _BibleReadPageState extends State<BibleReadPage>
         notification.metrics.axis == Axis.vertical &&
         !_inkMode) {
       if (notification.direction == ScrollDirection.reverse && _bottomBarVisible) {
-        setState(() => _bottomBarVisible = false);
+        setState(() {
+          _bottomBarVisible = false;
+          _listenOpen = false;
+        });
       } else if (notification.direction == ScrollDirection.forward && !_bottomBarVisible) {
         setState(() => _bottomBarVisible = true);
       }
@@ -884,20 +887,51 @@ class _BibleReadPageState extends State<BibleReadPage>
     );
   }
 
-  // ── 듣기: 말씀 · 이 장 찬송 · CCM ─────────────────────────
-  Future<void> _openListen() async {
-    final hymns = await HymnService().forChapter(widget.bookKey, _currentChapter);
+  // ── 듣기: 막대 바로 위 재생목록 ─────────────────────────────
+  bool _listenOpen = false;
+
+  void _toggleListen() {
+    if (!_listenOpen) {
+      _updateTopVerse();
+      // 다음 장 절 수를 보여 주려고 미리 불러 둔다
+      for (var ch = _currentChapter + 1;
+          ch <= (_currentChapter + 4).clamp(1, widget.totalChapters);
+          ch++) {
+        _fetchChapter(ch).then((_) {
+          if (mounted && _listenOpen) setState(() {});
+        }, onError: (_) {});
+      }
+    }
+    setState(() => _listenOpen = !_listenOpen);
+  }
+
+  // 재생목록에서 고른 장·절부터 듣기 (다른 장이면 그 장으로 넘긴 뒤)
+  Future<void> _playFrom(int chapter, int fromVerse) async {
+    setState(() => _listenOpen = false);
+    if (chapter == _currentChapter) {
+      await _startAudio(fromVerse: fromVerse);
+      return;
+    }
+    final vs = await _fetchChapter(chapter);
     if (!mounted) return;
-    await showListenSheet(
-      context,
-      isDark: Theme.of(context).brightness == Brightness.dark,
-      primary: Theme.of(context).colorScheme.primary,
+    if (_inkMode) _toggleInkMode();
+    _clearSelection();
+    _recordHere();
+    _audioAdvancing = true;
+    _pageController.jumpToPage(chapter - 1);
+    _pendingChapter = chapter;
+    _commitPageChange();
+    _audioAdvancing = false;
+    _audio.onChapterEnd = _audioChapterEnd;
+    _audioShown = 0;
+    _lastUserScroll = DateTime(2000);
+    await _audio.start(
+      version: widget.version,
+      bookKey: widget.bookKey,
       bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
-      chapter: _currentChapter,
-      topVerse: _topVerse,
-      hymns: hymns,
-      onListenWord: (v) => _startAudio(fromVerse: v),
-      onOpenHymns: () => _openHymns(),
+      chapter: chapter,
+      verses: vs,
+      fromVerse: fromVerse,
     );
   }
 
@@ -1401,8 +1435,8 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('📖 위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기'),
                   bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (더 보기 → 보기 설정 → 보기 방식)'),
                   bullet('🔤 글자 크기: 더 보기 → 보기 설정'),
-                  bullet('🎧 듣기: 막대의 듣기 → 말씀 듣기(AI 낭독 또는 기기 음성, 빠르기 · 잠들기 타이머) · 이 장 찬송 · CCM 찾기(유튜브)'),
-                bullet('💬 주석: 막대의 주석(숫자 = 이 장 주석 수) · 🎵 찬송: 막대의 듣기. 절 옆 금빛 점·음표나 장 끝 \'이 장과 함께\'로도 → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
+                  bullet('🎧 듣기: 막대의 듣기 → 바로 위에 재생목록(이 장부터 다음 장들). 누르면 그 장부터, \'○절부터\'는 읽던 절부터 (AI 낭독 또는 기기 음성, 빠르기 · 잠들기 타이머는 플레이어에서)'),
+                bullet('💬 주석: 막대의 주석(숫자 = 이 장 주석 수) · 🎵 찬송: 듣기 재생목록 맨 아래. 절 옆 금빛 점·음표나 장 끝 \'이 장과 함께\'로도 → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
                 ]),
                 section('펜으로 쓰기', [
                   bullet('✏️ 더 보기 → 펜 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
@@ -1642,13 +1676,58 @@ class _BibleReadPageState extends State<BibleReadPage>
                   commentaryCount: _commentaryCount,
                   onExpand: () => setState(() => _bottomBarVisible = true),
                   onBible: () => _showBiblePicker(),
-                  onListen: _openListen,
+                  onListen: _toggleListen,
                   onCommentary: () => _openCommentary(),
                   onRibbons: _showRibbons,
                   onMenu: _onReadingMenu,
                 ),
               ),
             ),
+          // ── 듣기 재생목록 (막대 바로 위) ─────────────────
+          if (_listenOpen && _prunedSelection().isEmpty && !_inkMode && !_audio.active) ...[
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _listenOpen = false),
+              ),
+            ),
+            Positioned(
+              left: 16, right: 16,
+              bottom: MediaQuery.of(context).padding.bottom + 14 + 58 + 10,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, t, child) => Opacity(
+                      opacity: t,
+                      child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: child),
+                    ),
+                    child: ListenPlaylist(
+                      isDark: isDark,
+                      primary: primary,
+                      bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
+                      chapter: _currentChapter,
+                      totalChapters: widget.totalChapters,
+                      topVerse: _topVerse,
+                      hymnCount: _hymnCount,
+                      verseCount: (ch) => ch == _currentChapter
+                          ? (verses.isEmpty ? null : verses.length)
+                          : _chapterCache[ch]?.length,
+                      onPlay: _playFrom,
+                      onHymns: () {
+                        setState(() => _listenOpen = false);
+                        _openHymns();
+                      },
+                      onClose: () => setState(() => _listenOpen = false),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           // ── 뒤로 가기: 건너뛰기 전에 보던 자리 ────────────
           if (!ReadingHistory.isEmpty && _prunedSelection().isEmpty && !_inkMode)
             AnimatedPositioned(
