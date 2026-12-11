@@ -1,31 +1,14 @@
 'use strict';
-
-self.addEventListener('install', () => {
-  self.skipWaiting();
-});
-
+// 예전 빌드가 등록한 서비스 워커를 지우고 화면을 새로 연다 (이 앱은 서비스 워커를 쓰지 않음).
+self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    (async () => {
-      try {
-        await self.registration.unregister();
-      } catch (e) {
-        console.warn('Failed to unregister the service worker:', e);
+  event.waitUntil((async () => {
+    try { for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+    try { await self.registration.unregister(); } catch (e) {}
+    try {
+      for (const c of await self.clients.matchAll({ type: 'window' })) {
+        if (c.url && 'navigate' in c) c.navigate(c.url);
       }
-
-      try {
-        const clients = await self.clients.matchAll({
-          type: 'window',
-        });
-        // Reload clients to ensure they are not using the old service worker.
-        clients.forEach((client) => {
-          if (client.url && 'navigate' in client) {
-            client.navigate(client.url);
-          }
-        });
-      } catch (e) {
-        console.warn('Failed to navigate some service worker clients:', e);
-      }
-    })()
-  );
+    } catch (e) {}
+  })());
 });

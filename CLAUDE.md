@@ -320,7 +320,9 @@ assets/
 
 ## 웹 배포
 ```
-flutter build web --release --base-href /treasure-/
-xcopy /E /I build\web docs
+flutter build web --release --base-href /treasure-/ --pwa-strategy=none
+python tools/web/stamp_build.py build/web
+robocopy build\web docs /MIR
+(서비스 워커 안 씀 + 주소에 빌드 번호 → 올린 직후 예전·새 파일이 섞여 본문이 비어 보이던 일 막음, 2026-12-11)
 git add docs && git commit -m "update" && git push
 ```
