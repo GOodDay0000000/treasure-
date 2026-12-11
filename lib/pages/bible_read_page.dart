@@ -884,6 +884,23 @@ class _BibleReadPageState extends State<BibleReadPage>
     );
   }
 
+  // ── 듣기: 말씀 · 이 장 찬송 · CCM ─────────────────────────
+  Future<void> _openListen() async {
+    final hymns = await HymnService().forChapter(widget.bookKey, _currentChapter);
+    if (!mounted) return;
+    await showListenSheet(
+      context,
+      isDark: Theme.of(context).brightness == Brightness.dark,
+      primary: Theme.of(context).colorScheme.primary,
+      bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
+      chapter: _currentChapter,
+      topVerse: _topVerse,
+      hymns: hymns,
+      onListenWord: (v) => _startAudio(fromVerse: v),
+      onOpenHymns: () => _openHymns(),
+    );
+  }
+
   // ── 뒤로 가기 (브라우저처럼 직전에 보던 자리로) ──────────────
   // 건너뛰기(참조·성경 전체·책갈피·주석 장 이동) 직전의 자리를 기록한다.
   // 좌우로 넘기며 읽는 건 기록하지 않는다 (책장을 넘기는 것이므로).
@@ -1382,19 +1399,19 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('← → 좌우 스와이프로 장 이동, 장 끝의 \'다음 장 계속 읽기\''),
                   bullet('👆 읽는 동안엔 버튼이 숨고 아래에 지금 자리(28:12)만 보여요. 본문 여백을 탭하거나 위로 조금 올리면 막대가 나와요'),
                   bullet('📖 위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기'),
-                  bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (⋯ → 보기 설정 → 보기 방식)'),
-                  bullet('🔤 글자 크기: ⋯ → 보기 설정'),
-                  bullet('🎧 듣기: 막대의 듣기 → AI 낭독 또는 기기 음성으로 한 절씩 읽기 (빠르기 · 잠들기 타이머)'),
-                bullet('💬 주석 · 🎵 찬송: ⋯ 메뉴, 절 옆 금빛 점·음표, 또는 장 끝 \'이 장과 함께\' → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
+                  bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (더 보기 → 보기 설정 → 보기 방식)'),
+                  bullet('🔤 글자 크기: 더 보기 → 보기 설정'),
+                  bullet('🎧 듣기: 막대의 듣기 → 말씀 듣기(AI 낭독 또는 기기 음성, 빠르기 · 잠들기 타이머) · 이 장 찬송 · CCM 찾기(유튜브)'),
+                bullet('💬 주석: 막대의 주석(숫자 = 이 장 주석 수) · 🎵 찬송: 막대의 듣기. 절 옆 금빛 점·음표나 장 끝 \'이 장과 함께\'로도 → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
                 ]),
                 section('펜으로 쓰기', [
-                  bullet('✏️ ⋯ → 펜으로 쓰기 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
+                  bullet('✏️ 더 보기 → 펜 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
                   bullet('필기 중엔 한 손가락으로 쓰고, 두 손가락으로 위아래 넘기기'),
                   note('필기는 쓸 때의 글씨 크기·글꼴에 맞춰 있어요. 크기를 바꾸면 잠시 숨겨지고, "그 보기로"를 누르면 다시 보여요'),
-                  bullet('🗒 여백 노트: ⋯ 메뉴 또는 화면 오른쪽 끝을 밀어서 (절에 붙는 글·손글씨 메모)'),
+                  bullet('🗒 여백 노트: 더 보기 또는 화면 오른쪽 끝을 밀어서 (절에 붙는 글·손글씨 메모)'),
                 ]),
                 section('건너뛰고 돌아오기', [
-                  bullet('🔖 책갈피: ⋯ → 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
+                  bullet('🔖 책갈피: 막대의 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
                   bullet('← 뒤로: 참조·성경 전체·책갈피로 건너뛰면 왼쪽 아래에 이전 자리 버튼이 생겨요 (폰의 뒤로 버튼도 같아요)'),
                 ]),
                 section('복사하는 법', [
@@ -1405,7 +1422,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   note('절을 고르면 아래에 나오는 액션바에서'),
                 ]),
                 section('관리', [
-                  bullet('⋯ 메뉴 → 말씀메모에서 표시·메모 목록 확인'),
+                  bullet('더 보기 → 말씀메모에서 표시·메모 목록 확인'),
                 ]),
                 Align(
                   alignment: Alignment.centerRight,
@@ -1625,7 +1642,9 @@ class _BibleReadPageState extends State<BibleReadPage>
                   commentaryCount: _commentaryCount,
                   onExpand: () => setState(() => _bottomBarVisible = true),
                   onBible: () => _showBiblePicker(),
-                  onListen: () => _startAudio(),
+                  onListen: _openListen,
+                  onCommentary: () => _openCommentary(),
+                  onRibbons: _showRibbons,
                   onMenu: _onReadingMenu,
                 ),
               ),
@@ -1637,7 +1656,7 @@ class _BibleReadPageState extends State<BibleReadPage>
               curve: Curves.easeInOut,
               left: 12,
               bottom: MediaQuery.of(context).padding.bottom +
-                  (_audio.active ? 14 : (_bottomBarVisible ? 54 + 26 : 36 + 26)),
+                  (_audio.active ? 72 : (_bottomBarVisible ? 58 + 26 : 36 + 26)),
               child: _BackChip(
                 label: _spotLabel(ReadingHistory.last!),
                 isDark: isDark,
