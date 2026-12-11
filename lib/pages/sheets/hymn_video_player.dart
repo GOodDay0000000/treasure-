@@ -1,6 +1,6 @@
 // lib/pages/sheets/hymn_video_player.dart
 //
-// 찬송을 앱 안에서 듣기 — 유튜브 공식 임베드 플레이어 (youtube_player_iframe).
+// 찬송·CCM을 앱 안에서 듣기 — 유튜브 공식 임베드 플레이어 (youtube_player_iframe).
 // 영상은 유튜브에 있는 그대로 틀기만 하고 앱에 내려받지 않는다 (저작권은 영상 주인·유튜브 약관).
 // 유튜브 약관상 화면을 끄면 멈춘다(백그라운드 재생 없음). 영상 고르기: tools/hymns/
 
@@ -10,8 +10,7 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 class HymnVideoView extends StatefulWidget {
   final String videoId;
-  final int number;
-  final String title;
+  final String label; // '568장 하나님은 나의 목자시니' · '새 힘 얻으리 · 어노인팅'
   final bool isDark;
   final Color accent;
   final VoidCallback onBack;
@@ -19,8 +18,7 @@ class HymnVideoView extends StatefulWidget {
   const HymnVideoView({
     super.key,
     required this.videoId,
-    required this.number,
-    required this.title,
+    required this.label,
     required this.isDark,
     required this.accent,
     required this.onBack,
@@ -70,7 +68,7 @@ class _HymnVideoViewState extends State<HymnVideoView> {
             onPressed: widget.onBack,
           ),
           Expanded(
-            child: Text('${widget.number}장 ${widget.title}',
+            child: Text(widget.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: fg)),

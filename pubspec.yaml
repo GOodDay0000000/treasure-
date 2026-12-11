@@ -329,6 +329,7 @@ flutter:
     - assets/data/kids_bible.json
     - assets/data/hymns.json
     - assets/data/hymn_videos.json
+    - assets/data/ccm_feed.json
     - assets/data/commentary/index.json
     - assets/data/commentary/genesis/
     - assets/data/commentary/exodus/

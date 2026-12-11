@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../services/ccm_service.dart';
 import '../../services/commentary_service.dart';
 import '../../services/hymn_service.dart';
 import 'hymn_video_player.dart';
@@ -217,9 +218,9 @@ class ListenPlaylist extends StatefulWidget {
 class _ListenPlaylistState extends State<ListenPlaylist> {
   int _tab = 0; // 0 말씀 · 1 찬양
   late Future<List<ChapterHymn>> _hymns;
-  // 앱 안에서 재생 중인 찬송 (영상 id가 있을 때)
-  ChapterHymn? _playing;
-  String? _playingId;
+  late Future<(List<CcmSong>, List<CcmSong>)> _ccm;
+  // 앱 안에서 재생 중인 찬송·CCM
+  String? _playingId, _playingLabel;
 
   Future<void> _playHymn(ChapterHymn h) async {
     final id = await HymnService().videoFor(h.hymn.number);
@@ -229,15 +230,24 @@ class _ListenPlaylistState extends State<ListenPlaylist> {
       return;
     }
     setState(() {
-      _playing = h;
       _playingId = id;
+      _playingLabel = '${h.hymn.number}장 ${h.hymn.title}';
     });
   }
+
+  void _playCcm(CcmSong s) => setState(() {
+        _playingId = s.id;
+        _playingLabel = '${s.title} · ${s.team}';
+      });
 
   @override
   void initState() {
     super.initState();
     _hymns = HymnService().forChapter(widget.bookKey, widget.chapter);
+    _ccm = () async {
+      final s = CcmService();
+      return (await s.forChapter(widget.bookKey, widget.chapter), await s.latest(12));
+    }();
   }
 
   bool get isDark => widget.isDark;
@@ -410,17 +420,16 @@ class _ListenPlaylistState extends State<ListenPlaylist> {
       future: _hymns,
       builder: (_, snap) {
         final hymns = snap.data ?? const <ChapterHymn>[];
-        if (_playing != null && _playingId != null) {
+        if (_playingId != null) {
           return HymnVideoView(
             key: ValueKey(_playingId),
             videoId: _playingId!,
-            number: _playing!.hymn.number,
-            title: _playing!.hymn.title,
+            label: _playingLabel ?? '',
             isDark: isDark,
             accent: accent,
             onBack: () => setState(() {
-              _playing = null;
               _playingId = null;
+              _playingLabel = null;
             }),
           );
         }
@@ -488,40 +497,92 @@ class _ListenPlaylistState extends State<ListenPlaylist> {
               ),
             ),
           Divider(height: 1, indent: 16, endIndent: 16, color: _hair(isDark)),
-          label('CCM', null),
-          InkWell(
-            onTap: () => _open(Uri.https('www.youtube.com', '/results',
-                {'search_query': '${w.bookName} ${w.chapter}장 CCM'})),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
-              child: Row(children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: isDark
-                          ? const [Color(0xFF2B4A6B), Color(0xFF1B2D3F)]
-                          : const [Color(0xFFE9E1CF), Color(0xFFF7F4EE)],
-                    ),
-                  ),
-                  child: Icon(Icons.graphic_eq_rounded, color: accent, size: 22),
+          _ccmSection(fg, sub, accent, label),
+        ]);
+      },
+    );
+  }
+
+  // CCM: 이 장 말씀으로 만든 곡 + 새로 올라온 곡 (찬양팀 채널을 매일 모은 것)
+  Widget _ccmSection(Color fg, Color sub, Color accent, Widget Function(String, String?) label) {
+    final w = widget;
+    final now = DateTime.now();
+
+    Widget song(CcmSong s, {bool showRef = false}) {
+      final ref = s.refs.where((r) => r.book == w.bookKey && r.chapter == w.chapter).firstOrNull;
+      return InkWell(
+        onTap: () => _playCcm(s),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 7, 12, 7),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                'https://i.ytimg.com/vi/${s.id}/mqdefault.jpg',
+                width: 64,
+                height: 36,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  width: 64,
+                  height: 36,
+                  color: isDark ? const Color(0xFF16273A) : const Color(0xFFF0ECE4),
+                  child: Icon(Icons.graphic_eq_rounded, size: 18, color: accent),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${w.bookName} ${w.chapter}장 CCM',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: fg)),
-                    Text('이 말씀으로 만든 곡을 유튜브에서 찾아요',
-                        style: TextStyle(fontSize: 12, color: sub)),
-                  ]),
-                ),
-                Icon(Icons.open_in_new_rounded, size: 18, color: sub),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: fg)),
+                Text(
+                    [s.team, if (showRef && ref != null) ref.label else s.agoFrom(now)].join(' · '),
+                    style: TextStyle(fontSize: 12, color: sub)),
               ]),
             ),
+            Icon(Icons.play_circle_outline_rounded, color: accent, size: 24),
+          ]),
+        ),
+      );
+    }
+
+    return FutureBuilder<(List<CcmSong>, List<CcmSong>)>(
+      future: _ccm,
+      builder: (_, snap) {
+        final here = snap.data?.$1 ?? const <CcmSong>[];
+        final fresh = (snap.data?.$2 ?? const <CcmSong>[])
+            .where((s) => !here.any((h) => h.id == s.id))
+            .toList();
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (here.isNotEmpty) ...[
+            label('CCM · 이 장 말씀으로 만든 곡', '${here.length}곡'),
+            for (final s in here.take(5)) song(s, showRef: true),
+            const SizedBox(height: 4),
+          ],
+          label('새로 올라온 찬양', null),
+          if (snap.connectionState != ConnectionState.done)
+            const Padding(
+                padding: EdgeInsets.all(14),
+                child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))))
+          else if (fresh.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+              child: Text('아직 불러오지 못했어요', style: TextStyle(fontSize: 13, color: sub)),
+            )
+          else
+            SizedBox(
+              height: 168,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [for (final s in fresh) song(s)],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+            child: Text('마커스워십 · 어노인팅 · 제이어스 · 위러브 · 예수전도단 채널에서 매일 모아요',
+                style: TextStyle(fontSize: 11, color: sub.withValues(alpha: 0.8))),
           ),
         ]);
       },
