@@ -707,86 +707,112 @@ class ChapterEndSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sub = _sub(isDark);
-    return FutureBuilder<(List<ChapterHymn>, ChapterCommentary?)>(
-      future: () async {
-        final h = await HymnService().forChapter(bookKey, chapter);
-        final c = await CommentaryService().getChapter(bookKey, chapter);
-        return (h, c);
-      }(),
-      builder: (_, snap) {
-        final hymns = snap.data?.$1 ?? const <ChapterHymn>[];
-        final com = snap.data?.$2;
-        final comFirst = (com?.sortedEntries() ?? const []).cast<MapEntry<String, String>>();
-        return Padding(
-          padding: const EdgeInsets.only(top: 28),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Center(
-              child: Container(width: 44, height: 0.8, color: _hair(isDark)),
-            ),
-            if (hymns.isNotEmpty || comFirst.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              Text('이 장과 함께',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sub)),
-              const SizedBox(height: 10),
-            ],
-            if (hymns.isNotEmpty)
-              _TeaserCard(
-                isDark: isDark,
-                icon: Icons.music_note_rounded,
-                label: '찬송 ${hymns.length}',
-                title: '${hymns.first.hymn.number}장 ${hymns.first.hymn.title}',
-                more: hymns.length > 1 ? '외 ${hymns.length - 1}곡' : null,
-                onTap: onHymns,
-              ),
-            if (comFirst.isNotEmpty)
-              _TeaserCard(
-                isDark: isDark,
-                icon: Icons.menu_book_rounded,
-                label: '주석 ${com!.entryCount}',
-                title: '${comFirst.first.key}절 · ${comFirst.first.value.replaceAll('\n', ' ')}',
-                muted: true,
-                onTap: onCommentary,
-              ),
-            const SizedBox(height: 14),
-            if (onNext != null)
-              Material(
-                color: Colors.transparent,
+    final actionColor = isDark ? _gold : primary;
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(width: 44, height: 0.8, color: _hair(isDark)),
+          ),
+          const SizedBox(height: 22),
+          if (onNext != null)
+            FilledButton(
+              onPressed: onNext,
+              style: FilledButton.styleFrom(
+                backgroundColor: actionColor.withValues(alpha: 0.10),
+                foregroundColor: actionColor,
+                minimumSize: const Size.fromHeight(52),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: primary.withValues(alpha: 0.35)),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onNext,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                    child: Row(children: [
-                      Text('${chapter + 1}장 계속 읽기',
-                          style: TextStyle(
-                              fontSize: 15.5, fontWeight: FontWeight.w700, color: isDark ? _gold : primary)),
-                      const Spacer(),
-                      Icon(Icons.arrow_forward_rounded, color: isDark ? _gold : primary),
-                    ]),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${chapter + 1}장 계속 읽기',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
-              )
-            else
-              Center(
-                child: Text('이 책의 끝이에요',
-                    style: TextStyle(fontSize: 13, color: sub)),
+                  const SizedBox(width: 12),
+                  const Icon(Icons.arrow_forward_rounded),
+                ],
               ),
-            if (onPrev != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onPrev,
-                  icon: Icon(Icons.arrow_back_rounded, size: 16, color: sub),
-                  label: Text('${chapter - 1}장', style: TextStyle(fontSize: 13, color: sub)),
-                ),
+            )
+          else
+            Text(
+              '이 책의 끝이에요',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: sub),
+            ),
+          if (onPrev != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onPrev,
+                icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                label: Text('${chapter - 1}장'),
+                style: TextButton.styleFrom(foregroundColor: sub),
               ),
-          ]),
-        );
-      },
+            ),
+          FutureBuilder<(List<ChapterHymn>, ChapterCommentary?)>(
+            future: () async {
+              final hymns = await HymnService().forChapter(bookKey, chapter);
+              final commentary = await CommentaryService().getChapter(bookKey, chapter);
+              return (hymns, commentary);
+            }(),
+            builder: (_, snapshot) {
+              final hymns = snapshot.data?.$1 ?? const <ChapterHymn>[];
+              final commentary = snapshot.data?.$2;
+              final entries = commentary?.sortedEntries() ?? const [];
+              if (hymns.isEmpty && entries.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '이 장과 함께',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: sub,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (hymns.isNotEmpty)
+                      _TeaserCard(
+                        isDark: isDark,
+                        icon: Icons.music_note_rounded,
+                        label: '찬송 ${hymns.length}',
+                        title: '${hymns.first.hymn.number}장 ${hymns.first.hymn.title}',
+                        more: hymns.length > 1 ? '외 ${hymns.length - 1}곡' : null,
+                        onTap: onHymns,
+                      ),
+                    if (commentary != null && entries.isNotEmpty)
+                      _TeaserCard(
+                        isDark: isDark,
+                        icon: Icons.menu_book_rounded,
+                        label: '주석 ${commentary.entryCount}',
+                        title: "${entries.first.key}절 · ${entries.first.value.replaceAll('\n', ' ')}",
+                        muted: true,
+                        onTap: onCommentary,
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
