@@ -1708,6 +1708,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                     child: ListenPlaylist(
                       isDark: isDark,
                       primary: primary,
+                      bookKey: widget.bookKey,
                       bookName: BibleBookNames.get(widget.bookKey, AppLocale.current),
                       chapter: _currentChapter,
                       totalChapters: widget.totalChapters,
