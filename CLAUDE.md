@@ -89,7 +89,9 @@ assets/
 │   ├── topics.json           (20주제 + 원어)
 │   ├── background.json       (49항목)
 │   ├── bible_stats.json      (22개 통계)
-│   ├── bible_dictionary_ko.json (성경 사전 337항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함)
+│   ├── bible_dictionary_ko.json (성경 사전 486항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함.
+│   │                          2026-12-12 +149: 도량형·화폐·동식물·물건·옷·절기·제사·풍습·직분·지형, tools/bible_dictionary/add_terms.py + terms2/,
+│   │                          감수 메모 20건은 terms2/out_*.json review_note)
 │   ├── bible_names_ko.json   (인물 152·지명 86 - STEPBible TIPNR CC BY 4.0, 이스턴에 없고 본문 10회 이상 나오는 이름,
 │   │                          한글 이름은 개역한글 표기(본문 대조 검사), 가족·처음 나오는 구절. tools/names/)
 │   ├── commentary/index.json (주석 있는 장 목록 - tools/build_commentary_index.py, 주석 바꾸면 다시 실행)
@@ -218,7 +220,7 @@ assets/
 
 ### 사전 탭 (lab_page.dart) — 대화형 검색 (2026-11-24 연구소에서 전환)
 - 하단 채팅식 입력창 → 내 질문 말풍선 + 대표 결과 카드 1개 + 관련 결과 최대 6개가 대화처럼 쌓임
-- 검색 대상: 66권 · 성경 사전 337 · 주제 20 · 배경 백과 49 · 원어 사전(H/G Strong's 번호 지원) · 연대기 40 · 통계 22
+- 검색 대상: 66권 · 성경 사전 486 · 주제 20 · 배경 백과 49 · 원어 사전(H/G Strong's 번호 지원) · 연대기 40 · 통계 22
 - 성경 사전 데이터 원칙 (tools/bible_dictionary/ 참고)
   - 출처 허용 목록만 사용: 공개 도메인·오픈 라이선스 (이스턴 1897, OpenBible.info CC BY 등). 웹을 넓게 긁지 않음
   - 한국어 웹 사전은 저작권 때문에 사용 안 함 → 영어 원전을 요약 번역 (인명·지명은 개역한글 표기)
