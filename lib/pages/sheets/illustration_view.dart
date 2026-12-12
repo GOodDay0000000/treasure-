@@ -104,7 +104,7 @@ Future<void> showIllustration(BuildContext context, BibleIllustration it, {VoidC
     opaque: false,
     barrierDismissible: true,
     pageBuilder: (ctx, _, __) => Scaffold(
-      backgroundColor: const Color(0xF5080B10), // 거의 검정 — 뒤 화면이 비치지 않게
+      backgroundColor: const Color(0xFF080B10), // 검정 — 뒤 화면이 비치지 않게
       body: SafeArea(
         child: Column(children: [
           Align(
