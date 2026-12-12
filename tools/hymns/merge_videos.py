@@ -15,6 +15,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, 'assets', 'data', 'hymn_videos.json')
 ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
+# 쓰지 않는 채널 (2026-12-12 이단성 검토, tools/hymns/channel_review.md)
+BLOCKED = {'kichaji', 'gamlamsan'}
 
 
 def main():
@@ -25,6 +27,8 @@ def main():
             n, vid = e['n'], e.get('video_id')
             if n not in hymns:
                 bad.append((n, 'not in hymns.json'))
+            elif e.get('channel') in BLOCKED:
+                bad.append((n, 'blocked channel ' + e['channel']))
             elif not vid:
                 missing.append(n)
             elif not ID.match(vid):
