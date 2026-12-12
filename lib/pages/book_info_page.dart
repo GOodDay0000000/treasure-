@@ -205,10 +205,28 @@ class _BookCard extends StatelessWidget {
   }
 }
 
-// ── 상세 시트 ────────────────────────────────────────────────
+/// 책 머리말 시트 열기. 본문에서 열면 [currentChapter]를 표시하고,
+/// 장·절을 누르면 [onOpen]으로 본문 안에서 건너뛴다 (없으면 새로 연다).
+Future<void> showBookInfoSheet(BuildContext context, String bookKey,
+    {int? currentChapter, void Function(int chapter, int? verse)? onOpen}) async {
+  final info = await BookInfoService().get(bookKey);
+  if (info == null || !context.mounted) return;
+  await showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (_) => BookInfoSheet(
+        info: info, currentChapter: currentChapter, onOpen: onOpen),
+  );
+}
+
+// ── 상세 시트 (책 머리말) ───────────────────────────────────────
 class BookInfoSheet extends StatelessWidget {
   final BookInfo info;
-  const BookInfoSheet({super.key, required this.info});
+  final int? currentChapter;
+  final void Function(int chapter, int? verse)? onOpen;
+  const BookInfoSheet(
+      {super.key, required this.info, this.currentChapter, this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -256,6 +274,12 @@ class BookInfoSheet extends StatelessWidget {
             // 메타정보 그리드
             _metaRow(Icons.person_outline_rounded, '저자', info.author,
                 text, sub),
+            if (info.authorNote.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, left: 24),
+                child: Text(info.authorNote,
+                    style: TextStyle(fontSize: 12, color: sub, height: 1.5)),
+              ),
             _metaRow(Icons.calendar_today_rounded, '연대', info.period,
                 text, sub),
             _metaRow(Icons.location_on_outlined, '기록장소', info.writtenAt,
@@ -268,17 +292,34 @@ class BookInfoSheet extends StatelessWidget {
             const SizedBox(height: 16),
             Divider(color: divColor),
             const SizedBox(height: 12),
-            // 요약
-            Text('요약',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: primary)),
+            _heading(info.intro.isNotEmpty ? '이 책은' : '요약', primary),
             const SizedBox(height: 6),
-            Text(info.summary,
-                style: TextStyle(
-                    fontSize: 14, color: text, height: 1.7)),
-            const SizedBox(height: 18),
+            Text(info.intro.isNotEmpty ? info.intro : info.summary,
+                style: TextStyle(fontSize: 14.5, color: text, height: 1.75)),
+            const SizedBox(height: 20),
+            if (info.outline.isNotEmpty) ...[
+              _heading('내용 구분', primary),
+              const SizedBox(height: 4),
+              for (final sec in info.outline)
+                _sectionRow(context, sec, primary, text, sub, divColor),
+              const SizedBox(height: 20),
+            ],
+            if (info.christ.isNotEmpty) ...[
+              _heading('그리스도와 이 책', primary),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC9A84C).withValues(alpha: isDark ? 0.10 : 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border(left: BorderSide(
+                      color: const Color(0xFFC9A84C).withValues(alpha: 0.7), width: 3)),
+                ),
+                child: Text(info.christ,
+                    style: TextStyle(fontSize: 14, color: text, height: 1.7)),
+              ),
+              const SizedBox(height: 20),
+            ],
             // 핵심 구절
             if (info.keyVerses.isNotEmpty) ...[
               Text('핵심 구절',
@@ -326,11 +367,14 @@ class BookInfoSheet extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  Navigator.pop(context);
-                  _openReading(context);
+                  if (onOpen != null) {
+                    _open(context, currentChapter ?? 1, null);
+                  } else {
+                    _push(context, 1, null);
+                  }
                 },
                 icon: const Icon(Icons.auto_stories_rounded, size: 18),
-                label: Text('$name 읽기',
+                label: Text(onOpen != null ? '본문으로' : '$name 읽기',
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
@@ -347,6 +391,54 @@ class BookInfoSheet extends StatelessWidget {
       ),
     );
   }
+
+  Widget _heading(String t, Color primary) => Text(t,
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: primary));
+
+  Widget _sectionRow(BuildContext context, BookSection sec, Color primary,
+      Color text, Color sub, Color divColor) {
+    final here = currentChapter != null &&
+        currentChapter! >= sec.from && currentChapter! <= sec.to;
+    return InkWell(
+      onTap: () => _open(context, sec.from, null),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: divColor.withValues(alpha: 0.6)))),
+        child: Row(children: [
+          SizedBox(
+            width: 74,
+            child: Text(sec.range,
+                style: TextStyle(fontSize: 12.5, color: here ? primary : sub,
+                    fontWeight: here ? FontWeight.w700 : FontWeight.w500)),
+          ),
+          Expanded(
+            child: Text(sec.title,
+                style: TextStyle(fontSize: 14, color: text,
+                    fontWeight: here ? FontWeight.w700 : FontWeight.w400)),
+          ),
+          if (here)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Text('읽는 곳', style: TextStyle(fontSize: 11, color: primary)),
+            ),
+          Icon(Icons.chevron_right_rounded, size: 18, color: sub),
+        ]),
+      ),
+    );
+  }
+
+  /// 본문에서 열었으면 그 안에서 건너뛰고, 아니면 본문을 새로 연다.
+  void _open(BuildContext context, int chapter, int? verse) {
+    if (onOpen != null) {
+      Navigator.pop(context);
+      onOpen!(chapter, verse);
+      return;
+    }
+    _push(context, chapter, verse);
+  }
+
+  /// 시트를 닫고 본문을 새로 연다 (네비게이터를 먼저 잡아 두어 닫힌 뒤에도 연다).
 
   Widget _metaRow(IconData icon, String label, String value,
       Color text, Color sub) {
@@ -394,38 +486,13 @@ class BookInfoSheet extends StatelessWidget {
     );
   }
 
-  Future<void> _openReading(BuildContext context) async {
+  Future<void> _push(BuildContext context, int chapter, int? verse) async {
+    final nav = Navigator.of(context);
+    final name = BibleBookNames.get(info.key, AppLocale.current);
+    nav.pop(); // 시트 닫기
     final prefs = await SharedPreferences.getInstance();
     final version = prefs.getString('last_version') ?? kDefaultVersion;
-    final name = BibleBookNames.get(info.key, AppLocale.current);
-    if (!context.mounted) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BibleReadPage(
-          version: version,
-          bookKey: info.key,
-          bookName: name,
-          chapter: 1,
-          totalChapters: info.chapters,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openVerse(BuildContext context, String vr) async {
-    // '1:1' 또는 '12:1-3' 형식 파싱
-    final m = RegExp(r'^(\d+):(\d+)').firstMatch(vr);
-    if (m == null) return;
-    final chapter = int.parse(m.group(1)!);
-    final verse = int.parse(m.group(2)!);
-    final prefs = await SharedPreferences.getInstance();
-    final version = prefs.getString('last_version') ?? kDefaultVersion;
-    final name = BibleBookNames.get(info.key, AppLocale.current);
-    if (!context.mounted) return;
-    Navigator.pop(context); // 시트 닫기
-    Navigator.push(
-      context,
+    nav.push(
       MaterialPageRoute(
         builder: (_) => BibleReadPage(
           version: version,
@@ -437,5 +504,14 @@ class BookInfoSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _openVerse(BuildContext context, String vr) {
+    // '1:1' 또는 '12:1-3' 형식 파싱
+    final m = RegExp(r'^(\d+):(\d+)').firstMatch(vr);
+    if (m == null) return;
+    final chapter = int.parse(m.group(1)!);
+    final verse = int.parse(m.group(2)!);
+    _open(context, chapter, verse);
   }
 }

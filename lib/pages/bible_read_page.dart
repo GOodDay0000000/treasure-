@@ -19,6 +19,7 @@ import 'verse_memo_page.dart';
 import 'search_page.dart';
 import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
+import 'book_info_page.dart' show showBookInfoSheet;
 import 'sheets/commentary_sheet.dart';
 import 'sheets/margin_note_panel.dart';
 import 'meditation_scroll_page.dart';
@@ -1004,9 +1005,20 @@ class _BibleReadPageState extends State<BibleReadPage>
       padding: const EdgeInsets.only(top: 8, bottom: 14),
       child: Center(
         child: Column(children: [
-          Text(BibleBookNames.get(widget.bookKey, AppLocale.current),
-              style: TextStyle(fontSize: 13, color: sub, letterSpacing: 3,
-                  fontFamily: _bodyFont)),
+          // 권 이름을 누르면 책 머리말 (높이는 그대로 — 필기 위치가 어긋나지 않게)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => showBookInfoSheet(context, widget.bookKey,
+                currentChapter: chapter,
+                onOpen: (ch, v) => _goTo(widget.bookKey, ch, verse: v)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(BibleBookNames.get(widget.bookKey, AppLocale.current),
+                  style: TextStyle(fontSize: 13, color: sub, letterSpacing: 3,
+                      fontFamily: _bodyFont)),
+              Icon(Icons.info_outline_rounded, size: 12,
+                  color: sub.withValues(alpha: 0.7)),
+            ]),
+          ),
           const SizedBox(height: 2),
           Text('$chapter',
               style: TextStyle(

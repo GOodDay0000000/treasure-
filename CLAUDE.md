@@ -60,7 +60,7 @@ lib/
 │   ├── bible_read_page.dart      (성경 읽기)
 │   ├── search_page.dart          (구절 검색)
 │   ├── lab_page.dart             (사전 탭 - 통합 검색 + 6섹션, 옛 연구소)
-│   ├── book_info_page.dart       (성경 66권 상세)
+│   ├── book_info_page.dart       (성경 66권 상세 + 책 머리말 시트 showBookInfoSheet)
 │   ├── my_page.dart              (마이페이지)
 │   ├── verse_memo_page.dart      (말씀메모 목록 - 표시·의미·글 메모 통합)
 │   ├── memo_detail_page.dart     (글 메모 편집)
@@ -85,7 +85,7 @@ assets/
 │   ├── hebrew_alphabet.json  (22자)
 │   ├── greek_alphabet.json   (24자)
 │   ├── cross_references.json (5.5MB - OpenBible.info CC BY 4.0, 29,321절·338,605참조, tools/build_cross_ref.py)
-│   ├── book_info.json        (66권 메타)
+│   ├── book_info.json        (66권 메타 + 머리말: 이 책은·내용 구분(장 범위)·그리스도와 이 책·저자 견해 — tools/book_intro/merge.py, 직접 쓴 글)
 │   ├── topics.json           (20주제 + 원어)
 │   ├── background.json       (49항목)
 │   ├── bible_stats.json      (22개 통계)
@@ -136,6 +136,8 @@ assets/
   - 펜(잉크 4색) · 형광펜(4색, 거의 수평이면 곧게 폄) · 지우개(획 단위) · 되돌리기, 한 손가락=쓰기, 두 손가락=넘기기
   - SharedPreferences 'page_ink:{book}:{ch}', 획마다 쓸 때의 보기(글씨 크기|글꼴|폭) 저장 → 같은 보기에서만 그림,
     다르면 '그 보기로' 안내. 여백 노트는 ⋮ 메뉴·오른쪽 끝 밀기로 옮김
+- 책 머리말 (2026-12-12): 장 머리의 권 이름(ⓘ)을 누르면 이 책 소개 시트 — 이 책은 · 내용 구분(누르면 그 장, 읽는 곳 표시) · 그리스도와 이 책 ·
+  저자·연대 견해가 갈리면 한 줄(전통 견해 + 다른 견해). 장 머리 높이는 그대로 (필기 위치 보존). test/book_info_test.dart
 - 종이 성경 느낌: 본문 명조 글꼴 NanumMyeongjo (OFL, assets/fonts, 보기 설정에서 명조/고딕 'reading_font'), 장 머리(권 이름 + 큰 장 숫자 + 닻 장식선)
 - 여백 노트 (sheets/margin_note_panel.dart): AppBar 펜 아이콘 또는 오른쪽 끝을 밀면 오른쪽에서 열리는 필기 패널
   - 글 / 손글씨(공책 줄, 잉크 4색, 되돌리기) → 말씀메모(MemoService, 손글씨는 drawing 블록)로 절과 함께 저장

@@ -1,10 +1,22 @@
 // lib/services/book_info_service.dart
 //
-// 66권 메타정보 (저자/연대/주제/핵심구절/요약/태그).
-// 에셋: assets/data/book_info.json
+// 66권 메타정보 (저자/연대/주제/핵심구절/요약/태그) + 책 머리말(소개·내용 구분·그리스도와 이 책).
+// 에셋: assets/data/book_info.json (머리말은 tools/book_intro/ 에서 합침)
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
+
+/// 내용 구분 한 칸 — [from]장부터 [to]장까지 '[title]'
+class BookSection {
+  final int from, to;
+  final String title;
+  const BookSection(this.from, this.to, this.title);
+
+  String get range => from == to ? '$from장' : '$from–$to장';
+
+  factory BookSection.fromJson(Map<String, dynamic> m) =>
+      BookSection(m['from'] as int, m['to'] as int, m['title'] as String);
+}
 
 class BookInfo {
   final String key;        // 'genesis' 등
@@ -19,6 +31,10 @@ class BookInfo {
   final String region;
   final String originalLang;
   final List<String> tags;
+  final String intro;      // 이 책은 — 받는 사람·배경·목적
+  final String christ;     // 그리스도와 이 책
+  final String authorNote; // 저자·연대에 견해가 갈릴 때 한 줄
+  final List<BookSection> outline;
 
   const BookInfo({
     required this.key,
@@ -33,6 +49,10 @@ class BookInfo {
     required this.region,
     required this.originalLang,
     required this.tags,
+    this.intro = '',
+    this.christ = '',
+    this.authorNote = '',
+    this.outline = const [],
   });
 
   factory BookInfo.fromJson(String key, Map<String, dynamic> m) => BookInfo(
@@ -49,7 +69,22 @@ class BookInfo {
         region: m['region'] as String? ?? '',
         originalLang: m['originalLang'] as String? ?? '',
         tags: (m['tags'] as List?)?.cast<String>() ?? const <String>[],
+        intro: m['intro'] as String? ?? '',
+        christ: m['christ'] as String? ?? '',
+        authorNote: m['authorNote'] as String? ?? '',
+        outline: [
+          for (final o in (m['outline'] as List? ?? const []))
+            BookSection.fromJson(o as Map<String, dynamic>),
+        ],
       );
+
+  /// [chapter]가 들어 있는 내용 구분
+  BookSection? sectionOf(int chapter) {
+    for (final s in outline) {
+      if (chapter >= s.from && chapter <= s.to) return s;
+    }
+    return null;
+  }
 }
 
 class BookInfoService {
