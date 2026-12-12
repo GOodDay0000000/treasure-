@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../services/commentary_service.dart';
 import '../../services/experience_service.dart';
 import '../../l10n/app_strings.dart';
+import 'illustration_view.dart';
 
 /// 특정 장의 주석을 보여주는 DraggableScrollableSheet.
 ///
@@ -130,13 +131,19 @@ class CommentarySheet extends StatelessWidget {
                         child: CircularProgressIndicator());
                   }
                   final ch = snap.data;
+                  final strip = ChapterIllustrationStrip(
+                      bookKey: bookKey, chapter: chapter, highlightVerse: highlightVerse);
                   if (ch == null) {
-                    return _EmptyChapter(
+                    return Column(
+                      children: [
+                        Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: strip),
+                        Expanded(child: _EmptyChapter(
                       bookKey: bookKey,
                       chapter: chapter,
                       onOpenChapter: onOpenChapter,
                       primary: primary,
                       sub: sub,
+                    ))],
                     );
                   }
                   // 고른 절의 주석을 맨 위에, 나머지는 장 순서대로.
@@ -147,6 +154,7 @@ class CommentarySheet extends StatelessWidget {
                       : all.where((e) => !_matchHighlight(e.key)).toList();
                   final hv = highlightVerse;
                   final items = <Object>[
+                    strip,
                     if (hv != null && focused.isEmpty) '$hv절에는 주석이 없어요 · 이 장 전체 주석',
                     if (focused.isNotEmpty) '$hv절 주석',
                     ...focused,
@@ -161,6 +169,7 @@ class CommentarySheet extends StatelessWidget {
                         const SizedBox(height: 14),
                     itemBuilder: (_, i) {
                       final item = items[i];
+                      if (item is Widget) return item;
                       if (item is String) {
                         return Padding(
                           padding: EdgeInsets.only(top: i == 0 ? 0 : 8),

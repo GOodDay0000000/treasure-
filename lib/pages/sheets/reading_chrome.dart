@@ -9,6 +9,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/ccm_service.dart';
+import '../../services/illustration_service.dart';
+import 'illustration_view.dart';
 import '../../services/commentary_service.dart';
 import '../../services/hymn_service.dart';
 import 'hymn_video_player.dart';
@@ -761,17 +763,19 @@ class ChapterEndSection extends StatelessWidget {
                 style: TextButton.styleFrom(foregroundColor: sub),
               ),
             ),
-          FutureBuilder<(List<ChapterHymn>, ChapterCommentary?)>(
+          FutureBuilder<(List<ChapterHymn>, ChapterCommentary?, List<BibleIllustration>)>(
             future: () async {
               final hymns = await HymnService().forChapter(bookKey, chapter);
               final commentary = await CommentaryService().getChapter(bookKey, chapter);
-              return (hymns, commentary);
+              final pictures = await IllustrationService().forChapter(bookKey, chapter);
+              return (hymns, commentary, pictures);
             }(),
-            builder: (_, snapshot) {
+            builder: (ctx, snapshot) {
               final hymns = snapshot.data?.$1 ?? const <ChapterHymn>[];
               final commentary = snapshot.data?.$2;
               final entries = commentary?.sortedEntries() ?? const [];
-              if (hymns.isEmpty && entries.isEmpty) {
+              final pictures = snapshot.data?.$3 ?? const <BibleIllustration>[];
+              if (hymns.isEmpty && entries.isEmpty && pictures.isEmpty) {
                 return const SizedBox.shrink();
               }
               return Padding(
@@ -788,6 +792,15 @@ class ChapterEndSection extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    if (pictures.isNotEmpty)
+                      _TeaserCard(
+                        isDark: isDark,
+                        icon: Icons.image_outlined,
+                        label: '그림 ${pictures.length}',
+                        title: '${pictures.first.ref}절 · ${pictures.first.title}',
+                        more: pictures.length > 1 ? '외 ${pictures.length - 1}점' : null,
+                        onTap: () => showIllustration(ctx, pictures.first),
+                      ),
                     if (hymns.isNotEmpty)
                       _TeaserCard(
                         isDark: isDark,

@@ -169,6 +169,10 @@ assets/
     되올리거나 여백 탭(절 아닌 곳)·알약 탭으로 위아래 함께 펼침. 쪽 머리는 Scaffold appBar가 아니라 본문 위에 겹쳐 떠 있음(_pagePadding 위쪽 = 머리 높이). 첫 실행 안내 'reading_chrome_hint'
   - 막대 뒤 본문은 아래쪽을 종이색으로 흐리게 (애플 북스처럼)
   - 장 끝: '이 장과 함께'(찬송 첫 곡 · 주석 첫 줄 미리보기 카드) + 'n장 계속 읽기' 카드 + ← 앞 장. 듣는 중엔 막대 대신 플레이어
+- 성경 그림 (2026-12-12, services/illustration_service.dart, sheets/illustration_view.dart): 귀스타브 도레 성경 판화(1866, 공개 도메인) 219점을 장·절에 이음
+  - 주석 패널 맨 위 '그림 n' 가로 줄(고른 절 그림 먼저) → 누르면 크게 보기(두 손가락 확대, 제목·구절·출처), 장 끝 '이 장과 함께'에 그림 카드
+  - assets/data/illustrations.json (tools/illustrations/: 위키백과 표 → Commons 라이선스 확인, 한글 제목 dore_ko.json). 외경 20점·CC 표시 1점 뺌
+  - 그림은 앱에 넣지 않고 Commons 주소(목록 330px, 크게 960px)로 불러옴 → 인터넷 필요
 - 찬송 (2026-12-10, services/hymn_service.dart, sheets/hymn_panel.dart): 이 장 말씀에 바탕을 둔 새찬송가를 주석처럼 오른쪽 옆 패널로.
   장 번호·제목·근거 구절·영어 원곡(공개 도메인)만, 한글 가사·악보·녹음은 저작권 때문에 넣지 않음 → '유튜브에서 듣기'(검색 링크, url_launcher)
   근거 범위 첫 절에 음표 표시 (보기 설정 'show_hymn_marks'). assets/data/hymns.json 181곡 (tools/hymns/, 장 번호는 GitHub 목차 3곳 대조, 630장 이후 뺌)
