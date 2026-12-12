@@ -1,4 +1,4 @@
-"""성경 사전에 용어를 더한다 (2026-12-12 2차: 도량형·화폐, 동식물, 물건·옷, 절기·제사·풍습, 직분·무리, 지형 149항목).
+"""성경 사전에 용어를 더한다 (2026-12-12 2차 terms2/ 149항목, 3차 terms3/ 150항목).
 
 원본: 이스턴 성경 사전 1897 (공개 도메인), Hugging Face JWBickel/BibleDictionaries 'Easton's Bible Dictionary.jsonl'
 고르기·나누기: in_1..5.json (term, group, source_text) → 한글 요약 out_1..5.json (title_ko, aliases, summary_ko, dated, review_note)
