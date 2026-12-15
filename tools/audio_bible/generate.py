@@ -8,6 +8,7 @@
 
 실행:
     D:\\bible_new\\tts_env2\\Scripts\\python.exe tools\\audio_bible\\generate.py --voices M5,F1 --books genesis
+    영어(KJV): ... --version kjv --voices M5,F1 --books all  → <out>\\kjv\\<voice>\\…
     --books all 이면 66권 전체. --out 기본값 D:\\bible_new\\audio_out (저장소 밖, 커서 git에 안 넣음)
 """
 import argparse
@@ -21,7 +22,8 @@ import soundfile as sf
 from supertonic import TTS
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-KORV = ROOT / "assets" / "bible" / "korv"
+BIBLE = ROOT / "assets" / "bible"
+KORV = BIBLE / "korv"
 
 # 권 순서와 한글 이름 (lib/pages/book_select_page.dart 와 같은 순서)
 BOOKS = [
@@ -45,6 +47,23 @@ BOOKS = [
 ]
 NAME = dict(BOOKS)
 
+# 영어 권 이름 (KJV 등 영어 번역본의 장 머리 'Genesis, chapter 1.')
+EN_NAMES = """Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|First Samuel|Second Samuel|First Kings|Second Kings|First Chronicles|Second Chronicles|Ezra|Nehemiah|Esther|Job|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|First Corinthians|Second Corinthians|Galatians|Ephesians|Philippians|Colossians|First Thessalonians|Second Thessalonians|First Timothy|Second Timothy|Titus|Philemon|Hebrews|James|First Peter|Second Peter|First John|Second John|Third John|Jude|Revelation""".split("|")
+NAME_EN = {b: n for (b, _), n in zip(BOOKS, EN_NAMES)}
+VERSION_LANG = {"korv": "ko", "krv": "ko", "kjv": "en"}
+
+
+def heading(lang, book, ch):
+    if lang == "en":
+        return f"Psalm {ch}." if book == "psalms" else f"{NAME_EN[book]}, chapter {ch}."
+    unit = "편" if book == "psalms" else "장"
+    return f"{NAME[book]} {ch}{unit}."
+
+
+def sentence(text):
+    # 끝에 문장 부호가 없을 때만 마침표를 붙인다 (영어 본문은 이미 부호로 끝남)
+    return text if text[-1] in ".!?;:,\u2019\u201d'\")" else text + "."
+
 GAP = 0.5      # 절 사이 쉼(초)
 LEAD = 0.25    # 장 첫머리 여백
 SPEED = 0.95
@@ -56,18 +75,17 @@ def clean(v: str) -> str:
     return v.replace("[", "").replace("]", "").strip()
 
 
-def make_chapter(tts, style, book, ch, out_dir: pathlib.Path):
+def make_chapter(tts, style, book, ch, out_dir: pathlib.Path, src: pathlib.Path = KORV, lang: str = "ko"):
     mp3 = out_dir / f"{ch}.mp3"
     meta = out_dir / f"{ch}.json"
     if mp3.exists() and meta.exists():
         return False
-    verses = json.loads((KORV / book / f"{ch}.json").read_text(encoding="utf-8"))
+    verses = json.loads((src / book / f"{ch}.json").read_text(encoding="utf-8"))
     sr = tts.sample_rate
     gap = np.zeros(int(sr * GAP), dtype=np.float32)
     parts = [np.zeros(int(sr * LEAD), dtype=np.float32)]
     t = LEAD
-    unit = "편" if book == "psalms" else "장"
-    head, _ = tts.synthesize(f"{NAME[book]} {ch}{unit}.", voice_style=style, lang="ko", speed=SPEED, total_steps=STEPS)
+    head, _ = tts.synthesize(heading(lang, book, ch), voice_style=style, lang=lang, speed=SPEED, total_steps=STEPS)
     head = np.asarray(head, dtype=np.float32).squeeze()
     parts += [head, gap]
     t += len(head) / sr + GAP
@@ -76,7 +94,7 @@ def make_chapter(tts, style, book, ch, out_dir: pathlib.Path):
         text = clean(str(raw))
         if not text:
             continue
-        wav, _ = tts.synthesize(text + ".", voice_style=style, lang="ko", speed=SPEED, total_steps=STEPS)
+        wav, _ = tts.synthesize(sentence(text), voice_style=style, lang=lang, speed=SPEED, total_steps=STEPS)
         wav = np.asarray(wav, dtype=np.float32).squeeze()
         start = t
         parts += [wav, gap]
@@ -97,15 +115,22 @@ def main():
     ap.add_argument("--books", default="genesis", help="쉼표로 여러 권, 또는 all")
     ap.add_argument("--chapters", default="", help="예: 1-3 (한 권일 때만)")
     ap.add_argument("--out", default=r"D:\bible_new\audio_out")
+    ap.add_argument("--version", default="korv", help="assets/bible 아래 번역본 폴더 (korv, kjv)")
+    ap.add_argument("--src", default="", help="본문 폴더 (<book>/<ch>.json). 비우면 assets/bible/<version>")
+    ap.add_argument("--lang", default="", help="읽는 말 (비우면 번역본에 맞춤: korv=ko, kjv=en)")
     a = ap.parse_args()
+    # 앱에 들어 있지 않은 번역본은 --src 로 본문 폴더를 준다 (예: D:\\bible_new\\audio_src\\krv)
+    src = pathlib.Path(a.src) if a.src else BIBLE / a.version
+    lang = a.lang or VERSION_LANG.get(a.version, "en")
 
     books = [b for b, _ in BOOKS] if a.books == "all" else a.books.split(",")
-    out = pathlib.Path(a.out)
+    # 개역한글은 예전 그대로 <out>/<voice>/…, 다른 번역본은 <out>/<version>/<voice>/…
+    out = pathlib.Path(a.out) if a.version == "korv" else pathlib.Path(a.out) / a.version
     tts = TTS(model="supertonic-3")
     styles = {v: tts.get_voice_style(v) for v in a.voices.split(",")}
 
     for book in books:
-        n = len(list((KORV / book).glob("*.json")))
+        n = len(list((src / book).glob("*.json")))
         chs = range(1, n + 1)
         if a.chapters:
             lo, _, hi = a.chapters.partition("-")
@@ -113,7 +138,7 @@ def main():
         for ch in chs:
             for voice, style in styles.items():
                 t0 = time.time()
-                made = make_chapter(tts, style, book, ch, out / voice / book)
+                made = make_chapter(tts, style, book, ch, out / voice / book, src, lang)
                 if made:
                     print(f"{voice} {book} {ch} {time.time() - t0:.0f}s", flush=True)
     print("done", flush=True)
