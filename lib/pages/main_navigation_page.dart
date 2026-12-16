@@ -5,12 +5,13 @@ import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
 import 'lab_page.dart';
 import 'activity_page.dart';
+import 'sheets/treasure_icons.dart';
 
 class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
 
   /// 하위 위젯에서 탭 전환하기 위한 진입점.
-  /// 예: `MainNavigationPage.of(context)?.goToTab(1);` // 사전
+  /// 예: `MainNavigationPage.of(context)?.goToTab(1);` // 찾기
   static MainNavigationPageState? of(BuildContext context) =>
       context.findAncestorStateOfType<MainNavigationPageState>();
 
@@ -20,7 +21,7 @@ class MainNavigationPage extends StatefulWidget {
 
 class MainNavigationPageState extends State<MainNavigationPage> {
   int _currentIndex = 0;
-  // 한 번이라도 연 탭만 만든다 — 앱 시작 때 사전·활동 탭까지 미리 그리지 않도록
+  // 한 번이라도 연 탭만 만든다 — 앱 시작 때 찾기·활동 탭까지 미리 그리지 않도록
   final Set<int> _opened = {0};
 
   /// 탭 전환 API. 범위를 벗어나면 무시.
@@ -41,13 +42,18 @@ class MainNavigationPageState extends State<MainNavigationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark   = Theme.of(context).brightness == Brightness.dark;
-    final primary  = Theme.of(context).colorScheme.primary;
-    final navBg    = isDark ? const Color(0xFF0D1B2A) : Colors.white;
-    final inactive = isDark ? Colors.grey.shade600 : Colors.grey.shade400;
-    final divColor = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
-
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // 막대가 떠 보이도록 바탕은 지금 탭과 같은 색
+    final bg = _currentIndex == 2
+        ? (isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7))
+        : (isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC));
+    final items = [
+      (TG.bible, AppLocale.s.navBible),
+      (TG.find, '찾기'),
+      (TG.sail, AppLocale.s.navActivity),
+    ];
     return Scaffold(
+      backgroundColor: bg,
       body: IndexedStack(
         index: _currentIndex,
         children: [
@@ -55,49 +61,35 @@ class MainNavigationPageState extends State<MainNavigationPage> {
             _opened.contains(i) ? _pages[i] : const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: navBg,
-          border: Border(top: BorderSide(color: divColor, width: 0.5)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.3 : 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              children: [
-                _NavItem(
-                  icon: Icons.auto_stories_rounded,
-                  label: AppLocale.s.navBible,
-                  isSelected: _currentIndex == 0,
-                  activeColor: primary,
-                  inactiveColor: inactive,
-                  onTap: () => goToTab(0),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: Material(
+                color: isDark ? const Color(0xFF1B2D3F) : Colors.white,
+                elevation: 5,
+                shadowColor: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
+                shape: StadiumBorder(side: BorderSide(
+                    color: isDark ? const Color(0xFF2C3E50) : const Color(0xFFE6E1D6),
+                    width: 0.6)),
+                child: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Row(children: [
+                    for (final (i, (glyph, label)) in items.indexed)
+                      _NavItem(
+                        glyph: glyph,
+                        label: label,
+                        selected: _currentIndex == i,
+                        onTap: () => goToTab(i),
+                      ),
+                  ]),
                 ),
-                _NavItem(
-                  icon: Icons.local_library_rounded,
-                  label: '사전',
-                  isSelected: _currentIndex == 1,
-                  activeColor: primary,
-                  inactiveColor: inactive,
-                  onTap: () => goToTab(1),
-                ),
-                _NavItem(
-                  icon: Icons.grid_view_rounded,
-                  label: AppLocale.s.navActivity,
-                  isSelected: _currentIndex == 2,
-                  activeColor: primary,
-                  inactiveColor: inactive,
-                  onTap: () => goToTab(2),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -107,42 +99,49 @@ class MainNavigationPageState extends State<MainNavigationPage> {
 }
 
 class _NavItem extends StatelessWidget {
-  final IconData icon;
+  final TG glyph;
   final String label;
-  final bool isSelected;
-  final Color activeColor;
-  final Color inactiveColor;
+  final bool selected;
   final VoidCallback onTap;
-
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.isSelected,
-    required this.activeColor,
-    required this.inactiveColor,
-    required this.onTap,
-  });
+  const _NavItem({required this.glyph, required this.label,
+      required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? activeColor : inactiveColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final color = selected
+        ? (isDark ? const Color(0xFFF3EEE2) : primary)
+        : (isDark ? const Color(0xFF9AAABB) : const Color(0xFF6B6B70));
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 3),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 10,
-                    color: color,
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.normal)),
-          ],
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            height: 52,
+            decoration: ShapeDecoration(
+              shape: const StadiumBorder(),
+              color: selected
+                  ? primary.withValues(alpha: isDark ? 0.2 : 0.1)
+                  : primary.withValues(alpha: 0),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              TIcon(glyph, size: 25, color: color, on: selected,
+                  accent: selected ? null : color),
+              const SizedBox(height: 2),
+              Text(label,
+                  maxLines: 1,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                  style: TextStyle(
+                      fontSize: 11.5, height: 1.15, color: color,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+            ]),
+          ),
         ),
       ),
     );

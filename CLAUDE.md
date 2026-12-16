@@ -54,12 +54,13 @@ lib/
 │   └── bible_timeline.dart       (40개 연대기 이벤트)
 ├── main.dart
 ├── pages/
-│   ├── main_navigation_page.dart (3탭: 성경|사전|활동)
+│   ├── main_navigation_page.dart (3탭: 성경|찾기|활동, 떠 있는 알약 막대)
 │   │   MainNavigationPageState.goToTab(index) → 탭전환 공용 API
 │   ├── book_select_page.dart     (메인 홈)
 │   ├── bible_read_page.dart      (성경 읽기)
-│   ├── search_page.dart          (구절 검색)
-│   ├── lab_page.dart             (사전 탭 - 통합 검색 + 6섹션, 옛 연구소)
+│   ├── search_page.dart          (통합 검색 — 말씀·사전·원어·찬송/이야기·내 메모, 어디서든 openSearch())
+│   ├── lab_page.dart             (찾기 탭 - 검색창 + 책장, 옛 사전·연구소)
+│   ├── dictionary_catalog.dart   (사전 자료 검색과 시트 - 검색 화면과 책장이 함께 씀)
 │   ├── book_info_page.dart       (성경 66권 상세 + 책 머리말 시트 showBookInfoSheet)
 │   ├── my_page.dart              (마이페이지)
 │   ├── verse_memo_page.dart      (말씀메모 목록 - 표시·의미·글 메모 통합)
@@ -235,8 +236,13 @@ assets/
 - 말씀메모 시트(_VerseMemoSheet): 의미 칩 + 짧은 메모 + 자세히 쓰기 + 표시 지우기(글 메모는 남김)
 - 목록(VerseMemoPage): 검색 + 필터(전체/글 메모/의미별/표시만), 밀어서 삭제(글 메모만 확인)
 
-### 사전 탭 (lab_page.dart) — 대화형 검색 (2026-11-24 연구소에서 전환)
-- 하단 채팅식 입력창 → 내 질문 말풍선 + 대표 결과 카드 1개 + 관련 결과 최대 6개가 대화처럼 쌓임
+### 통합 검색 (2026-12-16, search_page.dart) — 사전 검색과 구절 검색을 하나로 (사용자 요청)
+- 홈·본문·찾기 탭이 모두 같은 화면을 연다. 칸: 전체 | 말씀 | 사전 | 원어 | 찬송·이야기 | 내 메모 (결과 있는 칸만)
+- '요 3:16'·'시편 23편'·'John 3:16' → 맨 위 바로 가기 카드 (services/verse_search_service.dart parse)
+- 본문 찾기: 적은 말 그대로 먼저, 그다음 낱말이 모두 든 절. 번역본·범위 고르기는 '말씀' 칸. test/search_test.dart
+### 보물 아이콘 (2026-12-16, sheets/treasure_icons.dart)
+- TIcon(TG.이름): 둥근 선 + 금빛 한 획, 직접 그린 벡터. 새 버튼은 Material 아이콘 대신 이것을 쓴다 (닫기·화살표 같은 기본 기호만 Icons)
+### 찾기 탭 (lab_page.dart, 옛 사전 탭)
 - 검색 대상: 66권 · 성경 사전 636 · 주제 20 · 배경 백과 49 · 원어 사전(H/G Strong's 번호 지원) · 연대기 40 · 통계 22
 - 성경 사전 데이터 원칙 (tools/bible_dictionary/ 참고)
   - 출처 허용 목록만 사용: 공개 도메인·오픈 라이선스 (이스턴 1897, OpenBible.info CC BY 등). 웹을 넓게 긁지 않음
@@ -244,8 +250,8 @@ assets/
   - 원문 오류·근거 없는 추측은 editorial.py REPLACE로 정리, 교파별 견해는 NOTES('편집 주')로 표시
   - 1897년 기준 연대·지명은 dated 표시 → 화면에 안내
 - 순위: 이름 정확히 일치 3점 > 이름 포함 2점 > 본문만 포함 1점, 동점은 분류 순서
-- 첫 화면 (2026-12-16): 가운데 큰 검색창 + 최근 찾은 말(없으면 추천) + 아래 책장(책등 7권 = 분류별 목록). 입력창은 찾은 뒤에만 아래로
-- 찾은 말: SharedPreferences 'dictionary_chat_history' 최근 30개. 다시 열면 늘 첫 화면부터, ← 로도 첫 화면
+- 첫 화면 (2026-12-16): 가운데 큰 검색창 + 최근 찾은 말(없으면 추천) + 아래 책장(책등 7권 = 분류별 목록). 검색창을 누르면 통합 검색이 열림
+- 찾은 말: SharedPreferences 'dictionary_chat_history' 최근 30개.
 - 주제별 탐구(topic_page.dart)·통계(bible_stats_page.dart)는 시트가 아니라 온전한 쪽, 공통 모양은 sheets/study_style.dart (종이·명조·금색 선, 이모지 없음).
   통계는 근거를 댈 수 있는 숫자만 (365번 '두려워 말라' 같은 떠도는 말은 뺌, 실제 103절)
 - 실제 AI 답변은 없음 (로컬 데이터 검색). AI 연동은 API 키·서버·비용 결정 후

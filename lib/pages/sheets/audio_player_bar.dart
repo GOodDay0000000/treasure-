@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/audio_bible_service.dart';
+import 'treasure_icons.dart';
 
 const _gold = Color(0xFFC9A84C);
 const _navy = Color(0xFF0D1B2A);
@@ -143,17 +144,17 @@ class AudioOptionsRow extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: audio,
         builder: (context, _) => Row(children: [
-          _cell('audio-verse', Icons.format_list_numbered_rounded, '절 고르기', false, onPickVerse),
-          _cell('audio-rate', Icons.speed_rounded, rateText(audio.rate), audio.rate != 1.0,
+          _cell('audio-verse', TG.verses, '절 고르기', false, onPickVerse),
+          _cell('audio-rate', TG.speed, rateText(audio.rate), audio.rate != 1.0,
               () => _showRates(context, audio, isDark)),
-          _cell('audio-voice', Icons.record_voice_over_outlined, '목소리', false,
+          _cell('audio-voice', TG.voice, '목소리', false,
               () => _showVoices(context, audio, isDark)),
-          _cell('audio-sleep', audio.sleepOn ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+          _cell('audio-sleep', TG.moon,
               _sleepText(audio), audio.sleepOn, () => _showSleep(context, audio, isDark)),
         ]),
       );
 
-  Widget _cell(String key, IconData icon, String label, bool on, VoidCallback onTap) {
+  Widget _cell(String key, TG icon, String label, bool on, VoidCallback onTap) {
     final color = on ? _accent(isDark) : _ink(isDark);
     return Expanded(
       child: InkWell(
@@ -163,7 +164,7 @@ class AudioOptionsRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 21, color: color),
+            TIcon(icon, size: 23, color: color, on: on),
             const SizedBox(height: 3),
             FittedBox(
               child: Text(label,

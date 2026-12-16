@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../main.dart';
+import 'treasure_icons.dart';
 
 /// 홈 맨 위 밝게/어둡게 단추 — 누르면 바로 바뀐다. (해 = 밝게, 달 = 어둡게)
 class ThemeToggleButton extends StatelessWidget {
@@ -12,8 +13,7 @@ class ThemeToggleButton extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return IconButton(
       tooltip: isDark ? '밝은 화면으로' : '어두운 화면으로',
-      icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
-          color: color, size: 23),
+      icon: TIcon(isDark ? TG.sun : TG.moon, color: color, size: 25),
       onPressed: () => BibleApp.of(context)?.toggleTheme(),
     );
   }
@@ -33,11 +33,11 @@ class ThemeModeRow extends StatelessWidget {
         segments: const [
           ButtonSegment(
               value: false,
-              icon: Icon(Icons.light_mode_rounded, size: 18),
+              icon: TIcon(TG.sun, size: 20),
               label: Text('밝게')),
           ButtonSegment(
               value: true,
-              icon: Icon(Icons.dark_mode_rounded, size: 18),
+              icon: TIcon(TG.moon, size: 20),
               label: Text('어둡게')),
         ],
         selected: {isDark},

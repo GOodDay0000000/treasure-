@@ -39,6 +39,7 @@ import '../services/audio_bible_service.dart';
 import '../services/hymn_service.dart';
 import 'sheets/hymn_panel.dart';
 import 'sheets/reading_chrome.dart';
+import 'sheets/treasure_icons.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
@@ -1357,7 +1358,7 @@ class _BibleReadPageState extends State<BibleReadPage>
         if (verses.isNotEmpty) _toggleInkMode();
         break;
       case ReadingMenuItem.search:
-        Navigator.push(context, MaterialPageRoute(builder: (_) => SearchPage()));
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const SearchPage()));
         break;
       case ReadingMenuItem.viewSettings:
         _showViewSettings();
@@ -1453,6 +1454,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('👆 읽는 동안엔 버튼이 숨고 아래에 지금 자리(28:12)만 보여요. 본문 여백을 탭하거나 위로 조금 올리면 막대가 나와요'),
                   bullet('📖 위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기'),
                   bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (더 보기 → 보기 설정 → 보기 방식)'),
+                  bullet('🔍 검색: 더 보기 → 검색. 말씀·사전·원어·찬송·내 메모를 한 번에 찾고, \'요 3:16\'처럼 적으면 그 절로 가요'),
                   bullet('🔤 글자 크기: 더 보기 → 보기 설정'),
                   bullet('🌙 어두운 화면: 더 보기 → 보기 설정, 또는 홈 맨 위 달 아이콘'),
                   bullet('🎧 듣기: 막대의 듣기 → 바로 위에 재생목록(이 장부터 다음 장들). 누르면 그 장부터, \'절 골라 듣기\'로 원하는 절부터. 본문에서 절을 누르고 \'여기부터 듣기\'도 돼요. 빠르기 · 목소리 · 타이머는 바로 아래 줄에서'),
@@ -2683,7 +2685,6 @@ class _VerseActionBar extends StatelessWidget {
     final sub = isDark
         ? const Color(0xFF7A90A4)
         : const Color(0xFF8E8E93);
-    final primary = Theme.of(context).colorScheme.primary;
     final count = verseRefs.length;
     final canCrossRef = count == 1;
 
@@ -2729,38 +2730,34 @@ class _VerseActionBar extends StatelessWidget {
               padding: const EdgeInsets.only(right: 10),
               child: Row(children: [
                 _BarIconBtn(
-                  icon: Icons.headphones_rounded,
+                  icon: TG.listen,
                   label: '여기부터 듣기',
                   isDark: isDark,
                   onTap: onListen,
                 ),
                 _BarIconBtn(
-                  icon: anyMemo
-                      ? Icons.edit_note_rounded
-                      : Icons.edit_note_outlined,
+                  icon: TG.memo,
+                  on: anyMemo,
                   label: '말씀메모',
                   isDark: isDark,
-                  iconColor: anyMemo ? primary : null,
                   onTap: onMemo,
                 ),
                 _BarIconBtn(
-                  icon: Icons.copy_rounded,
+                  icon: TG.copy,
                   label: '복사',
                   isDark: isDark,
                   onTap: onCopy,
                 ),
                 _BarIconBtn(
-                  icon: hasCommentary
-                      ? Icons.menu_book_rounded
-                      : Icons.menu_book_outlined,
+                  icon: TG.commentary,
+                  on: hasCommentary,
                   label: '주석',
                   isDark: isDark,
-                  iconColor: hasCommentary ? const Color(0xFFC9A84C) : null,
                   onTap: onCommentary,
                 ),
                 // 참조는 한 절만 골랐을 때
                 _BarIconBtn(
-                  icon: Icons.account_tree_outlined,
+                  icon: TG.link,
                   label: '참조',
                   isDark: isDark,
                   disabled: !canCrossRef,
@@ -2777,11 +2774,11 @@ class _VerseActionBar extends StatelessWidget {
 
 // ── 바 내부 단일 아이콘 버튼 ─────────────────────────────────
 class _BarIconBtn extends StatelessWidget {
-  final IconData icon;
+  final TG icon;
+  final bool on;
   final String label;
   final bool isDark;
   final bool disabled;
-  final Color? iconColor; // null이면 테마 기본
   final VoidCallback onTap;
 
   const _BarIconBtn({
@@ -2790,15 +2787,12 @@ class _BarIconBtn extends StatelessWidget {
     required this.isDark,
     required this.onTap,
     this.disabled = false,
-    this.iconColor,
+    this.on = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    // 라이트 = 네이비 / 다크 = 골드
-    final defaultColor = isDark
-        ? const Color(0xFFC9A84C)
-        : const Color(0xFF1B4F72);
+    final ink = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1B4F72);
     final fade = disabled ? 0.3 : 1.0;
     return Expanded(
       child: Semantics(
@@ -2810,7 +2804,7 @@ class _BarIconBtn extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 23, color: (iconColor ?? defaultColor).withValues(alpha: fade)),
+              TIcon(icon, size: 25, on: on, color: ink.withValues(alpha: fade)),
               const SizedBox(height: 4),
               FittedBox(
                 child: Text(label,

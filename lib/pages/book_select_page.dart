@@ -24,6 +24,7 @@ import 'sheets/theme_toggle.dart';
 import '../services/home_style.dart';
 import '../services/reading_history.dart';
 import '../services/ribbon_service.dart';
+import 'sheets/treasure_icons.dart';
 
 // ── 번역본 모델 ────────────────────────────────────────────────
 class BibleVersion {
@@ -528,7 +529,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
                                 color: primary.withOpacity(0.12),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(info['icon'] as IconData,
+                              child: TIcon(info['icon'] as TG,
                                   color: primary, size: 22),
                             ),
                             const SizedBox(height: 4),
@@ -587,7 +588,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
                                         : Colors.grey.shade100),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(info['icon'] as IconData,
+                              child: TIcon(info['icon'] as TG,
                                   size: 20,
                                   color: isSel
                                       ? primary
@@ -687,11 +688,11 @@ class _BookSelectPageState extends State<BookSelectPage> {
           ],
         ),
         actions: [
-          ThemeToggleButton(color: primary),
+          ThemeToggleButton(color: isDark ? const Color(0xFFE8E3D8) : primary),
           IconButton(
-            icon: Icon(Icons.search_rounded, color: sub, size: 24),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => SearchPage())),
+            tooltip: '검색',
+            icon: TIcon(TG.find, color: isDark ? const Color(0xFFE8E3D8) : primary, size: 25),
+            onPressed: () => openSearch(context),
           ),
           // 연구모드 토글
           // 마이페이지
@@ -705,7 +706,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
                 shape: BoxShape.circle,
                 color: primary.withOpacity(0.15),
               ),
-              child: Icon(Icons.person_rounded, size: 18, color: primary),
+              child: TIcon(TG.person, size: 20, color: primary),
             ),
           ),
         ],
@@ -1041,14 +1042,14 @@ class _QuickActions extends StatelessWidget {
   });
 
   static const Map<String, Map<String, dynamic>> allShortcuts = {
-    'search':     {'label': '검색',   'icon': Icons.search_rounded,             'available': true},
-    'memo':       {'label': '말씀메모', 'icon': Icons.edit_note_rounded,        'available': true},
-    'dictionary': {'label': '원어사전', 'icon': Icons.chrome_reader_mode_rounded, 'available': true},
-    'tracker':    {'label': '트래커', 'icon': Icons.track_changes_rounded,      'available': true},
-    'listen':     {'label': '듣기',   'icon': Icons.headphones_rounded,         'available': true},
-    'kids':       {'label': '어린이',  'icon': Icons.child_care_rounded,        'available': true},
-    'lab':        {'label': '성경사전', 'icon': Icons.local_library_rounded,   'available': true},
-    'mypage':     {'label': '마이',   'icon': Icons.person_rounded,             'available': true},
+    'search':     {'label': '검색',   'icon': TG.find,             'available': true},
+    'memo':       {'label': '말씀메모', 'icon': TG.memo,        'available': true},
+    'dictionary': {'label': '원어사전', 'icon': TG.alpha, 'available': true},
+    'tracker':    {'label': '트래커', 'icon': TG.compass,      'available': true},
+    'listen':     {'label': '듣기',   'icon': TG.listen,         'available': true},
+    'kids':       {'label': '어린이',  'icon': TG.kids,        'available': true},
+    'lab':        {'label': '성경사전', 'icon': TG.books,   'available': true},
+    'mypage':     {'label': '마이',   'icon': TG.person,             'available': true},
   };
 
   @override
@@ -1073,7 +1074,7 @@ class _QuickActions extends StatelessWidget {
                   child: Center(
                     child: _QBtn(
                       plain:       plain,
-                      icon:        (allShortcuts[key] ?? allShortcuts['search']!)['icon'] as IconData,
+                      icon:        (allShortcuts[key] ?? allShortcuts['search']!)['icon'] as TG,
                       label:       (allShortcuts[key] ?? allShortcuts['search']!)['label'] as String,
                       isDark:      isDark,
                       primary:     primary,
@@ -1111,7 +1112,7 @@ class _QuickActions extends StatelessWidget {
 
 class _QBtn extends StatelessWidget {
   final bool     plain;
-  final IconData icon;
+  final TG       icon;
   final String   label;
   final bool     isDark;
   final Color    primary, cardBg;
@@ -1139,7 +1140,7 @@ class _QBtn extends StatelessWidget {
           if (plain)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Icon(icon, color: primary, size: 24),
+              child: TIcon(icon, color: isDark ? const Color(0xFFE8E3D8) : primary, size: 27),
             )
           else
             Container(
@@ -1155,7 +1156,7 @@ class _QBtn extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(icon, color: primary, size: 24),
+              child: TIcon(icon, color: isDark ? const Color(0xFFE8E3D8) : primary, size: 27),
             ),
           SizedBox(height: plain ? 3 : 6),
           Text(label,

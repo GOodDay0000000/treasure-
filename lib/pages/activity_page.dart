@@ -10,6 +10,7 @@ import 'my_page.dart';
 import 'bible_tracker_page.dart';
 import 'kids_bible_page.dart';
 import '../services/reading_log_service.dart';
+import 'sheets/treasure_icons.dart';
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key});
@@ -76,7 +77,7 @@ class _ActivityPageState extends State<ActivityPage> {
                 shape: BoxShape.circle,
                 color: primary.withOpacity(0.15),
               ),
-              child: Icon(Icons.person_rounded, size: 18, color: primary),
+              child: TIcon(TG.person, size: 20, color: primary),
             ),
           ),
         ],
@@ -96,7 +97,7 @@ class _ActivityPageState extends State<ActivityPage> {
             child: Column(
               children: [
                 _RecordTile(
-                  icon: Icons.edit_note_rounded,
+                  icon: TG.memo,
                   iconColor: primary,
                   title: '말씀메모',
                   count: _verseMemoCount,
@@ -122,7 +123,7 @@ class _ActivityPageState extends State<ActivityPage> {
             child: Column(
               children: [
                 _ToolTile(
-                  icon: Icons.chrome_reader_mode_rounded,
+                  icon: TG.alpha,
                   iconColor: const Color(0xFF5C7FA3),
                   title: '원어 사전',
                   subtitle: '히브리어 8,274 · 헬라어 5,689',
@@ -152,7 +153,7 @@ class _ActivityPageState extends State<ActivityPage> {
               children: [
                 if (trackerOn)
                 _ToolTile(
-                  icon: Icons.track_changes_rounded,
+                  icon: TG.compass,
                   iconColor: const Color(0xFF00BCD4),
                   title: '바이블 트래커',
                   subtitle: '읽기 플랜 · 연속 읽기 · 달력 · 퀘스트',
@@ -163,7 +164,7 @@ class _ActivityPageState extends State<ActivityPage> {
                   onTap: () => _push(const BibleTrackerPage()),
                 ),
                 _ToolTile(
-                  icon: Icons.child_care_rounded,
+                  icon: TG.kids,
                   iconColor: const Color(0xFFF4A64C),
                   title: '어린이 성경',
                   subtitle: '성경 이야기 48편 · 들려주기 · 외울 말씀',
@@ -193,7 +194,7 @@ class _ActivityPageState extends State<ActivityPage> {
                 ValueListenableBuilder<bool>(
                   valueListenable: TrackerSettings.enabled,
                   builder: (_, on, _) => _SettingRow(
-                    icon: Icons.track_changes_rounded,
+                    icon: TG.compass,
                     iconColor: const Color(0xFF00BCD4),
                     title: '바이블 트래커 사용',
                     isDark: isDark,
@@ -207,7 +208,7 @@ class _ActivityPageState extends State<ActivityPage> {
                   ),
                 ),
                 _SettingRow(
-                  icon: Icons.person_rounded,
+                  icon: TG.person,
                   iconColor: primary,
                   title: '마이페이지',
                   isDark: isDark,
@@ -244,7 +245,7 @@ class _ActivityPageState extends State<ActivityPage> {
 }
 
 class _RecordTile extends StatelessWidget {
-  final IconData icon;
+  final TG icon;
   final Color iconColor;
   final String title;
   final int count;
@@ -284,7 +285,7 @@ class _RecordTile extends StatelessWidget {
                     color: iconColor.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon, size: 18, color: iconColor),
+                  child: TIcon(icon, size: 21, color: iconColor),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -322,7 +323,7 @@ class _RecordTile extends StatelessWidget {
 
 // ── 도구 타일 ──────────────────────────────────────────────────
 class _ToolTile extends StatelessWidget {
-  final IconData icon;
+  final TG icon;
   final Color iconColor;
   final String title;
   final String subtitle;
@@ -365,8 +366,8 @@ class _ToolTile extends StatelessWidget {
                     color: iconColor.withOpacity(enabled ? 0.15 : 0.08),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon,
-                      size: 18,
+                  child: TIcon(icon,
+                      size: 21,
                       color: enabled
                           ? iconColor
                           : iconColor.withOpacity(0.4)),
@@ -414,7 +415,7 @@ class _ToolTile extends StatelessWidget {
 
 // ── 설정 행 ────────────────────────────────────────────────────
 class _SettingRow extends StatelessWidget {
-  final IconData icon;
+  final TG icon;
   final Color iconColor;
   final String title;
   final bool isDark;
@@ -453,7 +454,7 @@ class _SettingRow extends StatelessWidget {
                     color: iconColor.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(icon, size: 18, color: iconColor),
+                  child: TIcon(icon, size: 21, color: iconColor),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

@@ -16,6 +16,7 @@ import '../../services/hymn_service.dart';
 import 'hymn_video_player.dart';
 import 'audio_player_bar.dart';
 import '../../services/audio_bible_service.dart';
+import 'treasure_icons.dart';
 
 const _gold = Color(0xFFC9A84C);
 
@@ -96,7 +97,7 @@ class ReadingFloatingBar extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 7, 14, 7),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.menu_book_rounded, size: 15, color: _sub(isDark)),
+              TIcon(TG.bible, size: 16, color: _sub(isDark)),
               const SizedBox(width: 6),
               Text(position,
                   style: TextStyle(
@@ -117,22 +118,22 @@ class ReadingFloatingBar extends StatelessWidget {
         height: 58,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const SizedBox(width: 6),
-          _BarButton(icon: Icons.auto_stories_rounded, label: '성경', color: fg, onTap: onBible),
+          _BarButton(icon: TG.bible, label: '성경', color: fg, onTap: onBible),
           _BarButton(
-              icon: Icons.headphones_rounded,
+              icon: TG.listen,
               label: '듣기',
               color: fg,
               dot: hymnCount > 0,
               onTap: onListen),
           _BarButton(
-              icon: Icons.menu_book_rounded,
+              icon: TG.commentary,
               label: '주석',
               color: commentaryCount > 0 ? fg : _sub(isDark).withValues(alpha: 0.6),
               count: commentaryCount,
               onTap: onCommentary),
-          _BarButton(icon: Icons.bookmarks_rounded, label: '책갈피', color: fg, onTap: onRibbons),
+          _BarButton(icon: TG.ribbon, label: '책갈피', color: fg, onTap: onRibbons),
           _BarButton(
-            icon: Icons.more_horiz_rounded,
+            icon: TG.more,
             label: '더 보기',
             color: fg,
             onTap: () async {
@@ -148,7 +149,7 @@ class ReadingFloatingBar extends StatelessWidget {
 }
 
 class _BarButton extends StatelessWidget {
-  final IconData icon;
+  final TG icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
@@ -177,7 +178,7 @@ class _BarButton extends StatelessWidget {
               backgroundColor: _gold,
               textColor: const Color(0xFF1A1A1A),
               offset: count > 0 ? const Offset(9, -5) : null,
-              child: Icon(icon, size: 22, color: color),
+              child: TIcon(icon, size: 24, color: color),
             ),
             const SizedBox(height: 3),
             Text(label,
@@ -641,7 +642,7 @@ Future<ReadingMenuItem?> showReadingMenuSheet(
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (ctx) {
-      Widget tile(ReadingMenuItem v, IconData icon, String label, {int? count}) {
+      Widget tile(ReadingMenuItem v, TG icon, String label, {int? count}) {
         final has = count == null || count > 0;
         return Expanded(
           child: Padding(
@@ -661,8 +662,8 @@ Future<ReadingMenuItem?> showReadingMenuSheet(
                       backgroundColor: _gold,
                       textColor: const Color(0xFF1A1A1A),
                       offset: const Offset(10, -6),
-                      child: Icon(icon,
-                          size: 26, color: has ? fg : sub.withValues(alpha: 0.55)),
+                      child: TIcon(icon,
+                          size: 28, color: has ? fg : sub.withValues(alpha: 0.55)),
                     ),
                     const SizedBox(height: 7),
                     Text(label,
@@ -678,11 +679,11 @@ Future<ReadingMenuItem?> showReadingMenuSheet(
         );
       }
 
-      Widget row(ReadingMenuItem v, IconData icon, String label, {String? hint}) => ListTile(
+      Widget row(ReadingMenuItem v, TG icon, String label, {String? hint}) => ListTile(
             dense: true,
             visualDensity: const VisualDensity(vertical: -1),
             contentPadding: const EdgeInsets.symmetric(horizontal: 22),
-            leading: Icon(icon, size: 21, color: fg),
+            leading: TIcon(icon, size: 23, color: fg),
             title: Text(label, style: TextStyle(fontSize: 15, color: fg)),
             trailing: hint == null
                 ? null
@@ -698,18 +699,18 @@ Future<ReadingMenuItem?> showReadingMenuSheet(
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(children: [
-                tile(ReadingMenuItem.pen, Icons.edit_outlined, '펜'),
-                tile(ReadingMenuItem.search, Icons.search_rounded, '검색'),
-                tile(ReadingMenuItem.viewSettings, Icons.text_fields_rounded, '보기 설정'),
-                tile(ReadingMenuItem.verseMemos, Icons.edit_note_rounded, '말씀메모'),
+                tile(ReadingMenuItem.pen, TG.pen, '펜'),
+                tile(ReadingMenuItem.search, TG.find, '검색'),
+                tile(ReadingMenuItem.viewSettings, TG.text, '보기 설정'),
+                tile(ReadingMenuItem.verseMemos, TG.memo, '말씀메모'),
               ]),
             ),
             const SizedBox(height: 10),
             Divider(height: 1, indent: 22, endIndent: 22, color: _hair(isDark)),
             const SizedBox(height: 4),
-            row(ReadingMenuItem.marginNotes, Icons.draw_outlined, '여백 노트'),
-            row(ReadingMenuItem.meditation, Icons.swipe_up_rounded, '한 절씩 묵상'),
-            row(ReadingMenuItem.help, Icons.help_outline_rounded, '도움말'),
+            row(ReadingMenuItem.marginNotes, TG.margin, '여백 노트'),
+            row(ReadingMenuItem.meditation, TG.meditate, '한 절씩 묵상'),
+            row(ReadingMenuItem.help, TG.help, '도움말'),
           ]),
         ),
       );
