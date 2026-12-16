@@ -56,6 +56,19 @@ void main() async {
   runApp(BibleApp(initialDarkMode: isDark));
 }
 
+/// 둘 중 고르기 단추: 고른 쪽을 또렷하게 채운다 (어두운 화면에서 안 보이던 것).
+SegmentedButtonThemeData _segmented(Color fill, Color onFill) =>
+    SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? fill : null),
+        foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? onFill : null),
+        iconColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? onFill : null),
+      ),
+    );
+
 class BibleApp extends StatefulWidget {
   final bool initialDarkMode;
   const BibleApp({super.key, required this.initialDarkMode});
@@ -128,6 +141,7 @@ class _BibleAppState extends State<BibleApp> {
 
       theme: ThemeData(
         useMaterial3: true,
+        segmentedButtonTheme: _segmented(const Color(0xFF1B4F72), Colors.white),
         brightness: Brightness.light,
         colorScheme: ColorScheme(
           brightness:         Brightness.light,
@@ -180,6 +194,7 @@ class _BibleAppState extends State<BibleApp> {
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
+        segmentedButtonTheme: _segmented(const Color(0xFFC9A84C), const Color(0xFF0D1B2A)),
         brightness: Brightness.dark,
         colorScheme: ColorScheme(
           brightness:         Brightness.dark,

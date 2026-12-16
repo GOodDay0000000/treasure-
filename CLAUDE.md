@@ -195,6 +195,7 @@ assets/
 - 홈 '펼친 성경' (2026-12-16, sheets/open_bible_home.dart, services/home_style.dart): 읽던 절부터 펼쳐진 종이 한 쪽 + 꽂아 둔 가름끈(누르면 그 자리) +
   옆면 색인(누르면 그 갈래로 성경 전체) + 이어서 읽기/성경 전체. 예전 카드 홈은 남겨 둠 — 홈 '홈 화면 편집' 또는 마이페이지 '홈 화면 모양'에서 바꿈
   ('home_style' = open|classic). 시안 1~3은 design/home_src.html (2번 '가죽 표지'는 다음 후보). test/home_style_test.dart
+- 다크모드 (2026-12-16, 사용자 피드백 '찾기 힘들다'): 홈 맨 위 달/해 아이콘 + 본문 보기 설정 '화면 색' + 마이페이지 (sheets/theme_toggle.dart)
 - 시험용 APK: 이 PC엔 안드로이드 SDK가 없음 → GitHub Actions '.github/workflows/android_apk.yml' (gh workflow run android_apk.yml --ref main, 시험용 서명)
 - 엄지 색인: 홈 권 목록 위 갈래 탭(구약 율법서·역사서·시가서·대선지서·소선지서 / 신약 복음서·역사서·바울 서신·일반 서신·예언서),
   누르면 그 갈래로 넘어감 (갈래 머리 높이로 위치 계산, book_select_page _jumpToGroup)

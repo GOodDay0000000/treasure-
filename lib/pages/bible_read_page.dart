@@ -20,6 +20,7 @@ import 'search_page.dart';
 import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
 import 'book_info_page.dart' show showBookInfoSheet;
+import 'sheets/theme_toggle.dart';
 import 'sheets/commentary_sheet.dart';
 import 'sheets/margin_note_panel.dart';
 import 'meditation_scroll_page.dart';
@@ -1072,10 +1073,13 @@ class _BibleReadPageState extends State<BibleReadPage>
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      constraints: BoxConstraints(
+          maxWidth: 640, maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSheet) {
           return SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1084,6 +1088,8 @@ class _BibleReadPageState extends State<BibleReadPage>
                   const Text('보기 설정',
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
+                  const ThemeModeRow(),
+                  const SizedBox(height: 12),
                   Row(children: [
                     const Expanded(
                         child: Text('글자 크기', style: TextStyle(fontSize: 16))),
@@ -1447,6 +1453,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   bullet('📖 위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기'),
                   bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (더 보기 → 보기 설정 → 보기 방식)'),
                   bullet('🔤 글자 크기: 더 보기 → 보기 설정'),
+                  bullet('🌙 어두운 화면: 더 보기 → 보기 설정, 또는 홈 맨 위 달 아이콘'),
                   bullet('🎧 듣기: 막대의 듣기 → 바로 위에 재생목록(이 장부터 다음 장들). 누르면 그 장부터, \'○절부터\'는 읽던 절부터 (AI 낭독 또는 기기 음성, 빠르기 · 잠들기 타이머는 플레이어에서)'),
                 bullet('💬 주석: 막대의 주석(숫자 = 이 장 주석 수) · 🎵 찬송: 듣기 재생목록 맨 아래. 절 옆 금빛 점·음표나 장 끝 \'이 장과 함께\'로도 → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
                 ]),

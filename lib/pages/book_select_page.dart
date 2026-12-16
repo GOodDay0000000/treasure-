@@ -20,6 +20,7 @@ import '../utils/hangul.dart';
 import 'sheets/commentary_sheet.dart';
 import 'sheets/leather_index.dart';
 import 'sheets/open_bible_home.dart';
+import 'sheets/theme_toggle.dart';
 import '../services/home_style.dart';
 import '../services/reading_history.dart';
 import '../services/ribbon_service.dart';
@@ -669,18 +670,24 @@ class _BookSelectPageState extends State<BookSelectPage> {
                 size: 22,
                 color: primary),
             const SizedBox(width: 6),
-            Text(
-              'Treasure',
-              style: GoogleFonts.dancingScript(
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: primary,
-                letterSpacing: 0.5,
+            Flexible(
+              child: Text(
+                'Treasure',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: GoogleFonts.dancingScript(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: primary,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ],
         ),
         actions: [
+          ThemeToggleButton(color: primary),
           IconButton(
             icon: Icon(Icons.search_rounded, color: sub, size: 24),
             onPressed: () => Navigator.push(context,
