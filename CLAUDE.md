@@ -1,5 +1,5 @@
 # 보물 (Treasure) - 성경 앱 Claude Code 컨텍스트
-> 마지막 업데이트: 2026-11-26
+> 마지막 업데이트: 2026-12-16
 
 ---
 
@@ -86,9 +86,9 @@ assets/
 │   ├── greek_alphabet.json   (24자)
 │   ├── cross_references.json (5.5MB - OpenBible.info CC BY 4.0, 29,321절·338,605참조, tools/build_cross_ref.py)
 │   ├── book_info.json        (66권 메타 + 머리말: 이 책은·내용 구분(장 범위)·그리스도와 이 책·저자 견해 — tools/book_intro/merge.py, 직접 쓴 글)
-│   ├── topics.json           (20주제 + 원어)
+│   ├── topics.json           (20주제: 뜻·낱말 풀이·성경 속 흐름·말씀 모음·견해 차이 — 원고 tools/topics/topics_src.py, build_topics.py가 구절·인용·원어 번호 검사. 직접 고치지 말 것)
 │   ├── background.json       (49항목)
-│   ├── bible_stats.json      (22개 통계)
+│   ├── bible_stats.json      (개역한글 본문에서 직접 센 통계 — tools/stats/build_stats.py + words.json. 본문 고치면 다시 실행)
 │   ├── bible_dictionary_ko.json (성경 사전 636항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함.
 │   │                          2026-12-12 +149: 도량형·화폐·동식물·물건·옷·절기·제사·풍습·직분·지형, tools/bible_dictionary/add_terms.py + terms2/,
 │   │                          감수 메모 20건은 terms2/out_*.json review_note)
@@ -133,6 +133,7 @@ assets/
   - 주석 있는 절은 관주 표시처럼 위첨자 금빛 점, 선택·의미는 글자 위 형광/밑줄
   - 쪽 머리: AppBar 제목이 지금 보이는 범위 '창세기 1:1–8' + 가는 겹줄
 - 본문 펜 (2026-12-10, sheets/page_ink.dart, services/page_ink_service.dart): AppBar 펜 아이콘
+  - 도구 막대 두 줄: 윗줄 색, 아랫줄 도구·되돌리기·완료 (좁은 폰에서 색과 되돌리기가 겹치던 것)
   - 펜(잉크 4색) · 형광펜(4색, 거의 수평이면 곧게 폄) · 지우개(획 단위) · 되돌리기, 한 손가락=쓰기, 두 손가락=넘기기
   - SharedPreferences 'page_ink:{book}:{ch}', 획마다 쓸 때의 보기(글씨 크기|글꼴|폭) 저장 → 같은 보기에서만 그림,
     다르면 '그 보기로' 안내. 여백 노트는 ⋮ 메뉴·오른쪽 끝 밀기로 옮김
@@ -192,8 +193,8 @@ assets/
 - 홈 단축 버튼 (2026-12-10): 4칸 × 두 줄, 최대 8개 ('main_shortcuts', 'main_shortcuts_v'=2). 기본 = 검색·말씀메모·원어사전·트래커 / 듣기·어린이·성경사전(사전 탭)·마이
 - 성경 색인 색 (2026-12-16): 권 고르기에서 구약 = 검정, 신약 = 빨강 가죽에 금박 명조 글씨 (실물 성경 옆면 색인처럼, 사용자 요청).
   구약/신약 버튼·갈래 색인·권마다 약자 표(창·출·마·막)에 같은 색, 갈래마다 다르던 무지개색은 없앰. kOtLeather/kNtLeather/kGoldLeaf (sheets/leather_index.dart)
-- 홈 '펼친 성경' (2026-12-16, sheets/open_bible_home.dart, services/home_style.dart): 읽던 절부터 펼쳐진 종이 한 쪽 + 꽂아 둔 가름끈(누르면 그 자리) +
-  옆면 색인(누르면 그 갈래로 성경 전체) + 이어서 읽기/성경 전체. 예전 카드 홈은 남겨 둠 — 홈 '홈 화면 편집' 또는 마이페이지 '홈 화면 모양'에서 바꿈
+- 홈 '펼친 성경' (2026-12-16, sheets/open_bible_home.dart, services/home_style.dart): 읽던 절부터 펼쳐진 종이 한 쪽 + 본문 위 '○절부터 이어서 읽기' + 꽂아 둔 가름끈(누르면 그 자리) +
+  옆면 색인(누르면 그 갈래로 성경 전체) + 아래 번역본 고르기/성경 전체. 예전 카드 홈은 남겨 둠 — 홈 '홈 화면 편집' 또는 마이페이지 '홈 화면 모양'에서 바꿈
   ('home_style' = open|classic). 시안 1~3은 design/home_src.html (2번 '가죽 표지'는 다음 후보). test/home_style_test.dart
 - 다크모드 (2026-12-16, 사용자 피드백 '찾기 힘들다'): 홈 맨 위 달/해 아이콘 + 본문 보기 설정 '화면 색' + 마이페이지 (sheets/theme_toggle.dart)
 - 시험용 APK: 이 PC엔 안드로이드 SDK가 없음 → GitHub Actions '.github/workflows/android_apk.yml' (gh workflow run android_apk.yml --ref main, 시험용 서명)
@@ -201,7 +202,9 @@ assets/
   누르면 그 갈래로 넘어감 (갈래 머리 높이로 위치 계산, book_select_page _jumpToGroup)
 - 음성 성경 (2026-12-10, services/audio_bible_service.dart AudioBible, sheets/audio_player_bar.dart): 본문 하단 바 '듣기' · ⋮ '들려주기' · 홈 단축 '듣기'(이어읽기 자리에서 바로 읽기, BibleReadPage.autoListen)
   - 기기 음성 합성(flutter_tts)으로 한 절씩 → 녹음 저작권 없음, 오프라인. 읽는 절 표시·따라 스크롤(손으로 스크롤하면 4초 쉼)
-  - 앞/다음 절, 빠르기 0.8~1.5 ('audio_rate'), 잠들기 타이머(15/30/60분·장 끝), 장 끝 → 다음 장 이어 읽기
+  - 플레이어 두 줄 (2026-12-16): 윗줄 재생, 아랫줄 [절 고르기][1.0배][목소리][타이머] — 이름·지금 값을 글자로, 누르면 하나씩 고르는 시트 (AudioOptionsRow, 듣기 목록 아래에도 같은 줄)
+  - 절부터 듣기: 본문 절 선택 → '여기부터 듣기' / 듣기 목록 '절 골라 듣기' / 플레이어 '절 고르기'
+  - 빠르기 0.7~2.0 ('audio_rate'), 잠들기 타이머(15/30/60분·장 끝), 장 끝 → 다음 장 이어 읽기
   - 안드로이드 매니페스트 queries에 TTS_SERVICE 필요 (넣어 둠)
   - 목소리 고르기 (플레이어 ⚙): 기기 목소리 중 사람 목소리에 가까운 것(Natural·향상됨·Google·network)을 자동으로 먼저, 'audio_voice_{언어}'
   - AI 낭독 (2026-12-10): Supertonic 3(Supertone, 모델 OpenRAIL-M) 목소리 M5(차분한 남성)·F1(여성)로 미리 만든 장별 mp3+절 시각 json
@@ -212,7 +215,7 @@ assets/
 - 읽기 기록: 본문에서 장을 펼치면 날짜별로 자동 기록 (services/reading_log_service.dart 'reading_log')
 - 플랜 (services/reading_plan_service.dart): 1년 통독 · 1년 구약·신약 함께 · 90일 핵심 · 90일 신약 · 30일 신약 · 40일 사복음서 · 60일 시편·잠언 · 직접 만들기(범위+일수)
   - 장을 날마다 고르게 나눔, 오늘 분량 칩(누르면 본문, 꾹 누르면 읽음 표시), 밀린 분량, 앞섬/밀림, 전체 일정 시트
-- 연속·최장 연속·이번 주·성경 전체 %, 월 달력(읽은 장 수만큼 진하게), 퀘스트 9개 (EXP)
+- 연속·최장 연속·이번 주·성경 전체 %, 월 달력(읽은 장 수만큼 진하게), 퀘스트 9개
 - 켜기/끄기: 활동 탭 설정 '바이블 트래커 사용' (TrackerSettings 'tracker_enabled'). 끄면 홈 단축·활동 타일이 숨고 날짜별 기록도 멈춤 (쌓인 기록·플랜은 그대로)
 - test/reading_plan_test.dart
 
@@ -239,8 +242,10 @@ assets/
   - 원문 오류·근거 없는 추측은 editorial.py REPLACE로 정리, 교파별 견해는 NOTES('편집 주')로 표시
   - 1897년 기준 연대·지명은 dated 표시 → 화면에 안내
 - 순위: 이름 정확히 일치 3점 > 이름 포함 2점 > 본문만 포함 1점, 동점은 분류 순서
-- 첫 화면: 안내 + 추천 검색어 칩 + 둘러보기 3×2 격자(분류별 전체 목록 시트)
-- 대화 기록: 질문만 SharedPreferences 'dictionary_chat_history'에 최근 30개 저장, 다시 열면 재검색해 복원 / 휴지통 버튼 → 확인 후 삭제
+- 첫 화면 (2026-12-16): 가운데 큰 검색창 + 최근 찾은 말(없으면 추천) + 아래 책장(책등 7권 = 분류별 목록). 입력창은 찾은 뒤에만 아래로
+- 찾은 말: SharedPreferences 'dictionary_chat_history' 최근 30개. 다시 열면 늘 첫 화면부터, ← 로도 첫 화면
+- 주제별 탐구(topic_page.dart)·통계(bible_stats_page.dart)는 시트가 아니라 온전한 쪽, 공통 모양은 sheets/study_style.dart (종이·명조·금색 선, 이모지 없음).
+  통계는 근거를 댈 수 있는 숫자만 (365번 '두려워 말라' 같은 떠도는 말은 뺌, 실제 103절)
 - 실제 AI 답변은 없음 (로컬 데이터 검색). AI 연동은 API 키·서버·비용 결정 후
 - 주석·교차참조는 구절에 딸린 기능이라 본문 화면에만 둠
 
@@ -285,13 +290,9 @@ assets/
    스플래시 → 환영 → 언어선택 → 번역본선택 → 시작 (알림 단계는 실제 알림 구현 때 다시)
    SharedPreferences 'onboarding_done' 키로 재진입 방지
 
-6. 마이페이지 항해자 등급 시스템
-   등급: 돗단배 → 범선 → 쾌속선 → 요트 → 방주
-   - 퀘스트/바이블트래커 경험치 연동
-   - 고인물용 초기화 옵션
-   - 나중에 구글/카카오 계정 연동 예정
+6. (2026-12-16 없앰) 항해자 등급·경험치 — 사용자 요청. 다시 넣지 않는다. 읽은 장 기록(ExperienceService)만 남김
 
-7. 바이블 트래커 (2026-12-10 플랜·기록·달력 완료) — 남은 것: 알림, 항해자 등급 화면 연동
+7. 바이블 트래커 (2026-12-10 플랜·기록·달력 완료) — 남은 것: 알림
 
 9. 활동 탭 기능 구현
    - 그룹 기능

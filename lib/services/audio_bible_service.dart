@@ -25,7 +25,7 @@ class AudioBible extends ChangeNotifier {
   AudioBible._();
   static final AudioBible instance = AudioBible._();
 
-  static const rates = [0.8, 1.0, 1.2, 1.5];
+  static const rates = [0.7, 0.8, 0.9, 1.0, 1.2, 1.5, 1.75, 2.0];
 
   /// 녹음 목소리 파일이 있는 곳 (빌드 때 --dart-define=AUDIO_BASE_URL=...)
   static const recordedBase = String.fromEnvironment('AUDIO_BASE_URL');
@@ -58,12 +58,32 @@ class AudioBible extends ChangeNotifier {
   String? voiceName;  // 지금 쓰는 목소리
   DateTime? sleepAt;    // 이때 멈춤
   bool sleepAtChapterEnd = false;
+  int? sleepMinutes;    // 고른 시간 (15·30·60)
   Timer? _sleepTimer;
+
+  /// 기기 목소리가 소리를 못 냄 (한국어 음성이 없는 기기 등). 플레이어가 알려 준다.
+  bool voiceFailed = false;
+  int _silent = 0; // 소리 없이 지나간 절이 이어진 수
+  DateTime _spokeAt = DateTime(2000);
+
+  /// 여덟 글자 넘는 절이 0.25초도 안 걸렸으면 소리가 나지 않은 것
+  static bool wasSilent(String text, Duration took) =>
+      text.length > 8 && took < const Duration(milliseconds: 250);
 
   int _gen = 0; // 멈춤·건너뛰기마다 올려서 이전 완료 신호를 무시
 
   /// 장 끝에 닿으면 부른다. true를 돌려주면 다음 장으로 넘어간 것(호출한 쪽이 start를 다시 부름)
   Future<bool> Function(int chapter)? onChapterEnd;
+
+  int get verseCount => _verses.length;
+  bool isEmptyVerse(int v) => v > _verses.length || _verses[v - 1].trim().isEmpty;
+
+  /// 듣기 전에 지난번에 고른 빠르기·목소리를 불러 둔다 (재생목록 아래 설정 줄)
+  Future<void> prepare(String version) async {
+    if (active) return;
+    await _init(version);
+    notifyListeners();
+  }
 
   Future<void> _init(String version) async {
     final tts = _tts ??= FlutterTts();
@@ -75,7 +95,7 @@ class AudioBible extends ChangeNotifier {
         await tts.awaitSpeakCompletion(false);
       }
       tts.setCompletionHandler(() => _onDone(_gen));
-      tts.setErrorHandler((_) => _onDone(_gen));
+      tts.setErrorHandler((_) => _onDone(_gen, failed: true));
       _ready = true;
     }
     this.version = version;
@@ -251,6 +271,7 @@ class AudioBible extends ChangeNotifier {
       await player.setUrl('$base.mp3');
       if (g != _gen) return true;
       usingRecorded = true;
+      voiceFailed = false;
       active = true;
       verse = fromVerse.clamp(1, _verses.isEmpty ? 1 : _verses.length);
       _posSub = player.positionStream.listen(_onPosition);
@@ -346,12 +367,14 @@ class AudioBible extends ChangeNotifier {
   Future<void> _speakCurrent() async {    if (_verses.isEmpty || verse < 1 || verse > _verses.length) return;
     final g = ++_gen;
     playing = true;
+    voiceFailed = false;
     notifyListeners();
     await _tts?.stop();
     if (g != _gen) return;
     final text = _clean(_verses[verse - 1]);
     final say = _heading.isEmpty ? text : '$_heading $text';
     _heading = '';
+    _spokeAt = DateTime.now();
     await _tts?.speak(say);
   }
 
@@ -361,8 +384,20 @@ class AudioBible extends ChangeNotifier {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  Future<void> _onDone(int g) async {
+  Future<void> _onDone(int g, {bool failed = false}) async {
     if (g != _gen || !playing) return;
+    // 소리가 안 나는데 절과 장이 계속 넘어가지 않게, 세 절 이어지면 멈춘다
+    if (failed || wasSilent(_verses[verse - 1], DateTime.now().difference(_spokeAt))) {
+      if (++_silent >= 3) {
+        verse = (verse - 2).clamp(1, _verses.length);
+        _silent = 0;
+        voiceFailed = true;
+        await pause();
+        return;
+      }
+    } else {
+      _silent = 0;
+    }
     if (sleepAt != null && DateTime.now().isAfter(sleepAt!)) {
       await pause();
       _clearSleep();
@@ -446,8 +481,10 @@ class AudioBible extends ChangeNotifier {
     if (minutes == 0) {
       sleepAtChapterEnd = true;
     } else if (minutes != null) {
+      sleepMinutes = minutes;
       sleepAt = DateTime.now().add(Duration(minutes: minutes));
-      _sleepTimer = Timer(Duration(minutes: minutes), notifyListeners);
+      // 남은 시간 글자를 바꿔 준다
+      _sleepTimer = Timer.periodic(const Duration(seconds: 30), (_) => notifyListeners());
     }
     notifyListeners();
   }
@@ -456,6 +493,7 @@ class AudioBible extends ChangeNotifier {
     _sleepTimer?.cancel();
     _sleepTimer = null;
     sleepAt = null;
+    sleepMinutes = null;
     sleepAtChapterEnd = false;
   }
 

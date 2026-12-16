@@ -14,6 +14,8 @@ import 'illustration_view.dart';
 import '../../services/commentary_service.dart';
 import '../../services/hymn_service.dart';
 import 'hymn_video_player.dart';
+import 'audio_player_bar.dart';
+import '../../services/audio_bible_service.dart';
 
 const _gold = Color(0xFFC9A84C);
 
@@ -378,30 +380,62 @@ class _ListenPlaylistState extends State<ListenPlaylist> {
                       style: TextStyle(fontSize: 12, color: sub)),
               ]),
             ),
-            if (now && w.topVerse > 1)
+            if (now && n != null)
               TextButton(
+                key: const ValueKey('listen-pick-verse'),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   foregroundColor: accent,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
-                onPressed: () => w.onPlay(ch, w.topVerse),
-                child: Text('${w.topVerse}절부터', style: const TextStyle(fontSize: 13)),
+                onPressed: _pickVerse,
+                child: const Text('절 골라 듣기', style: TextStyle(fontSize: 14)),
               ),
           ]),
         ),
       );
     }
 
+    // 읽던 절부터 이어 듣기
+    Widget fromHere() => InkWell(
+          onTap: () => w.onPlay(w.chapter, w.topVerse),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(54, 9, 16, 11),
+            child: Text('읽던 ${w.topVerse}절부터 듣기',
+                style: TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w600, color: accent)),
+          ),
+        );
+
     return Column(key: const ValueKey('word'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (var ch = w.chapter; ch <= last; ch++) row(ch),
+      for (var ch = w.chapter; ch <= last; ch++) ...[
+        row(ch),
+        if (ch == w.chapter && w.topVerse > 1) fromHere(),
+      ],
       Padding(
         padding: const EdgeInsets.fromLTRB(54, 2, 16, 12),
         child: Text(
             rest > 0 ? '장 끝에서 다음 장으로 이어져요 · 뒤로 $rest장 더' : '${w.bookName} 끝까지 이어져요',
-            style: TextStyle(fontSize: 11.5, color: sub)),
+            style: TextStyle(fontSize: 12.5, color: sub)),
+      ),
+      Divider(height: 1, color: _hair(isDark)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+        child: AudioOptionsRow(
+            audio: AudioBible.instance, isDark: isDark, onPickVerse: _pickVerse),
       ),
     ]);
+  }
+
+  void _pickVerse() {
+    final w = widget;
+    final n = w.verseCount(w.chapter);
+    if (n == null) return;
+    showVersePicker(context,
+        title: '${w.bookName} ${w.chapter}장, 몇 절부터 들을까요?',
+        count: n,
+        current: w.topVerse,
+        onPick: (v) => w.onPlay(w.chapter, v));
   }
 
   Widget _praise(Color fg, Color sub, Color accent) {

@@ -284,54 +284,70 @@ class PageInkToolbar extends StatelessWidget {
       shadowColor: Colors.black26,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 58,
-          child: Row(children: [
-            const SizedBox(width: 8),
-            toolBtn(InkTool.pen, Icons.edit_rounded, '펜'),
-            toolBtn(InkTool.highlighter, Icons.border_color_rounded, '형광펜'),
-            toolBtn(InkTool.eraser, Icons.auto_fix_normal_rounded, '지우개 (획 단위)'),
-            Container(width: 1, height: 24, color: sub.withValues(alpha: 0.3),
-                margin: const EdgeInsets.symmetric(horizontal: 6)),
-            Expanded(
+        // 색은 윗줄, 도구는 아랫줄 — 좁은 폰에서 색과 '되돌리기'가 겹치지 않게
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 6, 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              height: 44,
               child: tool == InkTool.eraser
-                  ? Text('지울 획을 문지르세요',
-                      style: TextStyle(fontSize: 13, color: sub))
-                  : Row(children: [
+                  ? Center(
+                      child: Text('지울 획을 문지르세요',
+                          style: TextStyle(fontSize: 14, color: sub)))
+                  : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       for (final c in colors)
                         GestureDetector(
+                          key: ValueKey('ink-color-$c'),
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => tool == InkTool.highlighter
                               ? onHighlightColor(c)
                               : onPenColor(c),
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              color: tool == InkTool.highlighter
-                                  ? Color(c).withValues(alpha: 0.7)
-                                  : inkFor(Color(c), isDark),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: c == current ? primary : Colors.transparent,
-                                width: 2.2,
+                          child: SizedBox(
+                            width: 52,
+                            height: 44,
+                            child: Center(
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: tool == InkTool.highlighter
+                                      ? Color(c).withValues(alpha: 0.7)
+                                      : inkFor(Color(c), isDark),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: c == current ? primary : Colors.transparent,
+                                    width: 2.6,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                     ]),
             ),
-            IconButton(
-              tooltip: '되돌리기',
-              onPressed: canUndo ? onUndo : null,
-              icon: const Icon(Icons.undo_rounded, size: 21),
+            SizedBox(
+              height: 50,
+              child: Row(children: [
+                toolBtn(InkTool.pen, Icons.edit_rounded, '펜'),
+                const SizedBox(width: 6),
+                toolBtn(InkTool.highlighter, Icons.border_color_rounded, '형광펜'),
+                const SizedBox(width: 6),
+                toolBtn(InkTool.eraser, Icons.auto_fix_normal_rounded, '지우개 (획 단위)'),
+                const Spacer(),
+                IconButton(
+                  key: const ValueKey('ink-undo'),
+                  tooltip: '되돌리기',
+                  onPressed: canUndo ? onUndo : null,
+                  icon: const Icon(Icons.undo_rounded, size: 22),
+                ),
+                TextButton(
+                  onPressed: onDone,
+                  child: Text('완료',
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w700, color: primary)),
+                ),
+              ]),
             ),
-            TextButton(
-              onPressed: onDone,
-              child: Text('완료',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
-            ),
-            const SizedBox(width: 6),
           ]),
         ),
       ),

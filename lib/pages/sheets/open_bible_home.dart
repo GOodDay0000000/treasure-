@@ -91,26 +91,11 @@ class OpenBiblePage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 쪽 머리: 번역본 · 날짜
+                    // 쪽 머리: 날짜
                     SizedBox(
                       height: 44,
                       child: Row(children: [
                         SizedBox(width: placed.length * 17.0),
-                        Semantics(
-                          button: true,
-                          label: '번역본 바꾸기',
-                          child: InkWell(
-                            onTap: onVersion,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Text(versionName, style: small),
-                                Icon(Icons.expand_more_rounded, size: 15, color: sub),
-                              ]),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(dateLabel,
                               maxLines: 1,
@@ -143,27 +128,55 @@ class OpenBiblePage extends StatelessWidget {
                                   fontSize: 40, height: 1.15,
                                   fontWeight: FontWeight.w700, color: gold)),
                           const SizedBox(height: 8),
-                          Expanded(child: _text(ink, sub)),
+                          Expanded(
+                            child: Stack(children: [
+                              Positioned.fill(child: _text(ink, sub)),
+                              Align(
+                                alignment: Alignment.bottomCenter,
+                                child: FilledButton(
+                                  key: const ValueKey('home-resume'),
+                                  onPressed: onResume,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: primary,
+                                    foregroundColor:
+                                        isDark ? const Color(0xFF0D1B2A) : Colors.white,
+                                    minimumSize: const Size(0, 46),
+                                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                                    shape: const StadiumBorder(),
+                                    textStyle: const TextStyle(
+                                        fontFamily: 'NanumMyeongjo',
+                                        fontSize: 16, fontWeight: FontWeight.w700),
+                                  ),
+                                  child: Text(verse > 1 ? '$verse절부터 이어서 읽기' : '이어서 읽기'),
+                                ),
+                              ),
+                            ]),
+                          ),
                         ]),
                       ),
                     ),
                     const SizedBox(height: 10),
                     Row(children: [
                       Expanded(
-                        flex: 5,
-                        child: FilledButton(
-                          key: const ValueKey('home-resume'),
-                          onPressed: onResume,
-                          style: _buttonStyle(FilledButton.styleFrom(
-                              backgroundColor: primary,
-                              foregroundColor:
-                                  isDark ? const Color(0xFF0D1B2A) : Colors.white)),
-                          child: const FittedBox(child: Text('이어서 읽기')),
+                        child: Semantics(
+                          button: true,
+                          label: '번역본 바꾸기',
+                          child: OutlinedButton(
+                            key: const ValueKey('home-version'),
+                            onPressed: onVersion,
+                            style: _buttonStyle(OutlinedButton.styleFrom(
+                                foregroundColor: ink, side: BorderSide(color: line))),
+                            child: FittedBox(
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Text(versionName),
+                                Icon(Icons.expand_more_rounded, size: 19, color: sub),
+                              ]),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        flex: 4,
                         child: OutlinedButton(
                           onPressed: onPicker,
                           style: _buttonStyle(OutlinedButton.styleFrom(
@@ -235,7 +248,7 @@ class OpenBiblePage extends StatelessWidget {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [Colors.black, Colors.black, Colors.transparent],
-        stops: [0, 0.72, 1],
+        stops: [0, 0.5, 0.88],
       ).createShader(r),
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),

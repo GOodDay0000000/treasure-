@@ -31,13 +31,11 @@ class TrackerQuest {
   final String id;
   final String emoji;
   final String title;
-  final int expReward;
   final bool Function(TrackerSnapshot s) done;
   const TrackerQuest({
     required this.id,
     required this.emoji,
     required this.title,
-    required this.expReward,
     required this.done,
   });
 
@@ -50,23 +48,23 @@ class TrackerQuest {
       });
 
   static final List<TrackerQuest> all = [
-    TrackerQuest(id: 'first_chapter', emoji: '⚓', title: '첫 장 읽기', expReward: 10,
+    TrackerQuest(id: 'first_chapter', emoji: '⚓', title: '첫 장 읽기',
         done: (s) => s.readChapters.isNotEmpty),
-    TrackerQuest(id: 'streak_7', emoji: '🔥', title: '7일 연속 읽기', expReward: 50,
+    TrackerQuest(id: 'streak_7', emoji: '🔥', title: '7일 연속 읽기',
         done: (s) => s.longest >= 7),
-    TrackerQuest(id: 'streak_30', emoji: '🔥', title: '30일 연속 읽기', expReward: 200,
+    TrackerQuest(id: 'streak_30', emoji: '🔥', title: '30일 연속 읽기',
         done: (s) => s.longest >= 30),
-    TrackerQuest(id: 'plan_done', emoji: '🏁', title: '읽기 플랜 하나 끝내기', expReward: 150,
+    TrackerQuest(id: 'plan_done', emoji: '🏁', title: '읽기 플랜 하나 끝내기',
         done: (s) => s.plansFinished > 0),
-    TrackerQuest(id: 'gospels_complete', emoji: '🕊️', title: '사복음서 완독', expReward: 100,
+    TrackerQuest(id: 'gospels_complete', emoji: '🕊️', title: '사복음서 완독',
         done: (s) => _allRead(s, PlanBooks.gospels)),
-    TrackerQuest(id: 'psalms_complete', emoji: '🎵', title: '시편 150편 완독', expReward: 150,
+    TrackerQuest(id: 'psalms_complete', emoji: '🎵', title: '시편 150편 완독',
         done: (s) => _allRead(s, ['psalms'])),
-    TrackerQuest(id: 'nt_complete', emoji: '✝️', title: '신약 완독', expReward: 200,
+    TrackerQuest(id: 'nt_complete', emoji: '✝️', title: '신약 완독',
         done: (s) => _allRead(s, PlanBooks.nt)),
-    TrackerQuest(id: 'ot_complete', emoji: '📜', title: '구약 완독', expReward: 300,
+    TrackerQuest(id: 'ot_complete', emoji: '📜', title: '구약 완독',
         done: (s) => _allRead(s, PlanBooks.ot)),
-    TrackerQuest(id: 'bible_complete', emoji: '👑', title: '66권 완독', expReward: 1000,
+    TrackerQuest(id: 'bible_complete', emoji: '👑', title: '66권 완독',
         done: (s) => _allRead(s, [...PlanBooks.ot, ...PlanBooks.nt])),
   ];
 }
@@ -176,11 +174,10 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
     for (final q in TrackerQuest.all) {
       if (!completed.contains(q.id) && q.done(snap)) {
         completed.add(q.id);
-        await ExperienceService.addExp(q.expReward);
         changed = true;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${q.emoji} ${q.title} 달성 · +${q.expReward} EXP'),
+            content: Text('${q.emoji} ${q.title} 달성'),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ));
@@ -378,7 +375,7 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
       padding: const EdgeInsets.all(18),
       decoration: _card(isDark, border: _gold.withValues(alpha: 0.35)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('🧭 읽기 플랜으로 항해를 시작해요',
+        Text('읽기 플랜을 시작해 보세요',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: text)),
         const SizedBox(height: 6),
         Text('날마다 읽을 분량을 나눠 드려요. 본문을 펼치면 저절로 체크돼요.',
@@ -1067,15 +1064,9 @@ class _QuestTile extends StatelessWidget {
                   color: completed ? sub : text,
                   decoration: completed ? TextDecoration.lineThrough : null)),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: _gold.withValues(alpha: completed ? 0.18 : 0.12),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(completed ? '✓ 달성' : '+${quest.expReward}',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _gold)),
-        ),
+        if (completed)
+          const Text('✓ 달성',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _gold)),
       ]),
     );
   }

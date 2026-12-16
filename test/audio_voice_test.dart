@@ -17,6 +17,13 @@ void main() {
     expect(names.indexOf('ko-kr-x-kod-network'), lessThan(names.indexOf('ko-kr-x-ism-local')));
   });
 
+  test('소리 없이 지나간 절을 알아챈다', () {
+    const v = '태초에 하나님이 천지를 창조하시니라';
+    expect(AudioBible.wasSilent(v, Duration.zero), isTrue);
+    expect(AudioBible.wasSilent(v, const Duration(seconds: 2)), isFalse);
+    expect(AudioBible.wasSilent('', Duration.zero), isFalse); // 합쳐진 빈 절
+  });
+
   test('번역본마다 읽는 언어', () {
     expect(AudioBible.langOf('korv'), 'ko-KR');
     expect(AudioBible.langOf('kjv'), 'en-US');
