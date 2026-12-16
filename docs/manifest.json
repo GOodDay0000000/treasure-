@@ -1,11 +1,11 @@
 {
-    "name": "bible_app",
-    "short_name": "bible_app",
+    "name": "보물",
+    "short_name": "보물",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FCFBFA",
+    "theme_color": "#1B4F72",
+    "description": "말씀이라는 보물을 찾아 항해합니다",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
