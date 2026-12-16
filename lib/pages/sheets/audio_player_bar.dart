@@ -195,7 +195,7 @@ class AudioPlayerBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: text)),
-                Text('$book · ${audio.usingRecorded ? 'AI 낭독 · ' : ''}${audio.playing ? '읽는 중' : '멈춤'}',
+                Text(audio.usingRecorded ? 'AI 낭독 · $book' : '$book · ${audio.playing ? '읽는 중' : '멈춤'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: sub)),

@@ -69978,16 +69978,18 @@ s=r!=null?""+(B.h.bW(B.h.cw(r.jg(new A.bU(Date.now(),0,!1)).a,6e7),0,999)+1)+"\u
 q=A.es(B.C.aR(0.35),1)
 p=A.b([new A.cd(0,B.aB,B.r.aR(f?0.35:0.1),B.xb,14)],t.sq)
 o=A.w(h.e,1,B.aw,g,g,A.D(g,g,d,g,g,g,g,g,g,g,g,14,g,g,B.bF,g,g,!0,g,g,g,g,g,g,g,g),g,g,g)
-f=b.b?"AI \ub0ad\ub3c5 \xb7 ":""
-n=b.ay?"\uc77d\ub294 \uc911":"\uba48\ucda4"
-m=t.p
-n=A.b1(A.al(A.b([o,A.w(h.f+" \xb7 "+f+n,1,B.aw,g,g,A.D(g,g,c,g,g,g,g,g,g,g,g,11,g,g,g,g,g,!0,g,g,g,g,g,g,g,g),g,g,g)],m),B.H,g,B.i,B.a8),1)
-f=A.e1(g,!1,g,g,g,g,g,g,g,B.agh,g,g,g,b.as>1?b.goE():g,g,g,g,g,g,"\uc55e \uc808",B.cE)
-o=b.ay?"\uba48\ucda4":"\uc77d\uae30"
+f=h.f
+if(b.b)f="AI \ub0ad\ub3c5 \xb7 "+f
+else{n=b.ay?"\uc77d\ub294 \uc911":"\uba48\ucda4"
+n=f+" \xb7 "+n
+f=n}n=t.p
+f=A.b1(A.al(A.b([o,A.w(f,1,B.aw,g,g,A.D(g,g,c,g,g,g,g,g,g,g,g,11,g,g,g,g,g,!0,g,g,g,g,g,g,g,g),g,g,g)],n),B.H,g,B.i,B.a8),1)
+o=A.e1(g,!1,g,g,g,g,g,g,g,B.agh,g,g,g,b.as>1?b.goE():g,g,g,g,g,g,"\uc55e \uc808",B.cE)
+m=b.ay?"\uba48\ucda4":"\uc77d\uae30"
 l=A.y3(g,B.C,g,g,g,g,g,B.aI,g,g,g,g,g,g,g,g,g)
 k=b.ay
 j=A.ax(k?B.CR:B.v9,g,g,g)
-o=A.bBe(g,!1,g,g,g,g,g,g,g,j,g,g,k?b.gb6N(b):b.gHm(b),g,g,g,g,l,o,g)
+m=A.bBe(g,!1,g,g,g,g,g,g,g,j,g,g,k?b.gb6N(b):b.gHm(b),g,g,g,g,l,m,g)
 l=A.e1(g,!1,g,g,g,g,g,g,g,B.agf,g,g,g,b.gfA(b),g,g,g,g,g,"\ub2e4\uc74c \uc808",B.cE)
 j=A.Fp(g,g,g,g,g,g,g,g,g,d,g,B.b4J,B.BV,g,g,g,g,g,g,g)
 i=b.ch
@@ -69996,7 +69998,7 @@ else{k=B.f.k(i)
 i=A.bW("0$",!0,!1,!1)
 k=A.cw(k,i,"")+"\xd7"}j=A.eq(!1,A.w(k,g,g,g,g,B.b8J,g,g,g),g,g,!0,g,g,new A.av6(h),g,j)
 k=s==null?A.ax(B.ag3,c,g,g):A.btb(B.C,B.agy,!0,A.w(s,g,g,g,g,B.b8j,g,g,g),g,g,B.aI)
-return A.f2(!0,A.af(g,A.as(A.b([B.agP,B.cY,n,f,o,l,j,A.e1(g,!1,g,g,g,g,g,g,g,k,g,g,g,new A.av7(h,a),g,g,g,g,g,"\ubaa9\uc18c\ub9ac \xb7 \uc7a0\ub4e4\uae30 \ud0c0\uc774\uba38",B.cE),A.e1(g,!1,g,g,g,g,g,g,g,A.ax(B.eC,c,g,20),g,g,g,b.garB(b),g,g,g,g,g,"\ub2eb\uae30",B.cE)],m),B.n,B.i,B.k,0),B.l,g,g,new A.ad(e,g,q,r,p,g,g,B.u),g,g,B.acC,B.acH,g,g,g),!0,B.a5,!1)}}
+return A.f2(!0,A.af(g,A.as(A.b([B.agP,B.cY,f,o,m,l,j,A.e1(g,!1,g,g,g,g,g,g,g,k,g,g,g,new A.av7(h,a),g,g,g,g,g,"\ubaa9\uc18c\ub9ac \xb7 \uc7a0\ub4e4\uae30 \ud0c0\uc774\uba38",B.cE),A.e1(g,!1,g,g,g,g,g,g,g,A.ax(B.eC,c,g,20),g,g,g,b.garB(b),g,g,g,g,g,"\ub2eb\uae30",B.cE)],n),B.n,B.i,B.k,0),B.l,g,g,new A.ad(e,g,q,r,p,g,g,B.u),g,g,B.acC,B.acH,g,g,g),!0,B.a5,!1)}}
 A.av5.prototype={
 $1(a){var s=null,r=this.a
 return A.f2(!0,new A.dZ(new A.ao(0,1/0,0,A.bx(a,s,t.l).w.a.b*0.75),new A.ra(new A.av4(r,this.b),s,r.c,s),s),!0,B.a5,!0)},

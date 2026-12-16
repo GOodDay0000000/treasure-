@@ -112,3 +112,7 @@ git commit -m "Rebuild the web site in docs"
 - 올리기: `D:\bible_new\upload_env\Scripts\python.exe tools\audio_bible\upload_r2.py --bucket <이름>` (이어 올리기 됨, `--dry-run` 있음)
 - 앱 연결: 웹 빌드 명령에 `--dart-define=AUDIO_BASE_URL=https://<음성 도메인>/korv` 를 더한다.
 - Supertonic 3 사용 조건(OpenRAIL-M): AI가 만든 음성임을 분명히 알려야 함 → 목소리 고르기 창과 재생 막대의 'AI 낭독' 표시를 지우지 말 것.
+
+- **지금은 시험 연결 중 (2026-12-16)**: Cloudflare 가입이 막혀서("You are unable to sign up at this time") 우선 이 저장소의 `audio-test` 브랜치에 요한복음·룻기 전체, 창 1–3, 시 1·23만 올림 (M5·F1, 122MB).
+  웹 빌드에 `--dart-define=AUDIO_BASE_URL=https://raw.githubusercontent.com/GOodDay0000000/treasure-/audio-test/korv` 를 **꼭 넣어야** AI 낭독이 나온다. 빼면 기기 목소리만 나온다.
+  시험용이라 전체를 여기 올리지 말 것. R2로 옮기면 주소를 바꾸고 이 브랜치를 지운다. 올린 파일 원본 폴더는 `D:\bible_new\audio_test_branch`.
