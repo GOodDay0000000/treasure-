@@ -63,8 +63,13 @@ void main() {
 
   testWidgets('can go back to the old home and it is remembered', (tester) async {
     await _pumpHome(tester, _psalm23);
-    await tester.runAsync(() => HomeStyle.set(HomeStyle.classic));
+    await tester.tap(find.text('홈 화면 편집'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('예전 홈'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(100, 20)); // 바깥을 누르면 편집 창이 닫힌다
+    await tester.pumpAndSettle();
+    expect(find.text('바로가기 설정'), findsNothing);
     expect(find.byType(OpenBiblePage), findsNothing);
     expect(find.text('길게 눌러 편집'), findsOneWidget);
     await tester.runAsync(HomeStyle.load);

@@ -467,6 +467,9 @@ class _BookSelectPageState extends State<BookSelectPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      // 위쪽을 조금 남겨 바깥을 눌러 닫을 수 있게
+      constraints: BoxConstraints(
+          maxWidth: 640, maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Container(
