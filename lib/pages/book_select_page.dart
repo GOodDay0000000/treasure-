@@ -1295,6 +1295,17 @@ class _BiblePickerSheetState extends State<BiblePickerSheet>
 }
 
 // ── 책 목록 ──────────────────────────────────────────────────
+// ── 성경 색인 색 — 실물 성경 옆면 색인처럼 구약은 검정, 신약은 빨강 가죽에 금박 글씨
+const _kOtLeather = Color(0xFF17130F);
+const _kNtLeather = Color(0xFF8A1A1E);
+const _kGoldLeaf  = Color(0xFFE6CB82);
+
+Color _leatherOf(bool isNew) => isNew ? _kNtLeather : _kOtLeather;
+
+TextStyle _goldLeafStyle(double size) => TextStyle(
+    fontFamily: 'NanumMyeongjo', fontSize: size, height: 1.2,
+    fontWeight: FontWeight.w700, color: _kGoldLeaf);
+
 class _BookTabWidget extends StatefulWidget {
   final bool isDark;
   final String? selectedKey;
@@ -1353,6 +1364,9 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
     final text    = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
     const sub     = Color(0xFF8E8E93);
 
+    // 갈래 이름: 밝은 화면은 색인과 같은 검정·빨강, 어두운 화면은 금박
+    final groupInk = isDark ? _kGoldLeaf : _leatherOf(_showNew);
+
     final q = _query.trim().toLowerCase().replaceAll(' ', '');
     final searching = q.isNotEmpty;
     final books = searching
@@ -1395,12 +1409,12 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Row(children: [
-            Expanded(child: _testamentButton('구약', !_showNew, false, primary, cardBg, border, text)),
+            Expanded(child: _testamentButton('구약', !_showNew, false)),
             const SizedBox(width: 8),
-            Expanded(child: _testamentButton('신약', _showNew, true, primary, cardBg, border, text)),
+            Expanded(child: _testamentButton('신약', _showNew, true)),
           ]),
         ),
-      if (!searching) _thumbIndex(primary, cardBg, border, text),
+      if (!searching) _thumbIndex(),
       Expanded(
         child: books.isEmpty
             ? const Center(child: Text('찾는 성경이 없어요',
@@ -1430,8 +1444,9 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
                               child: Align(
                                 alignment: Alignment.bottomLeft,
                                 child: Text(g.name,
-                                    style: TextStyle(fontSize: 13,
-                                        fontWeight: FontWeight.w600, color: g.color)),
+                                    style: TextStyle(
+                                        fontFamily: 'NanumMyeongjo', fontSize: 14,
+                                        fontWeight: FontWeight.w700, color: groupInk)),
                               ),
                             ),
                           ),
@@ -1461,18 +1476,18 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
 
   // ── 엄지 색인 — 종이 성경 옆면의 갈래 표시처럼, 누르면 그 갈래로 넘어간다
   static const _otGroups = [
-    ('율법서', 5, Color(0xFFB8902F)),
-    ('역사서', 12, Color(0xFF6B9E7A)),
-    ('시가서', 5, Color(0xFF8E6BB0)),
-    ('대선지서', 5, Color(0xFFB0574A)),
-    ('소선지서', 12, Color(0xFF4A7FB0)),
+    ('율법서', 5),
+    ('역사서', 12),
+    ('시가서', 5),
+    ('대선지서', 5),
+    ('소선지서', 12),
   ];
   static const _ntGroups = [
-    ('복음서', 4, Color(0xFFB8902F)),
-    ('역사서', 1, Color(0xFF6B9E7A)),
-    ('바울 서신', 13, Color(0xFF4A7FB0)),
-    ('일반 서신', 8, Color(0xFF8E6BB0)),
-    ('예언서', 1, Color(0xFFB0574A)),
+    ('복음서', 4),
+    ('역사서', 1),
+    ('바울 서신', 13),
+    ('일반 서신', 8),
+    ('예언서', 1),
   ];
   static const double _headerH = 36, _tileH = 56, _gap = 8;
   final _listCtrl = ScrollController();
@@ -1496,40 +1511,43 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
         duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
   }
 
-  List<({String name, Color color, List<Map<String, dynamic>> books})> get _groups {
+  List<({String name, List<Map<String, dynamic>> books})> get _groups {
     final src  = _showNew ? BookSelectPage.newTestament : BookSelectPage.oldTestament;
     final defs = _showNew ? _ntGroups : _otGroups;
     var i = 0;
     return [
-      for (final (name, n, color) in defs)
-        (name: name, color: color, books: src.sublist(i, i += n)),
+      for (final (name, n) in defs)
+        (name: name, books: src.sublist(i, i += n)),
     ];
   }
 
-  Widget _thumbIndex(Color primary, Color cardBg, Color border, Color text) {
+  Widget _thumbIndex() {
+    // 옆면에 붙은 가죽 색인처럼 한쪽(바깥)만 둥글게
+    const shape = BorderRadius.horizontal(
+        left: Radius.circular(2), right: Radius.circular(17));
     return SizedBox(
-      height: 40,
+      height: 42,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         children: [
           for (final (gi, g) in _groups.indexed)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => _jumpToGroup(gi),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: g.color.withOpacity(widget.isDark ? 0.22 : 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border(left: BorderSide(color: g.color, width: 3)),
+              child: Material(
+                color: _leatherOf(_showNew),
+                shape: RoundedRectangleBorder(
+                    borderRadius: shape,
+                    side: BorderSide(color: _kGoldLeaf.withOpacity(0.45), width: 0.6)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _jumpToGroup(gi),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 0, 14, 0),
+                    child: Center(
+                        widthFactor: 1,
+                        child: Text(g.name, style: _goldLeafStyle(13.5))),
                   ),
-                  child: Text(g.name,
-                      style: TextStyle(fontSize: 13,
-                          fontWeight: FontWeight.w600, color: text)),
                 ),
               ),
             ),
@@ -1544,6 +1562,8 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
     final sel = b['key'] == widget.selectedKey;
     final total = b['chapters'] as int;
     final readN = readChaptersOf(_read, b['key'] as String).length;
+    final isNew = BookSelectPage.newTestament.any((n) => n['key'] == b['key']);
+    final korean = AppLocale.current == AppLanguage.ko; // 약자는 한글뿐이라 다른 말에서는 색 띠만
     return Material(
       color: sel ? primary.withOpacity(0.12) : cardBg,
       borderRadius: BorderRadius.circular(12),
@@ -1551,68 +1571,102 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
         borderRadius: BorderRadius.circular(12),
         onTap: () => _select(b),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+          foregroundDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
                 color: sel ? primary : border, width: sel ? 1.5 : 0.5),
           ),
-          child: Stack(children: [
-            Positioned.fill(
-              child: Row(children: [
-                Expanded(child: Text(_nameOf(b),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: sel ? primary : text))),
-                const SizedBox(width: 6),
-                Text(readN > 0 ? '$readN/$total장' : '$total장',
-                    style: const TextStyle(fontSize: 13, color: sub)),
-              ]),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // 색인 표 — 구약 검정 · 신약 빨강 가죽에 금박 약자 (창, 출, 마, 막 …)
+            Container(
+              width: korean ? 34 : 10,
+              alignment: Alignment.center,
+              color: _leatherOf(isNew),
+              child: korean
+                  ? Text(b['abbr'] as String,
+                      maxLines: 1, style: _goldLeafStyle(14))
+                  : null,
             ),
-            // 읽은 만큼 아래에 얇은 줄 — 손때 자국
-            if (readN > 0)
-              Positioned(
-                left: 0, right: 0, bottom: 6,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: readN / total,
-                    minHeight: 2.5,
-                    backgroundColor: border.withOpacity(0.5),
-                    color: const Color(0xFFC9A84C),
+            Expanded(
+              child: Stack(children: [
+                Positioned.fill(
+                  left: 10, right: 8,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(_nameOf(b),
+                            maxLines: 1,
+                            style: TextStyle(fontSize: 17, height: 1.2,
+                                fontWeight: FontWeight.w600,
+                                color: sel ? primary : text)),
+                      ),
+                      Text(readN > 0 ? '$readN/$total장' : '$total장',
+                          style: const TextStyle(fontSize: 12, height: 1.3, color: sub)),
+                    ],
                   ),
                 ),
-              ),
+                // 읽은 만큼 아래에 얇은 줄 — 손때 자국
+                if (readN > 0)
+                  Positioned(
+                    left: 10, right: 10, bottom: 3,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: readN / total,
+                        minHeight: 2.5,
+                        backgroundColor: border.withOpacity(0.5),
+                        color: const Color(0xFFC9A84C),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
           ]),
         ),
       ),
     );
   }
 
-  Widget _testamentButton(String label, bool selected, bool isNew,
-      Color primary, Color cardBg, Color border, Color text) {
-    return Material(
-      color: selected ? primary : cardBg,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () {
-          setState(() => _showNew = isNew);
-          if (_listCtrl.hasClients) _listCtrl.jumpTo(0);
-        },
-        child: Container(
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? primary : border, width: 0.5),
+  Widget _testamentButton(String label, bool selected, bool isNew) {
+    // 두 쪽 모두 제 색을 지키고, 펼친 쪽이 색인처럼 더 길게 나온다
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: SizedBox(
+        height: 48,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOut,
+            height: selected ? 48 : 38,
+            child: Material(
+              color: _leatherOf(isNew),
+              shape: RoundedRectangleBorder(
+                borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(10), bottom: Radius.circular(2)),
+                side: BorderSide(
+                    color: _kGoldLeaf.withOpacity(selected ? 1 : 0.3),
+                    width: selected ? 1.6 : 0.6),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  setState(() => _showNew = isNew);
+                  if (_listCtrl.hasClients) _listCtrl.jumpTo(0);
+                },
+                child: Center(
+                  child: Text(label, style: _goldLeafStyle(selected ? 18 : 15)),
+                ),
+              ),
+            ),
           ),
-          child: Text(label, style: TextStyle(fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: selected
-                  ? (widget.isDark ? const Color(0xFF0D1B2A) : Colors.white)
-                  : text)),
         ),
       ),
     );

@@ -67,4 +67,23 @@ void main() {
     await tester.pumpAndSettle();
     expect((key, ch, verse), ('exodus', 2, 7));
   });
+
+  testWidgets('index tabs: OT black, NT red, with gold abbreviations', (tester) async {
+    await _pumpPicker(tester);
+    expect(find.text('율법서'), findsNWidgets(2)); // 색인 + 갈래 머리
+    Color tabOf(String abbr) => tester
+        .widget<Container>(find
+            .ancestor(of: find.text(abbr), matching: find.byType(Container))
+            .first)
+        .color!;
+    final ot = tabOf('창');
+    await tester.tap(find.text('신약'));
+    await tester.pumpAndSettle();
+    expect(find.text('복음서'), findsNWidgets(2));
+    final nt = tabOf('마');
+    expect(ot.r, lessThan(0.2));
+    expect(nt.r, greaterThan(0.4));
+    expect(nt.g, lessThan(0.2));
+    expect(tester.takeException(), isNull);
+  });
 }
