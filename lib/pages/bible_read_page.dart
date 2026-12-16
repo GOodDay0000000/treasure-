@@ -1674,11 +1674,28 @@ class _BibleReadPageState extends State<BibleReadPage>
           if (_audio.active && _prunedSelection().isEmpty && !_inkMode)
             Positioned(
               left: 0, right: 0, bottom: 0,
-              child: AudioPlayerBar(
-                audio: _audio,
-                isDark: isDark,
-                label: '${_audio.chapter}:${_audio.verse}',
-                book: BibleBookNames.get(widget.bookKey, AppLocale.current),
+              // '이전 자리' 칩은 플레이어 바로 위에 쌓는다 (글씨가 커져 플레이어가 높아져도 안 겹치게)
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!ReadingHistory.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 8),
+                      child: _BackChip(
+                        label: _spotLabel(ReadingHistory.last!),
+                        isDark: isDark,
+                        primary: primary,
+                        onTap: _goBack,
+                      ),
+                    ),
+                  AudioPlayerBar(
+                    audio: _audio,
+                    isDark: isDark,
+                    label: '${_audio.chapter}:${_audio.verse}',
+                    book: BibleBookNames.get(widget.bookKey, AppLocale.current),
+                  ),
+                ],
               ),
             ),
 
@@ -1751,13 +1768,18 @@ class _BibleReadPageState extends State<BibleReadPage>
             ),
           ],
           // ── 뒤로 가기: 건너뛰기 전에 보던 자리 ────────────
-          if (!ReadingHistory.isEmpty && _prunedSelection().isEmpty && !_inkMode)
+          // 듣기 창이 열리면 숨기고, 재생 중에는 플레이어 위에 따로 쌓는다
+          if (!ReadingHistory.isEmpty &&
+              _prunedSelection().isEmpty &&
+              !_inkMode &&
+              !_listenOpen &&
+              !_audio.active)
             AnimatedPositioned(
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeInOut,
               left: 12,
               bottom: MediaQuery.of(context).padding.bottom +
-                  (_audio.active ? 134 : (_bottomBarVisible ? 58 + 26 : 36 + 26)),
+                  (_bottomBarVisible ? 58 + 26 : 36 + 26),
               child: _BackChip(
                 label: _spotLabel(ReadingHistory.last!),
                 isDark: isDark,
