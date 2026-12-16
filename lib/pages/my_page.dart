@@ -7,6 +7,7 @@ import '../l10n/app_strings.dart';
 import '../services/experience_service.dart';
 import 'book_select_page.dart';
 import '../models/verse_ref.dart';
+import 'sheets/open_bible_home.dart';
 
 class MyPage extends StatefulWidget {
   const MyPage({super.key});
@@ -495,6 +496,20 @@ class _MyPageState extends State<MyPage> {
                 color: cardBg, borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('홈 화면 모양',
+                          style: TextStyle(fontSize: 15, color: text)),
+                      const SizedBox(height: 8),
+                      const SizedBox(
+                          width: double.infinity, child: HomeStylePicker()),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: div),
                 _Tile(
                   icon: isDark
                       ? Icons.wb_sunny_rounded

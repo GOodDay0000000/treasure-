@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'  # 안드로이드 lint가 21의 List.removeLast()를 쓴다
 
       - name: Flutter
         run: |

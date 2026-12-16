@@ -18,6 +18,11 @@ import 'dictionary_page.dart';
 import '../models/verse_ref.dart';
 import '../utils/hangul.dart';
 import 'sheets/commentary_sheet.dart';
+import 'sheets/leather_index.dart';
+import 'sheets/open_bible_home.dart';
+import '../services/home_style.dart';
+import '../services/reading_history.dart';
+import '../services/ribbon_service.dart';
 
 // ── 번역본 모델 ────────────────────────────────────────────────
 class BibleVersion {
@@ -150,10 +155,13 @@ class _BookSelectPageState extends State<BookSelectPage> {
     'listen', 'kids', 'lab', 'mypage',
   ];
   List<String> _shortcuts = List.of(_defaultShortcuts);
+  List<String> _pageVerses = const [];       // 홈에 펼쳐 보일 장
+  List<ReadingSpot?> _ribbons = const [];
 
   @override
   void initState() {
     super.initState();
+    HomeStyle.load();
     _loadPrefs();
   }
 
@@ -189,6 +197,27 @@ class _BookSelectPageState extends State<BookSelectPage> {
         _shortcuts    = shortcuts;
       });
     }
+    await _loadOpenPage();
+  }
+
+  /// 홈 '펼친 성경'에 보일 본문과 가름끈.
+  Future<void> _loadOpenPage() async {
+    final (version, book, chapter) = (_version, _bookKey, _chapter);
+    var verses = const <String>[];
+    try {
+      verses = (json.decode(await rootBundle
+              .loadString('assets/bible/$version/$book/$chapter.json')) as List)
+          .cast<String>();
+    } catch (_) {
+      // 본문을 못 읽어도 장 제목과 단추는 보인다
+    }
+    final ribbons = await RibbonService.load();
+    // 읽는 사이 자리가 바뀌었으면 나중 것이 맞다
+    if (!mounted || (version, book, chapter) != (_version, _bookKey, _chapter)) return;
+    setState(() {
+      _pageVerses = verses;
+      _ribbons = ribbons;
+    });
   }
 
   Future<void> _saveShortcuts() async {
@@ -272,7 +301,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
   }
 
   // ── 책 선택 Bottom Sheet ───────────────────────────────────
-  void _showBookPicker() {
+  void _showBookPicker({bool? startNew, int? startGroup}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -281,6 +310,8 @@ class _BookSelectPageState extends State<BookSelectPage> {
         version: _version,
         recentKey: _bookKey,
         recentChapter: _chapter,
+        startNew: startNew,
+        startGroup: startGroup,
         onSelect: (bookKey, bookName, chapter, {int? verse}) {
           Navigator.pop(context);
           _openReading(
@@ -458,6 +489,14 @@ class _BookSelectPageState extends State<BookSelectPage> {
                         borderRadius: BorderRadius.circular(2)),
                   ),
                   const SizedBox(height: 16),
+                  Text('홈 화면 모양',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: text)),
+                  const SizedBox(height: 10),
+                  const SizedBox(width: 280, child: HomeStylePicker()),
+                  const SizedBox(height: 20),
                   Text('바로가기 설정',
                       style: TextStyle(
                           fontSize: 16,
@@ -662,8 +701,13 @@ class _BookSelectPageState extends State<BookSelectPage> {
         ],
       ),
       body: SafeArea(
-        child: LayoutBuilder(
+        child: ValueListenableBuilder<HomeStyle>(
+          valueListenable: HomeStyle.current,
+          builder: (context, style, _) => LayoutBuilder(
           builder: (context, constraints) {
+            if (style == HomeStyle.open) {
+              return _openBibleHome(constraints, isDark, primary);
+            }
             final isTablet = constraints.maxWidth >= 600;
             final maxW = isTablet ? 520.0 : double.infinity;
             final hPad = isTablet ? 32.0 : 24.0;
@@ -730,6 +774,62 @@ class _BookSelectPageState extends State<BookSelectPage> {
               ),
             );
           },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 펼친 성경: 읽던 쪽이 화면을 거의 채우고, 아래에 바로가기.
+  Widget _openBibleHome(BoxConstraints box, bool isDark, Color primary) {
+    final rows = (_shortcuts.length / 4).ceil();
+    final pageH = (box.maxHeight - rows * 60 - 44).clamp(400.0, 680.0);
+    void openSpot(ReadingSpot spot) => _openReading(
+          bookKey: spot.bookKey,
+          bookName: BookSelectPage.allBooks
+              .firstWhere((b) => b['key'] == spot.bookKey)['name'] as String,
+          chapter: spot.chapter,
+          resumeVerse: spot.verse,
+        );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 0, 6, 8),
+          child: Column(children: [
+            OpenBiblePage(
+              isDark: isDark,
+              height: pageH,
+              versionName: _versionName,
+              dateLabel: _getDateLabel(),
+              bookName: BibleBookNames.get(_bookKey, AppLocale.current),
+              chapter: _chapter,
+              verse: _verse,
+              verses: _pageVerses,
+              ribbons: _ribbons,
+              onResume: () => _openReading(
+                bookKey: _bookKey,
+                bookName: _bookName,
+                chapter: _chapter,
+                resumeVerse: _verse,
+              ),
+              onVersion: _showVersionPicker,
+              onPicker: _showBookPicker,
+              onRibbon: openSpot,
+              onIndex: (isNew, group) =>
+                  _showBookPicker(startNew: isNew, startGroup: group),
+            ),
+            const SizedBox(height: 10),
+            _QuickActions(
+              plain: true,
+              isDark: isDark,
+              primary: primary,
+              sub: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+              shortcuts: _shortcuts,
+              onTap: _runShortcut,
+              onCustomize: _showShortcutCustomizer,
+            ),
+          ]),
         ),
       ),
     );
@@ -913,6 +1013,7 @@ class _ResumeRow extends StatelessWidget {
 
 // ── 커스텀 단축 버튼 ──────────────────────────────────────────
 class _QuickActions extends StatelessWidget {
+  final bool         plain; // 동그라미 없이 아이콘만 (펼친 성경 홈)
   final bool         isDark;
   final Color        primary, sub;
   final List<String> shortcuts;
@@ -920,6 +1021,7 @@ class _QuickActions extends StatelessWidget {
   final VoidCallback onCustomize;
 
   const _QuickActions({
+    this.plain = false,
     required this.isDark,
     required this.primary,
     required this.sub,
@@ -960,6 +1062,7 @@ class _QuickActions extends StatelessWidget {
                 Expanded(
                   child: Center(
                     child: _QBtn(
+                      plain:       plain,
                       icon:        (allShortcuts[key] ?? allShortcuts['search']!)['icon'] as IconData,
                       label:       (allShortcuts[key] ?? allShortcuts['search']!)['label'] as String,
                       isDark:      isDark,
@@ -973,7 +1076,7 @@ class _QuickActions extends StatelessWidget {
               for (var i = row.length; i < 4; i++) const Expanded(child: SizedBox()),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: plain ? 8 : 16),
         ],
         GestureDetector(
           onTap: onCustomize,
@@ -981,11 +1084,11 @@ class _QuickActions extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.edit_rounded, size: 11,
-                  color: sub.withOpacity(0.5)),
+                  color: sub.withOpacity(plain ? 0.9 : 0.5)),
               const SizedBox(width: 4),
-              Text('길게 눌러 편집',
+              Text(plain ? '홈 화면 편집' : '길게 눌러 편집',
                   style: TextStyle(
-                      fontSize: 11, color: sub.withOpacity(0.5))),
+                      fontSize: 11, color: sub.withOpacity(plain ? 0.9 : 0.5))),
             ],
           ),
         ),
@@ -997,6 +1100,7 @@ class _QuickActions extends StatelessWidget {
 }
 
 class _QBtn extends StatelessWidget {
+  final bool     plain;
   final IconData icon;
   final String   label;
   final bool     isDark;
@@ -1004,6 +1108,7 @@ class _QBtn extends StatelessWidget {
   final VoidCallback onTap, onLongPress;
 
   const _QBtn({
+    this.plain = false,
     required this.icon,
     required this.label,
     required this.isDark,
@@ -1021,22 +1126,28 @@ class _QBtn extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 52, height: 52,
-            decoration: BoxDecoration(
-              color: cardBg,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.06),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+          if (plain)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Icon(icon, color: primary, size: 24),
+            )
+          else
+            Container(
+              width: 52, height: 52,
+              decoration: BoxDecoration(
+                color: cardBg,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(isDark ? 0.2 : 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Icon(icon, color: primary, size: 24),
             ),
-            child: Icon(icon, color: primary, size: 24),
-          ),
-          const SizedBox(height: 6),
+          SizedBox(height: plain ? 3 : 6),
           Text(label,
               style: TextStyle(
                   fontSize: 11,
@@ -1059,6 +1170,9 @@ class BiblePickerSheet extends StatefulWidget {
   final int? recentChapter;
   /// true면 처음부터 절까지 고른다 (본문 화면에서 열 때).
   final bool startWithVerses;
+  /// 옆면 색인에서 열 때: 신약/구약과 갈래 번호.
+  final bool? startNew;
+  final int? startGroup;
   final void Function(String, String, int, {int? verse}) onSelect;
 
   const BiblePickerSheet({
@@ -1067,6 +1181,8 @@ class BiblePickerSheet extends StatefulWidget {
     required this.recentKey,
     this.recentChapter,
     this.startWithVerses = false,
+    this.startNew,
+    this.startGroup,
     required this.onSelect,
   });
 
@@ -1174,6 +1290,7 @@ class _BiblePickerSheetState extends State<BiblePickerSheet>
             fontWeight: chosen ? FontWeight.w700 : FontWeight.w500));
 
     return DraggableScrollableSheet(
+      expand: false, // 시트 바깥(위쪽 어두운 곳)을 누르면 닫히게
       initialChildSize: 0.88,
       maxChildSize:     0.95,
       minChildSize:     0.5,
@@ -1258,6 +1375,8 @@ class _BiblePickerSheetState extends State<BiblePickerSheet>
                       isDark: isDark,
                       selectedKey: _selectedBook?['key'],
                       recentKey: widget.recentKey,
+                      startNew: widget.startNew,
+                      startGroup: widget.startGroup,
                       onSelect: _selectBook),
                   book != null
                       ? _ChapterTabWidget(
@@ -1295,24 +1414,16 @@ class _BiblePickerSheetState extends State<BiblePickerSheet>
 }
 
 // ── 책 목록 ──────────────────────────────────────────────────
-// ── 성경 색인 색 — 실물 성경 옆면 색인처럼 구약은 검정, 신약은 빨강 가죽에 금박 글씨
-const _kOtLeather = Color(0xFF17130F);
-const _kNtLeather = Color(0xFF8A1A1E);
-const _kGoldLeaf  = Color(0xFFE6CB82);
-
-Color _leatherOf(bool isNew) => isNew ? _kNtLeather : _kOtLeather;
-
-TextStyle _goldLeafStyle(double size) => TextStyle(
-    fontFamily: 'NanumMyeongjo', fontSize: size, height: 1.2,
-    fontWeight: FontWeight.w700, color: _kGoldLeaf);
-
 class _BookTabWidget extends StatefulWidget {
   final bool isDark;
   final String? selectedKey;
   final String? recentKey;
+  final bool? startNew;
+  final int? startGroup;
   final ValueChanged<Map<String, dynamic>> onSelect;
   const _BookTabWidget({required this.isDark, required this.selectedKey,
-      required this.recentKey, required this.onSelect});
+      required this.recentKey, this.startNew, this.startGroup,
+      required this.onSelect});
 
   @override
   State<_BookTabWidget> createState() => _BookTabWidgetState();
@@ -1332,7 +1443,14 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
   void initState() {
     super.initState();
     final key = widget.selectedKey ?? widget.recentKey;
-    _showNew = BookSelectPage.newTestament.any((b) => b['key'] == key);
+    _showNew = (key == widget.recentKey ? widget.startNew : null) ??
+        BookSelectPage.newTestament.any((b) => b['key'] == key);
+    final group = widget.startGroup;
+    if (group != null && widget.selectedKey == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _jumpToGroup(group);
+      });
+    }
     loadChapterMarks().then((m) {
       if (mounted) setState(() => _read = m.read);
     });
@@ -1365,7 +1483,7 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
     const sub     = Color(0xFF8E8E93);
 
     // 갈래 이름: 밝은 화면은 색인과 같은 검정·빨강, 어두운 화면은 금박
-    final groupInk = isDark ? _kGoldLeaf : _leatherOf(_showNew);
+    final groupInk = isDark ? kGoldLeaf : leatherOf(_showNew);
 
     final q = _query.trim().toLowerCase().replaceAll(' ', '');
     final searching = q.isNotEmpty;
@@ -1475,20 +1593,6 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
       mainAxisExtent: _tileH);
 
   // ── 엄지 색인 — 종이 성경 옆면의 갈래 표시처럼, 누르면 그 갈래로 넘어간다
-  static const _otGroups = [
-    ('율법서', 5),
-    ('역사서', 12),
-    ('시가서', 5),
-    ('대선지서', 5),
-    ('소선지서', 12),
-  ];
-  static const _ntGroups = [
-    ('복음서', 4),
-    ('역사서', 1),
-    ('바울 서신', 13),
-    ('일반 서신', 8),
-    ('예언서', 1),
-  ];
   static const double _headerH = 36, _tileH = 56, _gap = 8;
   final _listCtrl = ScrollController();
 
@@ -1513,10 +1617,10 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
 
   List<({String name, List<Map<String, dynamic>> books})> get _groups {
     final src  = _showNew ? BookSelectPage.newTestament : BookSelectPage.oldTestament;
-    final defs = _showNew ? _ntGroups : _otGroups;
+    final defs = _showNew ? kNtGroups : kOtGroups;
     var i = 0;
     return [
-      for (final (name, n) in defs)
+      for (final (name, _, n) in defs)
         (name: name, books: src.sublist(i, i += n)),
     ];
   }
@@ -1535,10 +1639,10 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: Material(
-                color: _leatherOf(_showNew),
+                color: leatherOf(_showNew),
                 shape: RoundedRectangleBorder(
                     borderRadius: shape,
-                    side: BorderSide(color: _kGoldLeaf.withOpacity(0.45), width: 0.6)),
+                    side: BorderSide(color: kGoldLeaf.withOpacity(0.45), width: 0.6)),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => _jumpToGroup(gi),
@@ -1546,7 +1650,7 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
                     padding: const EdgeInsets.fromLTRB(11, 0, 14, 0),
                     child: Center(
                         widthFactor: 1,
-                        child: Text(g.name, style: _goldLeafStyle(13.5))),
+                        child: Text(g.name, style: goldLeafStyle(13.5))),
                   ),
                 ),
               ),
@@ -1583,10 +1687,10 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
             Container(
               width: korean ? 34 : 10,
               alignment: Alignment.center,
-              color: _leatherOf(isNew),
+              color: leatherOf(isNew),
               child: korean
                   ? Text(b['abbr'] as String,
-                      maxLines: 1, style: _goldLeafStyle(14))
+                      maxLines: 1, style: goldLeafStyle(14))
                   : null,
             ),
             Expanded(
@@ -1647,12 +1751,12 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
             curve: Curves.easeOut,
             height: selected ? 48 : 38,
             child: Material(
-              color: _leatherOf(isNew),
+              color: leatherOf(isNew),
               shape: RoundedRectangleBorder(
                 borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(10), bottom: Radius.circular(2)),
                 side: BorderSide(
-                    color: _kGoldLeaf.withOpacity(selected ? 1 : 0.3),
+                    color: kGoldLeaf.withOpacity(selected ? 1 : 0.3),
                     width: selected ? 1.6 : 0.6),
               ),
               clipBehavior: Clip.antiAlias,
@@ -1662,7 +1766,7 @@ class _BookTabWidgetState extends State<_BookTabWidget> {
                   if (_listCtrl.hasClients) _listCtrl.jumpTo(0);
                 },
                 child: Center(
-                  child: Text(label, style: _goldLeafStyle(selected ? 18 : 15)),
+                  child: Text(label, style: goldLeafStyle(selected ? 18 : 15)),
                 ),
               ),
             ),
