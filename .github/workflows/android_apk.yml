@@ -1,0 +1,57 @@
+# 시험용 안드로이드 APK. 손으로만 돌린다 (Actions → Android test APK → Run workflow, 또는 gh workflow run android_apk.yml).
+# 스토어용 서명이 아니라 시험용(debug) 서명이다. 같은 서명을 캐시에 남겨 다음 APK가 덮어 깔리게 한다.
+name: Android test APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      audio_base_url:
+        description: AI 낭독 주소
+        default: https://raw.githubusercontent.com/GOodDay0000000/treasure-/audio-test/korv
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter
+        run: |
+          git clone -q --depth 1 -b 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Test signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: treasure-debug-keystore-v1
+
+      - name: Make signing key if missing
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build
+        env:
+          AUDIO_BASE_URL: ${{ inputs.audio_base_url }}
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 \
+            --build-number "$GITHUB_RUN_NUMBER" "--dart-define=AUDIO_BASE_URL=$AUDIO_BASE_URL"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: treasure-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
