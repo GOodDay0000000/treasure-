@@ -102,3 +102,13 @@ git commit -m "Rebuild the web site in docs"
 - 본문 화면 확인은 로컬 서버로: `build/web` 을 `/treasure-/` 경로로 띄워야 한다 (base-href 때문).
 - 사전·머리말 글을 여러 묶음으로 나눠 쓸 때는 합친 뒤 반드시 검사 도구를 돌린다 (겹친 제목, 없는 구절).
 - 유튜브 영상은 oEmbed (`https://www.youtube.com/oembed?url=...&format=json`) 로 제목·채널·임베드 허용을 확인한 것만 넣는다.
+
+## 7. AI 낭독 음성 올리기 (2026-12-16 결정: Cloudflare R2 + 내 도메인)
+
+- 개역한글 M5·F1 각 1,189장 완성 (`D:\bible_new\audio_out\M5`, `F1`, 합쳐 3.69GB). 개역개정(krv) → KJV 순서로 만드는 중 (`tools/audio_bible/run_more.ps1`, 끊기면 다시 실행).
+- **개역개정 음성은 저작권 허락 전에는 올리지 않는다.** `upload_r2.py` 가 korv·kjv 만 받게 막아 둠.
+- 사용자가 할 일: Cloudflare 가입, R2 신청, 도메인 연결, 버킷과 API 토큰 만들기. 키는 사용자가 자기 터미널에 직접 넣는다 (에이전트가 받거나 저장하지 않음).
+- 버킷 CORS에 사이트 주소(`https://goodday0000000.github.io`)의 GET·HEAD 허용이 있어야 웹에서 재생된다.
+- 올리기: `D:\bible_new\upload_env\Scripts\python.exe tools\audio_bible\upload_r2.py --bucket <이름>` (이어 올리기 됨, `--dry-run` 있음)
+- 앱 연결: 웹 빌드 명령에 `--dart-define=AUDIO_BASE_URL=https://<음성 도메인>/korv` 를 더한다.
+- Supertonic 3 사용 조건(OpenRAIL-M): AI가 만든 음성임을 분명히 알려야 함 → 목소리 고르기 창과 재생 막대의 'AI 낭독' 표시를 지우지 말 것.

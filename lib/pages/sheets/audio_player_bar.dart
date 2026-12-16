@@ -44,7 +44,7 @@ class AudioPlayerBar extends StatelessWidget {
               if (recorded) ...[
                 const ListTile(
                   title: Text('AI 낭독', style: TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: Text('미리 녹음해 둔 자연스러운 목소리 (인터넷 필요)'),
+                  subtitle: Text('AI가 만든 목소리예요. 사람이 읽은 녹음이 아니에요 (인터넷 필요)'),
                 ),
                 for (final e in AudioBible.recordedVoices.entries)
                   ListTile(
@@ -195,7 +195,7 @@ class AudioPlayerBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: text)),
-                Text('$book · ${audio.playing ? '읽는 중' : '멈춤'}',
+                Text('$book · ${audio.usingRecorded ? 'AI 낭독 · ' : ''}${audio.playing ? '읽는 중' : '멈춤'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: sub)),
