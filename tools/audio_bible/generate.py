@@ -72,6 +72,8 @@ STEPS = 16
 
 def clean(v: str) -> str:
     # 대괄호(사본 차이 표시)는 읽지 않음
+    # 원본 끝에 붙은 보이지 않는 글자(\x00 등)도 걸러 낸다 — 개역개정 삿 21:25에서 멈췄던 까닭
+    v = "".join(c for c in v if c >= " " and c != "\x7f")
     return v.replace("[", "").replace("]", "").strip()
 
 
