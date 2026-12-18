@@ -1,6 +1,7 @@
 // lib/pages/sheets/verse_card_view.dart
 //
-// 말씀 카드 한 장을 그린다. 바탕은 코드로 그린 것(저작권 걱정 없음) + 앱의 바다 그림 두 장 + 내 사진.
+// 말씀 카드 한 장을 그린다. 바탕은 코드로 그린 것(저작권 걱정 없음) + 앱의 바다 그림 두 장 + 내 사진 + 말로 만든 바탕(card_scene.dart).
+// 내가 적은 글(spec.isOwn)은 구절 표시와 장식 줄 없이 글만 적는다.
 // 늘 너비 360짜리로 그린 뒤 FittedBox로 줄이거나 키우므로, 작은 목록에서도 큰 그림에서도 줄바꿈이 같다.
 
 import 'dart:math' as math;
@@ -10,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../services/verse_card_service.dart';
+import 'card_scene.dart';
 
 class CardBackground {
   final String id, name;
@@ -39,7 +41,13 @@ const kCardBackgrounds = <CardBackground>[
 const kPhotoBackground =
     CardBackground('photo', '내 사진', [Color(0xFF3A3A3A), Color(0xFF1E1E1E)], Color(0xFFFFFFFF));
 
-CardBackground cardBackground(String id) => id == 'photo'
+CardBackground cardBackground(String id) {
+  final scene = CardScene.fromId(id); // 말로 만든 바탕
+  if (scene != null) return CardBackground(id, '만든 바탕', scene.colors, scene.ink);
+  return _fixedBackground(id);
+}
+
+CardBackground _fixedBackground(String id) => id == 'photo'
     ? kPhotoBackground
     : kCardBackgrounds.firstWhere((b) => b.id == id, orElse: () => kCardBackgrounds.first);
 
@@ -54,13 +62,14 @@ class VerseCardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = cardBackground(spec.bg);
     final h = spec.tall ? w * 16 / 9 : w;
+    final scene = CardScene.fromId(spec.bg);
     final hasImage = bg.asset != null || (spec.bg == 'photo' && photo != null);
     final lightInk = bg.ink.computeLuminance() > 0.5;
-    final ref = '${BibleBookNames.get(spec.book, AppLocale.current)} ${spec.chapter}:${spec.verses}';
+    final ref = spec.isOwn ? '' : '${BibleBookNames.get(spec.book, AppLocale.current)} ${spec.chapter}:${spec.verses}';
     // 긴 말씀일수록 조금 작게
     final n = spec.text.length;
     final base = (n < 40 ? 25.0 : n < 80 ? 22.0 : n < 130 ? 19.5 : 17.0) * (spec.tall ? 1.08 : 1) * spec.scale;
-    final shadow = hasImage
+    final shadow = hasImage || scene != null
         ? [Shadow(color: (lightInk ? Colors.black : Colors.white).withValues(alpha: 0.45), blurRadius: 8)]
         : null;
 
@@ -86,10 +95,12 @@ class VerseCardView extends StatelessWidget {
             if (hasImage)
               // 글씨가 읽히도록 사진 위에 옅은 막
               ColoredBox(color: (lightInk ? Colors.black : Colors.white).withValues(alpha: spec.bg == 'photo' ? 0.34 : 0.26)),
+            if (scene != null) ClipRect(child: CustomPaint(painter: CardScenePainter(scene))),
             if (bg.stars || bg.fiber || bg.frame)
               CustomPaint(painter: _CardDecor(bg, spec.created ^ spec.text.length)),
             Padding(
-              padding: EdgeInsets.fromLTRB(34, spec.tall ? 70 : 34, 34, spec.tall ? 70 : 30),
+              // 그린 풍경은 아래쪽에 땅·바다가 있으니 글을 조금 위로
+              padding: EdgeInsets.fromLTRB(34, spec.tall ? 70 : 34, 34, scene != null ? h * 0.25 : spec.tall ? 70 : 30),
               // 긴 말씀도 카드 밖으로 넘치지 않게, 넘치면 통째로 줄인다
               child: Center(
                 child: FittedBox(
@@ -97,9 +108,9 @@ class VerseCardView extends StatelessWidget {
                   child: SizedBox(
                     width: w - 68,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 26, height: 1.6, color: bg.ink.withValues(alpha: 0.55)),
-                const SizedBox(height: 18),
-                Text(_keepWords(spec.text),
+                if (!spec.isOwn) Container(width: 26, height: 1.6, color: bg.ink.withValues(alpha: 0.55)),
+                if (!spec.isOwn) const SizedBox(height: 18),
+                Text(keepWords(spec.text),
                     textAlign: TextAlign.center,
                     textScaler: TextScaler.noScaling,
                     style: TextStyle(
@@ -107,7 +118,8 @@ class VerseCardView extends StatelessWidget {
                         fontSize: base, height: 1.72, color: bg.ink,
                         fontWeight: spec.serif ? FontWeight.w700 : FontWeight.w500,
                         shadows: shadow)),
-                const SizedBox(height: 18),
+                if (!spec.isOwn) const SizedBox(height: 18),
+                if (!spec.isOwn)
                 Text(ref,
                     textScaler: TextScaler.noScaling,
                     style: TextStyle(
@@ -126,7 +138,7 @@ class VerseCardView extends StatelessWidget {
 }
 
 /// 낱말 가운데에서 줄이 바뀌지 않게 글자 사이에 '붙임표'(U+2060)를 넣는다 — 한글은 그냥 두면 아무 데서나 끊긴다
-String _keepWords(String text) =>
+String keepWords(String text) =>
     text.split(' ').map((w) => w.length > 9 ? w : w.split('').join('\u2060')).join(' ');
 
 class _CardDecor extends CustomPainter {

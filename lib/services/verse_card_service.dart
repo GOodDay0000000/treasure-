@@ -27,9 +27,15 @@ class VerseCardSpec {
 
   String get verses => v1 == v2 ? '$v1' : '$v1–$v2';
 
-  VerseCardSpec copyWith({String? bg, bool? tall, bool? serif, double? scale, int? created}) =>
+  /// 성경 구절이 아니라 내가 적은 글 (book이 비어 있다). 카드에 구절 표시를 달지 않는다 — 말씀과 헷갈리지 않게.
+  bool get isOwn => book.isEmpty;
+  static const maxOwn = 200;
+  const VerseCardSpec.own(this.text, {this.bg = 'paper', this.tall = false, this.serif = true, this.scale = 1, this.created = 0})
+      : book = '', chapter = 0, v1 = 0, v2 = 0;
+
+  VerseCardSpec copyWith({String? text, String? bg, bool? tall, bool? serif, double? scale, int? created}) =>
       VerseCardSpec(
-        book: book, chapter: chapter, v1: v1, v2: v2, text: text,
+        book: book, chapter: chapter, v1: v1, v2: v2, text: text ?? this.text,
         bg: bg ?? this.bg, tall: tall ?? this.tall, serif: serif ?? this.serif,
         scale: scale ?? this.scale, created: created ?? this.created,
       );

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bible_app/pages/main_navigation_page.dart';
 import 'package:bible_app/pages/profile_page.dart';
+import 'package:bible_app/pages/sheets/card_scene.dart';
 import 'package:bible_app/pages/sheets/verse_card_view.dart';
 import 'package:bible_app/pages/verse_card_page.dart';
 import 'package:bible_app/services/verse_card_service.dart';
@@ -68,6 +69,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('card-bg-dawn')));
       await tester.pump();
       await tester.ensureVisible(find.byKey(const ValueKey('card-tall')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('card-tall')));
       await tester.pump();
       final view = tester.widget<VerseCardView>(find.byKey(const ValueKey('card-preview')));
@@ -96,6 +98,80 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  test('backgrounds made from words: known words are drawn, unknown ones are refused', () {
+    final a = CardScene.fromWords('노을 지는 바다')!;
+    expect(a.skyName, '노을');
+    expect(a.things, containsAll(['sea', 'sun']));
+    final b = CardScene.fromWords('별이 많은 밤 산')!;
+    expect(b.skyName, '밤');
+    expect(b.things, containsAll(['stars', 'mountains']));
+    expect(b.things.contains('sun'), isFalse);
+    expect(CardScene.fromWords('새벽 언덕 위 십자가')!.things, containsAll(['hills', 'cross']));
+    expect(CardScene.fromWords('자동차'), isNull);
+    expect(CardScene.fromWords('동산')!.things.contains('mountains'), isFalse); // 낱말 속의 '산'은 산이 아니다
+    for (final e in kSceneExamples) {
+      expect(CardScene.fromWords(e), isNotNull, reason: e);
+    }
+    final id = CardScene.idOf('노을 지는 바다', 2);
+    expect(CardScene.fromId(id)!.variant, 2);
+    expect(cardBackground(id).ink, a.ink);
+    // 저장했다 불러와도 그대로
+    final back = VerseCardSpec.fromJson(_spec.copyWith(bg: id).toJson());
+    expect(back.bg, id);
+  });
+
+  testWidgets('maker: my own words, a background made from words, save apart from export', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const MaterialApp(home: VerseCardPage(start: _spec)));
+    await tester.pump();
+    // 말로 바탕 만들기
+    await tester.tap(find.byKey(const ValueKey('card-bg-made')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('scene-field')), '자동차');
+    await tester.tap(find.byKey(const ValueKey('scene-send')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('scene-none')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('scene-field')), '노을 지는 바다');
+    await tester.tap(find.byKey(const ValueKey('scene-send')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('scene-preview')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('scene-again')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('scene-use')));
+    await tester.pumpAndSettle();
+    var view = tester.widget<VerseCardView>(find.byKey(const ValueKey('card-preview')));
+    expect(view.spec.bg, 'made:1:노을 지는 바다');
+    // 내 글: 구절 표시가 붙지 않는다
+    await tester.tap(find.byKey(const ValueKey('card-mode-own')));
+    await tester.pump();
+    expect(tester.widget<OutlinedButton>(find.byKey(const ValueKey('card-save'))).onPressed, isNull); // 빈 글은 저장 못 함
+    await tester.enterText(find.byKey(const ValueKey('card-own-text')), '오늘도 감사합니다');
+    await tester.pump();
+    view = tester.widget<VerseCardView>(find.byKey(const ValueKey('card-preview')));
+    expect(view.spec.isOwn, isTrue);
+    expect(view.spec.bg, 'made:1:노을 지는 바다');
+    expect(find.textContaining('시편 23'), findsNothing);
+    // 저장만 (보내기 창은 뜨지 않는다)
+    await tester.tap(find.byKey(const ValueKey('card-save')));
+    await _settle(tester);
+    final cards = await VerseCards.load();
+    expect(cards.single.isOwn, isTrue);
+    expect(cards.single.text, '오늘도 감사합니다');
+    // 말씀으로 돌아오면 아까 그 말씀
+    await tester.tap(find.byKey(const ValueKey('card-mode-verse')));
+    await _settle(tester);
+    view = tester.widget<VerseCardView>(find.byKey(const ValueKey('card-preview')));
+    expect(view.spec.book, 'psalms');
+    // 내 사진: 찍기 · 사진첩
+    await tester.tap(find.byKey(const ValueKey('card-bg-photo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('card-photo-camera')), findsOneWidget);
+    expect(find.byKey(const ValueKey('card-photo-gallery')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('bottom bar has four tabs', (tester) async {
     SharedPreferences.setMockInitialValues({});

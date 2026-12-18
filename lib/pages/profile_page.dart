@@ -12,7 +12,9 @@ import '../services/experience_service.dart';
 import '../services/highlight_service.dart';
 import '../services/memo_service.dart';
 import '../services/verse_card_service.dart';
+import '../services/daily_note_service.dart';
 import 'activity_page.dart';
+import 'daily_note_page.dart';
 import 'my_page.dart';
 import 'verse_card_page.dart';
 import 'verse_memo_page.dart';
@@ -31,17 +33,20 @@ class _ProfilePageState extends State<ProfilePage> {
   String _name = '나의 성경';
   int _read = 0, _memos = 0;
   List<VerseCardSpec> _cards = const [];
+  int _leaves = 0, _streak = 0; // 나의 오늘: 남긴 장 수 · 이어 적은 날
 
   @override
   void initState() {
     super.initState();
     VerseCards.changes.addListener(_load);
+    DailyNotes.changes.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
     VerseCards.changes.removeListener(_load);
+    DailyNotes.changes.removeListener(_load);
     super.dispose();
   }
 
@@ -49,6 +54,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final prefs = await SharedPreferences.getInstance();
     final read = (await ExperienceService.getReadChapters()).length;
     final cards = await VerseCards.load();
+    final leaves = await DailyNotes.load();
     var memos = 0;
     try {
       memos = BookmarkService.getAll().length + HighlightService.getAll().length + MemoService.getAll().length;
@@ -59,6 +65,8 @@ class _ProfilePageState extends State<ProfilePage> {
       _read = read;
       _memos = memos;
       _cards = cards;
+      _leaves = leaves.length;
+      _streak = DailyNotes.streak(leaves, DateTime.now());
     });
   }
 
@@ -221,6 +229,39 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
           ]),
+          const SizedBox(height: 12),
+
+          // ── 나의 오늘 (하루 한 절씩 남긴 색종이) ──
+          Material(
+            color: isDark ? const Color(0xFF16213E) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              key: const ValueKey('profile-daily'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _push(const DailyNotesPage()),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                child: Row(children: [
+                  TIcon(TG.verses, size: 22, color: primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('나의 오늘', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: ink)),
+                      const SizedBox(height: 2),
+                      Text(
+                          _leaves == 0
+                              ? '하루에 말씀 한 절씩 남겨 보세요'
+                              : _streak > 1
+                                  ? '$_leaves장 · $_streak일째 이어 적는 중'
+                                  : '$_leaves장을 남겼어요',
+                          style: TextStyle(fontSize: 13.5, color: sub)),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: sub),
+                ]),
+              ),
+            ),
+          ),
           const SizedBox(height: 20),
 
           // ── 내가 만든 말씀 카드 ──
@@ -255,7 +296,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 for (final c in _cards)
                   Semantics(
                     button: true,
-                    label: '말씀 카드 ${c.book} ${c.chapter}:${c.verses}',
+                    label: c.isOwn ? '내 글 카드' : '말씀 카드 ${c.book} ${c.chapter}:${c.verses}',
                     child: GestureDetector(
                       key: ValueKey('profile-card-${c.created}'),
                       onTap: () => _push(VerseCardPage(start: c)),

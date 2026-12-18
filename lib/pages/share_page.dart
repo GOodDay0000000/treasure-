@@ -1,7 +1,7 @@
 // lib/pages/share_page.dart
 //
 // '나눔' 탭 (옛 활동 탭 자리, 2026-12-18).
-// 위: 오늘의 말씀(날마다 바뀌는 종이 한 장) · 소식(보물이 확인한 글만, 댓글 없음) · 새 찬양
+// 위: 오늘의 말씀(날마다 바뀌는 종이 한 장) · 나의 오늘(하루 한 절 남기기, daily_note_page.dart) · 소식(보물이 확인한 글만, 댓글 없음) · 새 찬양
 // 말씀 카드 만들기(verse_card_page.dart)로 들어가는 길. 내 기록은 '마이' 탭(profile_page.dart)으로 옮김.
 // 초대받은 사람끼리 나누는 '우리 방'은 로그인·서버를 정한 뒤에 넣는다 (시안 design/share_drafts.html).
 
@@ -15,6 +15,9 @@ import '../services/ccm_service.dart';
 import '../services/news_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
+import 'daily_note_page.dart';
+import 'helper_page.dart';
+import 'sheets/card_scene.dart';
 import 'verse_card_page.dart';
 import '../services/verse_card_service.dart';
 import 'sheets/hymn_video_player.dart';
@@ -122,20 +125,44 @@ class _SharePageState extends State<SharePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
+          // ── 바로 가기 (동그란 단추 한 줄) ──
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              _Quick(key: const ValueKey('share-quick-today'), label: '나의 오늘', icon: TG.verses, isDark: isDark,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DailyNotesPage(today: _today)))),
+              _Quick(key: const ValueKey('share-make-card'), label: '말씀 카드', icon: TG.card, isDark: isDark,
+                  onTap: () => openVerseCardMaker(context)),
+              _Quick(key: const ValueKey('share-own-card'), label: '내 글 카드', icon: TG.pen, isDark: isDark,
+                  onTap: () => openVerseCardMaker(context, start: const VerseCardSpec.own(''))),
+              _Quick(key: const ValueKey('share-ask'), label: '물어보기', icon: TG.find, isDark: isDark,
+                  onTap: () => openHelper(context)),
+            ]),
+          ),
           // ── 오늘의 말씀 ──
           FutureBuilder<DailyVerse?>(
             future: _verse,
             builder: (_, snap) {
               final v = snap.data;
               if (v == null) return const SizedBox(height: 8);
+              // 날마다 다른 풍경 (앱이 직접 그린 바탕 — card_scene.dart)
+              const looks = ['새벽 언덕 구름', '노을 지는 바다', '별이 많은 밤 산', '맑은 하늘과 구름 들판', '금빛 햇살 언덕', '보랏빛 밤 바다 달', '봄 꽃 핀 들판'];
+              final day = DateTime(_today.year, _today.month, _today.day).difference(DateTime(2026)).inDays;
+              final look = CardScene.idOf(looks[day.abs() % looks.length], 0);
               return _DailyVerseCard(
                 key: const ValueKey('share-daily'),
                 label: '오늘의 말씀 · ${_bookName(v.book)} ${v.chapter}:${v.verses}',
+                date: '${_today.month}월 ${_today.day}일',
                 text: v.text,
+                scene: CardScene.fromId(look)!,
                 isDark: isDark,
                 onOpen: () => _openBible(v.book, v.chapter, v.v1),
-                onCard: () => openVerseCardMaker(context,
+                onKeep: () => openDailyNoteEditor(context,
+                    today: _today,
                     start: VerseCardSpec(book: v.book, chapter: v.chapter, v1: v.v1, v2: v.v2, text: v.text)),
+                onCard: () => openVerseCardMaker(context,
+                    start: VerseCardSpec(
+                        book: v.book, chapter: v.chapter, v1: v.v1, v2: v.v2, text: v.text, bg: look)),
                 onCopy: () {
                   Clipboard.setData(ClipboardData(
                       text: '${v.text}\n— ${_bookName(v.book)} ${v.chapter}:${v.verses}'));
@@ -145,44 +172,85 @@ class _SharePageState extends State<SharePage> {
               );
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 18),
 
-          // ── 말씀 카드 만들기 ──
-          Material(
-            color: isDark ? const Color(0xFF16213E) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            child: InkWell(
-              key: const ValueKey('share-make-card'),
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => openVerseCardMaker(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-                child: Row(children: [
-                  Container(
-                    width: 44, height: 44,
-                    decoration: BoxDecoration(
-                        color: primary.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
-                    child: TIcon(TG.card, size: 25, color: primary),
+          // ── 나의 오늘 (하루 한 절, 색종이 한 장) ──
+          DailyNoteSection(today: _today),
+          const SizedBox(height: 18),
+
+          // ── 새 찬양 (옆으로 넘기는 줄) ──
+          FutureBuilder<List<CcmSong>>(
+            future: _songs,
+            builder: (_, snap) {
+              final songs = snap.data ?? const <CcmSong>[];
+              if (songs.isEmpty) return const SizedBox.shrink();
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                heading('새 찬양', '찬양팀 채널에 올라온 곡'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 206,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    itemCount: songs.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (_, i) {
+                      final s = songs[i];
+                      return Semantics(
+                        button: true,
+                        label: '${s.title}, ${s.team}, 듣기',
+                        child: InkWell(
+                          key: ValueKey('share-song-${s.id}'),
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => _play(s),
+                          child: ExcludeSemantics(
+                            child: SizedBox(
+                              width: 236,
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Stack(alignment: Alignment.center, children: [
+                                    Image.network(
+                                      'https://i.ytimg.com/vi/${s.id}/mqdefault.jpg',
+                                      width: 236, height: 133, fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => Container(
+                                          width: 236, height: 133, color: line,
+                                          child: TIcon(TG.hymn, size: 30, color: sub)),
+                                    ),
+                                    Container(
+                                      width: 44, height: 44,
+                                      decoration: BoxDecoration(
+                                          color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
+                                      child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 30),
+                                    ),
+                                  ]),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(s.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 14.5, height: 1.3, fontWeight: FontWeight.w600, color: ink)),
+                                const SizedBox(height: 2),
+                                Text('${s.team} · ${s.agoFrom(_today)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 13, color: sub)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('말씀 카드 만들기',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
-                      const SizedBox(height: 2),
-                      Text('와닿은 말씀을 예쁜 바탕에 적어 프로필 사진으로, 지인에게',
-                          style: TextStyle(fontSize: 13, height: 1.4, color: sub)),
-                    ]),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: sub),
-                ]),
-              ),
-            ),
+                ),
+                const SizedBox(height: 22),
+              ]);
+            },
           ),
-          const SizedBox(height: 26),
 
           // ── 소식 ──
           heading('소식', '보물이 확인한 글만 올라와요'),
+          const SizedBox(height: 8),
           FutureBuilder<List<NewsItem>>(
             future: _news,
             builder: (_, snap) {
@@ -198,13 +266,13 @@ class _SharePageState extends State<SharePage> {
                     child: Text('아직 올라온 소식이 없어요', style: TextStyle(fontSize: 14, color: sub)));
               }
               return Column(children: [
-                for (final (i, n) in items.take(8).indexed)
+                for (final n in items.take(8))
                   _NewsTile(
                     key: ValueKey('share-news-${n.id}'),
                     item: n,
                     ago: n.agoFrom(_today),
                     ink: ink, sub: sub, gold: gold,
-                    line: i == 0 ? Colors.transparent : line,
+                    line: isDark ? const Color(0xFF16213E) : Colors.white,
                     refLabel: n.book == null || n.chapter == null
                         ? null
                         : '${_bookName(n.book!)} ${n.chapter}${n.verse == null ? '장' : ':${n.verse}'} 펴기',
@@ -216,106 +284,133 @@ class _SharePageState extends State<SharePage> {
             },
           ),
 
-          // ── 새 찬양 ──
-          FutureBuilder<List<CcmSong>>(
-            future: _songs,
-            builder: (_, snap) {
-              final songs = snap.data ?? const <CcmSong>[];
-              if (songs.isEmpty) return const SizedBox.shrink();
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const SizedBox(height: 22),
-                heading('새 찬양', '찬양팀 채널에 올라온 곡'),
-                const SizedBox(height: 6),
-                for (final s in songs)
-                  InkWell(
-                    key: ValueKey('share-song-${s.id}'),
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => _play(s),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                      child: Row(children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            'https://i.ytimg.com/vi/${s.id}/mqdefault.jpg',
-                            width: 80, height: 45, fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                                width: 80, height: 45,
-                                color: line,
-                                child: TIcon(TG.hymn, size: 22, color: sub)),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(s.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 15, height: 1.35, color: ink)),
-                            const SizedBox(height: 2),
-                            Text('${s.team} · ${s.agoFrom(_today)}',
-                                style: TextStyle(fontSize: 13, color: sub)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                  ),
-              ]);
-            },
-          ),
         ],
       ),
     );
   }
 }
 
-/// 종이 한 장에 적힌 오늘의 말씀. 밝은 화면·어두운 화면 모두 종이는 미색, 글씨는 먹색.
-class _DailyVerseCard extends StatelessWidget {
-  final String label, text;
+/// 둥근 바로 가기 단추 (금빛 테두리 고리)
+class _Quick extends StatelessWidget {
+  final String label;
+  final TG icon;
   final bool isDark;
-  final VoidCallback onOpen, onCopy, onCard;
-  const _DailyVerseCard(
-      {super.key, required this.label, required this.text, required this.isDark,
-      required this.onOpen, required this.onCopy, required this.onCard});
+  final VoidCallback onTap;
+  const _Quick({super.key, required this.label, required this.icon, required this.isDark, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF2A2520);
-    const refInk = Color(0xFF7A5C14);
-    const action = Color(0xFF1B4F72);
-    Widget btn(String t, TG g, VoidCallback f) => InkWell(
-          onTap: f,
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              TIcon(g, size: 19, color: action),
-              const SizedBox(width: 5),
-              Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: action)),
+    final ink = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: 78,
+            child: Column(children: [
+              Container(
+                width: 62, height: 62,
+                padding: const EdgeInsets.all(2.4),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFE2C46A), Color(0xFFC9A84C), Color(0xFF1B4F72)]),
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle, color: isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7)),
+                  alignment: Alignment.center,
+                  child: TIcon(icon, size: 27, color: isDark ? const Color(0xFFD9B95E) : const Color(0xFF1B4F72)),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(label, maxLines: 1, style: TextStyle(fontSize: 13, color: ink)),
             ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 오늘의 말씀: 날마다 다른 풍경 위에 본문 그대로, 아래에 단추 줄 (사진 글 한 장처럼).
+class _DailyVerseCard extends StatelessWidget {
+  final String label, date, text;
+  final CardScene scene;
+  final bool isDark;
+  final VoidCallback onOpen, onCopy, onCard, onKeep;
+  const _DailyVerseCard(
+      {super.key, required this.label, required this.date, required this.text, required this.scene,
+      required this.isDark, required this.onOpen, required this.onCopy, required this.onCard, required this.onKeep});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = scene.ink;
+    final action = isDark ? const Color(0xFFD9B95E) : const Color(0xFF1B4F72);
+    final shadow = [Shadow(color: (scene.darkSky ? Colors.black : Colors.white).withValues(alpha: 0.5), blurRadius: 8)];
+    Widget btn(String t, TG g, VoidCallback f) => Expanded(
+          child: InkWell(
+            onTap: f,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TIcon(g, size: 21, color: action),
+                const SizedBox(height: 3),
+                Text(t, maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: action)),
+              ]),
+            ),
           ),
         );
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 14, 6),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFFE9DFC6) : const Color(0xFFF6EFDD),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFDCCFAE)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 3))],
+        color: isDark ? const Color(0xFF16213E) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 14, offset: const Offset(0, 4))],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: refInk)),
-        const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: Text(text,
-              style: const TextStyle(
-                  fontFamily: 'NanumMyeongjo', fontSize: 19, height: 1.7, color: ink)),
-        ),
-        const SizedBox(height: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Stack(children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: scene.colors)),
+              child: ClipRect(child: CustomPaint(painter: CardScenePainter(scene))),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 330),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(26, 18, 26, 96),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(
+                      color: (scene.darkSky ? Colors.black : Colors.white).withValues(alpha: 0.32),
+                      borderRadius: BorderRadius.circular(99)),
+                  child: Text(date, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink)),
+                ),
+                const SizedBox(height: 26),
+                Text(text,
+                    style: TextStyle(
+                        fontFamily: 'NanumMyeongjo', fontSize: 21, height: 1.72, fontWeight: FontWeight.w700,
+                        color: ink, shadows: shadow)),
+                const SizedBox(height: 14),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700, color: ink.withValues(alpha: 0.9), shadows: shadow)),
+              ]),
+            ),
+          ),
+        ]),
         Row(children: [
           btn('본문 펴기', TG.bible, onOpen),
-          const Spacer(),
+          btn('오늘에 남기기', TG.verses, onKeep),
           btn('카드', TG.card, onCard),
           btn('복사', TG.copy, onCopy),
         ]),
@@ -338,8 +433,10 @@ class _NewsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = item;
     return Container(
-      padding: const EdgeInsets.fromLTRB(4, 15, 4, 15),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(16)), // line = 카드 색
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Text(n.by ?? '보물', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ink)),
