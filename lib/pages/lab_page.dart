@@ -1,13 +1,15 @@
 // lib/pages/lab_page.dart
 //
-// 찾기 탭 — 가운데 검색창 + 최근 찾은 말 + 아래 책장(사전 분류별 전체 목록)
-// 검색은 앱 전체가 한 화면(search_page.dart)을 쓴다. 여기 검색창도 그 화면을 연다.
+// 찾기 탭 — 가운데 물음 칸 + 최근 물은 말 + 아래 책장(사전 분류별 전체 목록)
+// 물음 칸은 보물 도우미(helper_page.dart)를 연다. 홈·본문의 돋보기는 통합 검색(search_page.dart) 그대로.
 
 import 'package:flutter/material.dart';
 import 'book_info_page.dart';
 import 'dictionary_catalog.dart';
 import 'dictionary_page.dart';
 import 'search_page.dart';
+import 'helper_page.dart';
+import '../services/helper_service.dart';
 import 'sheets/leather_index.dart';
 import 'sheets/study_style.dart';
 import 'sheets/treasure_icons.dart';
@@ -34,7 +36,7 @@ class _LabPageState extends State<LabPage> {
   }
 
   Future<void> _search([String q = '']) async {
-    await openSearch(context, q);
+    await openHelper(context, q);
     _load();
   }
 
@@ -55,7 +57,7 @@ class _LabPageState extends State<LabPage> {
                   const SizedBox(height: 24),
                   Text('무엇이 궁금하세요?', style: c.serif(29, height: 1.3)),
                   const SizedBox(height: 8),
-                  Text('말씀도 낱말도 한 번에 찾아 드려요', style: c.small.copyWith(fontSize: 15)),
+                  Text('보물 도우미가 앱에 든 자료에서 찾아 답해요', style: c.small.copyWith(fontSize: 15)),
                   const SizedBox(height: 24),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -65,7 +67,7 @@ class _LabPageState extends State<LabPage> {
                   if (_recent.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Text('최근 찾은 말', style: c.small),
+                      child: Text('최근 물은 말', style: c.small),
                     ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -74,7 +76,7 @@ class _LabPageState extends State<LabPage> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final q in _recent.isEmpty ? kSearchSuggestions : _recent)
+                        for (final q in _recent.isEmpty ? kHelperStarters.take(4) : _recent)
                           StudyTag(q, onTap: () => _search(q)),
                       ],
                     ),
@@ -91,10 +93,10 @@ class _LabPageState extends State<LabPage> {
     );
   }
 
-  /// 누르면 통합 검색이 열린다
+  /// 누르면 도우미가 열린다
   Widget _field(StudyColors c) => Semantics(
         button: true,
-        label: '검색',
+        label: '도우미에게 물어보기',
         child: Material(
           color: c.isDark ? const Color(0xFF1B2D3F) : Colors.white,
           shape: RoundedRectangleBorder(
@@ -108,7 +110,7 @@ class _LabPageState extends State<LabPage> {
               padding: const EdgeInsets.fromLTRB(20, 17, 16, 17),
               child: Row(children: [
                 Expanded(
-                  child: Text('말씀, 낱말, 요 3:16',
+                  child: Text('은혜가 뭐예요? · 요 3:16',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 17, color: c.sub)),
