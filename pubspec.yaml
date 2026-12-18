@@ -316,6 +316,8 @@ flutter:
     - assets/bible/chiun/3john/
     - assets/bible/chiun/jude/
     - assets/bible/chiun/revelation/
+    - assets/data/news.json
+    - assets/data/daily_verses.json
     - assets/data/hebrew_dict.json
     - assets/data/greek_dict.json
     - assets/data/hebrew_alphabet.json

@@ -12,14 +12,15 @@ import 'kids_bible_page.dart';
 import '../services/reading_log_service.dart';
 import 'sheets/treasure_icons.dart';
 
-class ActivityPage extends StatefulWidget {
-  const ActivityPage({super.key});
+/// '나눔' 탭 아래쪽의 내 기록·도구·설정 묶음 (옛 활동 탭의 내용)
+class MyRecordsSection extends StatefulWidget {
+  const MyRecordsSection({super.key});
 
   @override
-  State<ActivityPage> createState() => _ActivityPageState();
+  State<MyRecordsSection> createState() => _MyRecordsSectionState();
 }
 
-class _ActivityPageState extends State<ActivityPage> {
+class _MyRecordsSectionState extends State<MyRecordsSection> {
   int _verseMemoCount = 0;   // 표시 + 형광펜 + 글 메모
 
   @override
@@ -35,11 +36,13 @@ class _ActivityPageState extends State<ActivityPage> {
   }
 
   void _loadCounts() {
-    setState(() {
-      _verseMemoCount = BookmarkService.getAll().length +
+    var n = 0;
+    try {
+      n = BookmarkService.getAll().length +
           HighlightService.getAll().length +
           MemoService.getAll().length;
-    });
+    } catch (_) {} // 저장소가 아직 안 열렸으면 개수 없이
+    if (n != _verseMemoCount) setState(() => _verseMemoCount = n);
   }
 
   void _push(Widget page) {
@@ -52,38 +55,12 @@ class _ActivityPageState extends State<ActivityPage> {
   Widget build(BuildContext context) {
     final isDark   = Theme.of(context).brightness == Brightness.dark;
     final primary  = Theme.of(context).colorScheme.primary;
-    final bg       = isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7);
     final cardBg   = isDark ? const Color(0xFF16213E) : Colors.white;
     final sub      = const Color(0xFF8E8E93);
     final div      = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA);
 
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: const Text('활동',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: false,
-        actions: [
-          // 마이페이지
-          GestureDetector(
-            onTap: () => _push(const MyPage()),
-            child: Container(
-              width: 32, height: 32,
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: primary.withOpacity(0.15),
-              ),
-              child: TIcon(TG.person, size: 20, color: primary),
-            ),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+    return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
 
           // ── 내 기록 ────────────────────────────────────────
@@ -229,9 +206,7 @@ class _ActivityPageState extends State<ActivityPage> {
             child: Text('성경 앱 v1.0.0',
                 style: TextStyle(fontSize: 12, color: sub)),
           ),
-        ],
-      ),
-    );
+        ]);
   }
 
   Widget _sectionLabel(String title, Color sub) => Padding(

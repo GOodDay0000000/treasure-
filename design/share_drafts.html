@@ -1,0 +1,102 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>나눔 탭 시안</title>
+<style>
+@font-face{font-family:M;src:url(../assets/fonts/NanumMyeongjo-Regular.ttf);font-weight:400}
+@font-face{font-family:M;src:url(../assets/fonts/NanumMyeongjo-Bold.ttf);font-weight:700}
+*{box-sizing:border-box;margin:0}
+body{background:#cfd6dd;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;display:flex;gap:24px;word-break:keep-all}
+body.one{background:none;display:block}body.one .p{display:none}body.one .p.show{display:flex}
+.p{--bg:#F7F9FC;--card:#fff;--ink:#1a1a1a;--sub:#666660;--line:#E4DFD3;--pri:#1B4F72;--on:#fff;--gold:#8A6A1C;--acc:#B88A2A;--tint:#E6EDF2;
+ width:390px;height:844px;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;display:flex;flex-direction:column;font-size:15px;line-height:1.55}
+.dark{--bg:#0D1B2A;--card:#1B2D3F;--ink:#E8E3D8;--sub:#9DACBA;--line:#2C3E50;--pri:#C9A84C;--on:#0D1B2A;--gold:#D9B95E;--acc:#DDB95A;--tint:#3a3f3a}
+.st{height:40px;padding:12px 24px 0;font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.top{display:flex;align-items:center;gap:10px;padding:10px 20px 8px;min-height:56px}
+.top h1{font:700 26px/1.3 M;flex:1}.top h2{font:700 19px/1.3 M;flex:1;text-align:center}
+.body{flex:1;overflow:hidden;padding:6px 20px 0}
+.ser{font-family:M}.sub{color:var(--sub);font-size:13.5px}
+svg.i{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.a{stroke:var(--acc)}.d{fill:var(--acc);stroke:none}.k{fill:currentColor;stroke:none}
+h3{font:700 19px/1.4 M;display:flex;align-items:baseline;gap:8px}h3 .sub{font:400 13.5px 'Noto Sans KR';margin-left:auto}
+.room{background:var(--card);border-radius:20px;padding:16px;margin-top:12px;border:1px solid var(--line)}
+.rh{display:flex;align-items:center;margin-bottom:12px}.rh b{font:700 18px/1.3 M;flex:1}
+.spread{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.leaf{border-radius:4px;padding:11px 12px;min-height:92px;display:flex;flex-direction:column;color:#2a2520}
+.leaf .v{font:400 14px/1.6 M;flex:1}.leaf .n{font-size:12.5px;color:#5c5347;margin-top:6px;display:flex;justify-content:space-between}
+.c1{background:#F6EFDD}.c2{background:#E3ECF0}.c3{background:#F3E2DC}.c4{background:#E4EBDD}
+.dark .c1{background:#E9DFC6}.dark .c2{background:#CFDCE2}
+.wait{border:1.5px dashed var(--sub);color:var(--sub);background:none;align-items:center;justify-content:center;font-size:14px;text-align:center}
+.btn{border-radius:999px;background:var(--pri);color:var(--on);font-weight:700;font-size:16px;height:50px;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.l{background:none;border:1px solid var(--line);color:var(--ink);font-weight:500;font-size:15px;height:46px}
+.nav{margin:8px 20px 22px;height:62px;border-radius:99px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px #0002;display:flex;padding:5px;flex:none}
+.nav div{flex:1;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;line-height:1.3;color:var(--sub)}
+.nav .on{background:var(--tint);color:var(--pri);font-weight:700}.dark .nav .on{color:#F3EEE2}
+.big .leaf{min-height:150px;padding:13px 14px 11px}.big .v{font-size:15.5px;line-height:1.55}.big .r{font-size:12.5px;font-weight:700;color:#7a5c14;margin-bottom:5px}
+.say{font-size:14px;line-height:1.5;margin-top:8px;color:#2a2520}
+.amen{font-size:13px;font-weight:600;color:#1B4F72}
+.f{margin-top:20px}.f>p{font-size:14px;font-weight:600;color:var(--sub);margin-bottom:8px}
+.sw{width:44px;height:44px;border-radius:10px;border:1px solid var(--line)}.sw.on{outline:2.5px solid var(--pri);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center}
+.post{padding:17px 0;border-bottom:1px solid var(--line)}
+.who{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:7px}.who b{font-weight:700}
+.ok{font-size:12px;font-weight:700;color:var(--gold);border:1px solid var(--gold);border-radius:5px;padding:0 6px;line-height:19px}
+</style>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<g id="bible"><path d="M12 6.6C10 5 7 4.4 3.6 4.7V18C7 17.7 10 18.3 12 19.9C14 18.3 17 17.7 20.4 18V4.7C17 4.4 14 5 12 6.6ZM12 6.6V19.9"/><path class="a" d="M15.2 5.4V11.6L16.8 10.2L18.4 11.6V4.8"/></g>
+<g id="find"><circle cx="10.6" cy="10.6" r="6.8"/><path d="M15.7 15.7L20.4 20.4"/><path class="d" d="M10.6 7Q10.6 10.6 14.2 10.6Q10.6 10.6 10.6 14.2Q10.6 10.6 7 10.6Q10.6 10.6 10.6 7Z"/></g>
+<g id="share"><path d="M4.4 9.2C4.4 6.6 6.4 4.8 9 4.8H15C17.6 4.8 19.6 6.6 19.6 9.2V12C19.6 14.6 17.6 16.4 15 16.4H11.6L7.2 20V16.2C5.4 15.6 4.4 14 4.4 12Z"/><path class="a" d="M12 8V13.2M10 9.9H14"/></g>
+<g id="plus"><path d="M12 5V19M5 12H19"/></g><g id="back"><path d="M19 12H5M11 6L5 12L11 18"/></g><g id="x"><path d="M6 6L18 18M18 6L6 18"/></g>
+<g id="person"><circle cx="12" cy="8" r="3.9"/><path d="M4.6 20C5 16.2 8 14.4 12 14.4C16 14.4 19 16.2 19.4 20"/></g>
+<g id="note"><path d="M9.6 17.2V6L19 4V15.2"/><circle cx="7" cy="17.2" r="2.6"/><circle class="d" cx="16.4" cy="15.2" r="2.6"/></g>
+<g id="more"><circle class="k" cx="5.6" cy="12" r="1.6"/><circle class="d" cx="12" cy="12" r="1.6"/><circle class="k" cx="18.4" cy="12" r="1.6"/></g></defs></svg>
+
+<section class="p"><div class="st"><span>9:41</span><span>예시 화면</span></div>
+<div class="top"><h1>나눔</h1><svg class="i"><use href="#plus"/></svg></div>
+<div class="body">
+<h3>우리 방 <span class="sub">초대받은 사람만 보여요</span></h3>
+<div class="room"><div class="rh"><b>우리 구역</b><span class="sub">오늘 3명이 올렸어요</span></div>
+<div class="spread">
+<div class="leaf c1"><div class="v">여호와는 나의 목자시니 내가 부족함이 없으리로다</div><div class="n"><span>지훈</span><span>시 23:1</span></div></div>
+<div class="leaf c2"><div class="v">주의 말씀은 내 발에 등이요 내 길에 빛이니이다</div><div class="n"><span>은서</span><span>시 119:105</span></div></div>
+<div class="leaf c3"><div class="v">새 계명을 너희에게 주노니 서로 사랑하라…</div><div class="n"><span>민재</span><span>요 13:34</span></div></div>
+<div class="leaf wait">내 자리<br>오늘 말씀 올리기</div></div></div>
+<div class="room" style="display:flex;align-items:center;padding:14px 16px"><b class="ser" style="font-size:17px;flex:1">우리 가족</b><span class="sub">엄마가 올렸어요</span></div>
+<h3 style="margin-top:24px">소식 <span class="sub">모두 보기</span></h3>
+<div class="post" style="padding-top:10px;border:0"><div class="who"><b>오늘의 말씀</b><span class="sub">마태복음 11:28</span></div>
+<p class="ser" style="font-size:17px;line-height:1.7">수고하고 무거운 짐진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라</p></div>
+</div>
+<div class="nav"><div><svg class="i"><use href="#bible"/></svg>성경</div><div><svg class="i"><use href="#find"/></svg>찾기</div><div class="on"><svg class="i"><use href="#share"/></svg>나눔</div></div></section>
+
+<section class="p"><div class="st"><span>9:41</span><span>예시 화면</span></div>
+<div class="top"><svg class="i"><use href="#back"/></svg><h2>우리 구역</h2><svg class="i"><use href="#more"/></svg></div>
+<div class="body"><div style="text-align:center;margin:2px 0 14px"><div class="ser" style="font-size:25px;font-weight:700">12월 16일의 말씀</div><div class="sub">네 명 가운데 세 명이 올렸어요</div></div>
+<div class="spread big" style="gap:8px">
+<div class="leaf c1"><div class="r">시편 23:1</div><div class="v">여호와는 나의 목자시니 내가 부족함이 없으리로다</div><div class="say">출근길에 다시 읽었어요.</div><div class="n"><span>지훈 · 7:20</span><span class="amen">아멘 3</span></div></div>
+<div class="leaf c2"><div class="r">시편 119:105</div><div class="v">주의 말씀은 내 발에 등이요 내 길에 빛이니이다</div><div class="say">시험 앞두고 붙든 말씀!</div><div class="n"><span>은서 · 8:05</span><span class="amen">아멘 2</span></div></div>
+<div class="leaf c3"><div class="r">요한복음 13:34</div><div class="v">새 계명을 너희에게 주노니 서로 사랑하라 내가 너희를 사랑한 것 같이 너희도 서로 사랑하라</div><div class="say">오늘은 먼저 연락하기.</div><div class="n"><span>민재 · 12:31</span><span class="amen">아멘 3</span></div></div>
+<div class="leaf wait" style="gap:8px"><svg class="i" style="width:32px;height:32px"><use href="#plus"/></svg>내 자리가<br>비어 있어요</div></div>
+<div class="row" style="margin-top:22px"><h3 style="flex:1">지난 날</h3></div>
+<div class="row" style="margin-top:10px;gap:8px"><div class="btn l" style="flex:1">15일 · 4명</div><div class="btn l" style="flex:1">14일 · 3명</div><div class="btn l" style="flex:1">13일 · 4명</div></div></div>
+<div style="padding:10px 20px 28px"><div class="btn">오늘 말씀 올리기</div></div></section>
+
+<section class="p"><div class="st"><span>9:41</span><span>예시 화면</span></div>
+<div class="top"><svg class="i"><use href="#x"/></svg><h2>오늘 말씀 올리기</h2><span style="width:25px"></span></div>
+<div class="body">
+<div class="leaf c4" style="min-height:214px;padding:22px 22px 18px;margin-top:6px"><div style="font-size:14px;font-weight:700;color:#5b6a2c;margin-bottom:8px">데살로니가전서 5:18</div>
+<div class="v" style="font-size:20px;line-height:1.7">범사에 감사하라 이는 그리스도 예수 안에서 너희를 향하신 하나님의 뜻이니라</div><div class="say" style="font-size:15.5px">작은 일부터 감사해 볼게요.</div></div>
+<div class="f"><p>말씀</p><div class="row"><div class="btn l" style="flex:1">읽던 절로</div><div class="btn l" style="flex:1">말씀메모에서</div><div class="btn l" style="flex:1">직접 찾기</div></div></div>
+<div class="f"><p>한 줄 느낌 (안 써도 돼요)</p><div style="background:var(--card);border:1.5px solid var(--pri);border-radius:14px;padding:13px 16px;font-size:16px;display:flex"><span style="flex:1">작은 일부터 감사해 볼게요.</span><span class="sub">15/60</span></div></div>
+<div class="f"><p>종이 색</p><div class="row" style="gap:14px"><div class="sw c1"></div><div class="sw c2"></div><div class="sw c3"></div><div class="sw c4 on"></div></div></div>
+<div class="f"><p>올릴 방</p><div class="row"><div class="btn l" style="padding:0 20px;background:var(--tint);border-color:var(--pri);color:var(--pri);font-weight:700">우리 구역</div><div class="btn l" style="padding:0 20px">우리 가족</div></div></div>
+</div><div style="padding:10px 20px 28px"><div class="btn">올리기</div></div></section>
+
+<section class="p dark"><div class="st"><span>9:41</span><span>예시 화면</span></div>
+<div class="top"><svg class="i"><use href="#back"/></svg><h2>소식</h2><span style="width:25px"></span></div>
+<div class="body">
+<div class="leaf c1" style="min-height:0;padding:20px;margin-top:4px"><div style="font-size:14px;font-weight:700;color:#7a5c14;margin-bottom:8px">오늘의 말씀 · 마태복음 11:28</div>
+<div class="v" style="font-size:20px;line-height:1.7">수고하고 무거운 짐진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라</div><div class="n" style="font-size:14px;margin-top:12px"><span class="amen">아멘</span><span class="amen">본문 펴기</span></div></div>
+<div class="post"><div class="who"><b>○○○ 목사</b><span class="ok">확인됨</span><span class="sub">○○교회 · ○○교단</span></div><p class="ser" style="font-size:18px;font-weight:700;margin-bottom:4px">(묵상 제목이 들어갈 자리)</p><p class="sub" style="font-size:14.5px">짧은 묵상 글 두 줄이 여기에 보여요. 누르면 전체 글과 함께 읽을 본문이 열려요.</p></div>
+<div class="post"><div class="who"><svg class="i" style="width:20px;height:20px"><use href="#note"/></svg><b>새 찬양</b><span class="sub">이번 주 3곡</span></div><p style="font-size:15.5px">찬양팀 채널에 새로 올라온 곡을 모았어요.</p></div>
+<div class="post" style="border:0"><div class="who"><b>보물</b><span class="sub">앱 소식</span></div><p style="font-size:15.5px">이제 말씀과 사전을 한 번에 찾을 수 있어요.</p></div>
+<p class="sub" style="text-align:center">소식은 보물이 확인한 글만 올라와요</p></div>
+<div class="nav"><div><svg class="i"><use href="#bible"/></svg>성경</div><div><svg class="i"><use href="#find"/></svg>찾기</div><div class="on"><svg class="i"><use href="#share"/></svg>나눔</div></div></section>
+<script>const n=location.hash.slice(1);if(n){document.body.classList.add('one');document.querySelectorAll('.p')[n-1].classList.add('show')}</script>

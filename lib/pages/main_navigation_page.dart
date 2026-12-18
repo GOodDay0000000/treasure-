@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
 import 'lab_page.dart';
-import 'activity_page.dart';
+import 'share_page.dart';
 import 'sheets/treasure_icons.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -21,7 +21,7 @@ class MainNavigationPage extends StatefulWidget {
 
 class MainNavigationPageState extends State<MainNavigationPage> {
   int _currentIndex = 0;
-  // 한 번이라도 연 탭만 만든다 — 앱 시작 때 찾기·활동 탭까지 미리 그리지 않도록
+  // 한 번이라도 연 탭만 만든다 — 앱 시작 때 찾기·나눔 탭까지 미리 그리지 않도록
   final Set<int> _opened = {0};
 
   /// 탭 전환 API. 범위를 벗어나면 무시.
@@ -37,7 +37,7 @@ class MainNavigationPageState extends State<MainNavigationPage> {
   final List<Widget> _pages = const [
     BookSelectPage(),
     LabPage(),
-    ActivityPage(),
+    SharePage(),
   ];
 
   @override
@@ -50,7 +50,7 @@ class MainNavigationPageState extends State<MainNavigationPage> {
     final items = [
       (TG.bible, AppLocale.s.navBible),
       (TG.find, '찾기'),
-      (TG.sail, AppLocale.s.navActivity),
+      (TG.share, '나눔'),
     ];
     return Scaffold(
       backgroundColor: bg,

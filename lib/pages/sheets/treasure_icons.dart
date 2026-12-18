@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 enum TG {
   bible, find, sail, compass, listen, commentary, ribbon, more, memo, alpha, books,
   kids, person, pen, text, margin, meditate, help, verses, speed, voice, moon, sun,
-  copy, link, hymn,
+  copy, link, hymn, share,
 }
 
 const _star = 'M{x} {t} Q{x} {y} {r} {y} Q{x} {y} {x} {b} Q{x} {y} {l} {y} Q{x} {y} {x} {t} Z';
@@ -31,6 +31,10 @@ final Map<TG, List<(String, String)>> _glyphs = {
     ('sl', 'M3.4 15.4 H20.6 C19.8 18.2 17.8 20 15.2 20 H8.8 C6.2 20 4.2 18.2 3.4 15.4 Z'),
     ('sl', 'M12.4 3.8 C16.4 5.8 18.6 8.8 19 12.2 H12.4 Z'),
     ('a', 'M9.2 7 L5.4 12.2 H9.2 Z'),
+  ],
+  TG.share: [
+    ('sl', 'M4.4 9.2 C4.4 6.6 6.4 4.8 9 4.8 H15 C17.6 4.8 19.6 6.6 19.6 9.2 V12 C19.6 14.6 17.6 16.4 15 16.4 H11.6 L7.2 20 V16.2 C5.4 15.6 4.4 14 4.4 12 Z'),
+    ('a', 'M12 8 V13.2 M10 9.9 H14'),
   ],
   TG.compass: [
     ('sl', 'o 12 12 8.6'),

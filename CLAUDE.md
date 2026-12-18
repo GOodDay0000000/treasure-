@@ -1,5 +1,5 @@
 # 보물 (Treasure) - 성경 앱 Claude Code 컨텍스트
-> 마지막 업데이트: 2026-12-16
+> 마지막 업데이트: 2026-12-18
 
 ---
 
@@ -54,7 +54,7 @@ lib/
 │   └── bible_timeline.dart       (40개 연대기 이벤트)
 ├── main.dart
 ├── pages/
-│   ├── main_navigation_page.dart (3탭: 성경|찾기|활동, 떠 있는 알약 막대)
+│   ├── main_navigation_page.dart (3탭: 성경|찾기|나눔, 떠 있는 알약 막대)
 │   │   MainNavigationPageState.goToTab(index) → 탭전환 공용 API
 │   ├── book_select_page.dart     (메인 홈)
 │   ├── bible_read_page.dart      (성경 읽기)
@@ -65,7 +65,8 @@ lib/
 │   ├── my_page.dart              (마이페이지)
 │   ├── verse_memo_page.dart      (말씀메모 목록 - 표시·의미·글 메모 통합)
 │   ├── memo_detail_page.dart     (글 메모 편집)
-│   ├── activity_page.dart        (활동)
+│   ├── share_page.dart           (나눔 탭 - 오늘의 말씀·소식·새 찬양 + 내 기록)
+│   ├── activity_page.dart        (MyRecordsSection - 나눔 탭 아래의 내 기록·도구·설정, 옛 활동 탭)
 │   └── dictionary_page.dart      (원어사전 - 4탭)
 └── services/
     ├── bookmark_service.dart / highlight_service.dart / memo_service.dart
@@ -240,6 +241,14 @@ assets/
 - 홈·본문·찾기 탭이 모두 같은 화면을 연다. 칸: 전체 | 말씀 | 사전 | 원어 | 찬송·이야기 | 내 메모 (결과 있는 칸만)
 - '요 3:16'·'시편 23편'·'John 3:16' → 맨 위 바로 가기 카드 (services/verse_search_service.dart parse)
 - 본문 찾기: 적은 말 그대로 먼저, 그다음 낱말이 모두 든 절. 번역본·범위 고르기는 '말씀' 칸. test/search_test.dart
+### 나눔 탭 (2026-12-18, share_page.dart) — 활동 탭을 대신함 (사용자 결정)
+- 공개 피드는 '소식'뿐: 보물이 확인한 글만, 댓글 없음. 아무나 올리는 공개 커뮤니티는 만들지 않는다 (이단 포교·관리 부담)
+- 오늘의 말씀: assets/data/daily_verses.json 174절이 날마다 하나씩 (tools/news/build_daily_verses.py가 장·절 검사, 풀이 없이 본문 그대로)
+- 소식: assets/data/news.json을 고쳐 main에 올리면 앱이 raw.githubusercontent 주소로 받아 옴 → 지난번 받은 것 → 앱에 든 파일 (services/news_service.dart)
+  바깥 분 글은 by·church(교회·교단)를 적고 사람이 읽은 뒤에만 넣음 → 화면에 '확인됨' 표시. 지어낸 글·사람은 넣지 않는다
+- 새 찬양: CcmService 최신 3곡, 누르면 앱 안 유튜브 플레이어
+- 아래에 내 기록(말씀메모·원어 사전·트래커·어린이 성경·설정)
+- 다음: 초대받은 사람끼리 하루 한 절을 나누는 '우리 방'(셋로그처럼) — 로그인·서버를 정한 뒤. 시안 design/share_drafts.html. test/share_test.dart
 ### 보물 아이콘 (2026-12-16, sheets/treasure_icons.dart)
 - TIcon(TG.이름): 둥근 선 + 금빛 한 획, 직접 그린 벡터. 새 버튼은 Material 아이콘 대신 이것을 쓴다 (닫기·화살표 같은 기본 기호만 Icons)
 ### 찾기 탭 (lab_page.dart, 옛 사전 탭)
