@@ -54,7 +54,7 @@ lib/
 │   └── bible_timeline.dart       (40개 연대기 이벤트)
 ├── main.dart
 ├── pages/
-│   ├── main_navigation_page.dart (3탭: 성경|찾기|나눔, 떠 있는 알약 막대)
+│   ├── main_navigation_page.dart (4탭: 성경|찾기|나눔|마이, 떠 있는 알약 막대)
 │   │   MainNavigationPageState.goToTab(index) → 탭전환 공용 API
 │   ├── book_select_page.dart     (메인 홈)
 │   ├── bible_read_page.dart      (성경 읽기)
@@ -65,8 +65,10 @@ lib/
 │   ├── my_page.dart              (마이페이지)
 │   ├── verse_memo_page.dart      (말씀메모 목록 - 표시·의미·글 메모 통합)
 │   ├── memo_detail_page.dart     (글 메모 편집)
-│   ├── share_page.dart           (나눔 탭 - 오늘의 말씀·소식·새 찬양 + 내 기록)
-│   ├── activity_page.dart        (MyRecordsSection - 나눔 탭 아래의 내 기록·도구·설정, 옛 활동 탭)
+│   ├── share_page.dart           (나눔 탭 - 오늘의 말씀·말씀 카드 만들기·소식·새 찬양)
+│   ├── profile_page.dart         (마이 탭 - 인스타 내 페이지처럼: 숫자 셋·내 말씀 카드 격자·내 기록)
+│   ├── verse_card_page.dart      (말씀 카드 만들기)
+│   ├── activity_page.dart        (MyRecordsSection - 마이 탭 아래의 내 기록·도구·설정, 옛 활동 탭)
 │   └── dictionary_page.dart      (원어사전 - 4탭)
 └── services/
     ├── bookmark_service.dart / highlight_service.dart / memo_service.dart
@@ -247,7 +249,12 @@ assets/
 - 소식: assets/data/news.json을 고쳐 main에 올리면 앱이 raw.githubusercontent 주소로 받아 옴 → 지난번 받은 것 → 앱에 든 파일 (services/news_service.dart)
   바깥 분 글은 by·church(교회·교단)를 적고 사람이 읽은 뒤에만 넣음 → 화면에 '확인됨' 표시. 지어낸 글·사람은 넣지 않는다
 - 새 찬양: CcmService 최신 3곡, 누르면 앱 안 유튜브 플레이어
-- 아래에 내 기록(말씀메모·원어 사전·트래커·어린이 성경·설정)
+- 말씀 카드 (2026-12-18, 사용자 요청: 성도들이 와닿은 말씀을 예쁜 바탕에 적어 카톡 프로필·지인에게 보냄)
+  verse_card_page.dart + sheets/verse_card_view.dart + services/verse_card_service.dart ('verse_cards', 최대 60장, 모양만 저장하고 볼 때 다시 그림)
+  바탕 10가지는 코드로 그린 것과 앱의 바다 그림 2장(저작권 걱정 없음) + 내 사진(image_picker, 사진은 앱에 남기지 않음 → 목록에 안 들어감)
+  정사각/세로, 명조/고딕, 글씨 크기. 본문은 고치지 못함(성경 그대로). 1080px PNG → share_plus (폰은 공유 창, 웹은 내려받기)
+  들어오는 길: 나눔 탭 · 오늘의 말씀 '카드' · 본문 절 선택 막대 '카드'(이어진 절, 260자까지) · 마이 탭. test/verse_card_test.dart
+- 마이 탭 (profile_page.dart): 이름('profile_name') · 읽은 장/말씀메모/말씀 카드 수 · 내 말씀 카드 격자(꾹 누르면 지우기) · 내 기록(MyRecordsSection) · 톱니 = 설정(MyPage)
 - 다음: 초대받은 사람끼리 하루 한 절을 나누는 '우리 방'(셋로그처럼) — 로그인·서버를 정한 뒤. 시안 design/share_drafts.html. test/share_test.dart
 ### 보물 아이콘 (2026-12-16, sheets/treasure_icons.dart)
 - TIcon(TG.이름): 둥근 선 + 금빛 한 획, 직접 그린 벡터. 새 버튼은 Material 아이콘 대신 이것을 쓴다 (닫기·화살표 같은 기본 기호만 Icons)

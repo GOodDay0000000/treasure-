@@ -5,6 +5,7 @@ import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
 import 'lab_page.dart';
 import 'share_page.dart';
+import 'profile_page.dart';
 import 'sheets/treasure_icons.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -38,19 +39,21 @@ class MainNavigationPageState extends State<MainNavigationPage> {
     BookSelectPage(),
     LabPage(),
     SharePage(),
+    ProfilePage(),
   ];
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // 막대가 떠 보이도록 바탕은 지금 탭과 같은 색
-    final bg = _currentIndex == 2
+    final bg = _currentIndex >= 2
         ? (isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7))
         : (isDark ? const Color(0xFF0D1B2A) : const Color(0xFFF7F9FC));
     final items = [
       (TG.bible, AppLocale.s.navBible),
       (TG.find, '찾기'),
       (TG.share, '나눔'),
+      (TG.person, '마이'),
     ];
     return Scaffold(
       backgroundColor: bg,

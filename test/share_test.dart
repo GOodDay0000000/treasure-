@@ -48,7 +48,7 @@ void main() {
   });
 
   for (final dark in [false, true]) {
-    testWidgets('share tab shows the verse, news and my records (${dark ? 'dark' : 'light'})', (tester) async {
+    testWidgets('share tab shows the verse, news and the card maker (${dark ? 'dark' : 'light'})', (tester) async {
       SharedPreferences.setMockInitialValues({});
       NewsService().parse(File('assets/data/news.json').readAsStringSync());
       CcmService().parse(File('assets/data/ccm_feed.json').readAsStringSync());
@@ -67,8 +67,7 @@ void main() {
       expect(find.byKey(const ValueKey('share-news-2026-12-18-share')), findsOneWidget);
       expect(find.text('확인됨'), findsNothing); // 보물이 쓴 글에는 붙지 않는다
       expect(find.text('새 찬양'), findsOneWidget);
-      expect(find.text('말씀메모'), findsOneWidget);
-      expect(find.text('어린이 성경'), findsOneWidget);
+      expect(find.byKey(const ValueKey('share-make-card')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

@@ -2,7 +2,7 @@
 //
 // '나눔' 탭 (옛 활동 탭 자리, 2026-12-18).
 // 위: 오늘의 말씀(날마다 바뀌는 종이 한 장) · 소식(보물이 확인한 글만, 댓글 없음) · 새 찬양
-// 아래: 내 기록 (말씀메모 · 트래커 · 어린이 성경 · 설정)
+// 말씀 카드 만들기(verse_card_page.dart)로 들어가는 길. 내 기록은 '마이' 탭(profile_page.dart)으로 옮김.
 // 초대받은 사람끼리 나누는 '우리 방'은 로그인·서버를 정한 뒤에 넣는다 (시안 design/share_drafts.html).
 
 import 'package:flutter/material.dart';
@@ -13,10 +13,10 @@ import '../l10n/app_strings.dart';
 import '../models/verse_ref.dart';
 import '../services/ccm_service.dart';
 import '../services/news_service.dart';
-import 'activity_page.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
-import 'my_page.dart';
+import 'verse_card_page.dart';
+import '../services/verse_card_service.dart';
 import 'sheets/hymn_video_player.dart';
 import 'sheets/treasure_icons.dart';
 
@@ -117,19 +117,6 @@ class _SharePageState extends State<SharePage> {
             style: TextStyle(
                 fontFamily: 'NanumMyeongjo', fontSize: 24, fontWeight: FontWeight.w700, color: ink)),
         actions: [
-          Semantics(
-            button: true,
-            label: '마이페이지',
-            child: GestureDetector(
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyPage())),
-              child: Container(
-                width: 34, height: 34,
-                margin: const EdgeInsets.only(right: 16),
-                decoration: BoxDecoration(shape: BoxShape.circle, color: primary.withValues(alpha: 0.15)),
-                child: TIcon(TG.person, size: 20, color: primary),
-              ),
-            ),
-          ),
         ],
       ),
       body: ListView(
@@ -147,6 +134,8 @@ class _SharePageState extends State<SharePage> {
                 text: v.text,
                 isDark: isDark,
                 onOpen: () => _openBible(v.book, v.chapter, v.v1),
+                onCard: () => openVerseCardMaker(context,
+                    start: VerseCardSpec(book: v.book, chapter: v.chapter, v1: v.v1, v2: v.v2, text: v.text)),
                 onCopy: () {
                   Clipboard.setData(ClipboardData(
                       text: '${v.text}\n— ${_bookName(v.book)} ${v.chapter}:${v.verses}'));
@@ -155,6 +144,40 @@ class _SharePageState extends State<SharePage> {
                 },
               );
             },
+          ),
+          const SizedBox(height: 12),
+
+          // ── 말씀 카드 만들기 ──
+          Material(
+            color: isDark ? const Color(0xFF16213E) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              key: const ValueKey('share-make-card'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => openVerseCardMaker(context),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                child: Row(children: [
+                  Container(
+                    width: 44, height: 44,
+                    decoration: BoxDecoration(
+                        color: primary.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(12)),
+                    child: TIcon(TG.card, size: 25, color: primary),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('말씀 카드 만들기',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
+                      const SizedBox(height: 2),
+                      Text('와닿은 말씀을 예쁜 바탕에 적어 프로필 사진으로, 지인에게',
+                          style: TextStyle(fontSize: 13, height: 1.4, color: sub)),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: sub),
+                ]),
+              ),
+            ),
           ),
           const SizedBox(height: 26),
 
@@ -240,8 +263,6 @@ class _SharePageState extends State<SharePage> {
               ]);
             },
           ),
-          const SizedBox(height: 30),
-          const MyRecordsSection(),
         ],
       ),
     );
@@ -252,10 +273,10 @@ class _SharePageState extends State<SharePage> {
 class _DailyVerseCard extends StatelessWidget {
   final String label, text;
   final bool isDark;
-  final VoidCallback onOpen, onCopy;
+  final VoidCallback onOpen, onCopy, onCard;
   const _DailyVerseCard(
       {super.key, required this.label, required this.text, required this.isDark,
-      required this.onOpen, required this.onCopy});
+      required this.onOpen, required this.onCopy, required this.onCard});
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +316,7 @@ class _DailyVerseCard extends StatelessWidget {
         Row(children: [
           btn('본문 펴기', TG.bible, onOpen),
           const Spacer(),
+          btn('카드', TG.card, onCard),
           btn('복사', TG.copy, onCopy),
         ]),
       ]),

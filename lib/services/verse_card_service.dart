@@ -1,0 +1,89 @@
+// lib/services/verse_card_service.dart
+//
+// 말씀 카드: 마음에 와닿은 말씀을 예쁜 바탕에 적어 그림으로 간직하고 보내는 것.
+// 만든 카드의 모양(구절·바탕·글꼴)만 SharedPreferences 'verse_cards'에 적어 두고, 그림은 볼 때마다 다시 그린다.
+// 내 사진을 바탕으로 쓴 카드는 사진을 앱에 남기지 않으므로 목록에는 넣지 않는다.
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class VerseCardSpec {
+  final String book;
+  final int chapter, v1, v2;
+  final String text;
+  final String bg; // kCardBackgrounds의 id
+  final bool tall; // false = 정사각(프로필·피드), true = 세로(배경 화면·스토리)
+  final bool serif;
+  final double scale; // 글자 크기 배율
+  final int created; // 만든 때 (ms)
+
+  const VerseCardSpec({
+    required this.book, required this.chapter, required this.v1, required this.v2,
+    required this.text, this.bg = 'paper', this.tall = false, this.serif = true,
+    this.scale = 1, this.created = 0,
+  });
+
+  String get verses => v1 == v2 ? '$v1' : '$v1–$v2';
+
+  VerseCardSpec copyWith({String? bg, bool? tall, bool? serif, double? scale, int? created}) =>
+      VerseCardSpec(
+        book: book, chapter: chapter, v1: v1, v2: v2, text: text,
+        bg: bg ?? this.bg, tall: tall ?? this.tall, serif: serif ?? this.serif,
+        scale: scale ?? this.scale, created: created ?? this.created,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'book': book, 'ch': chapter, 'v1': v1, 'v2': v2, 'text': text,
+        'bg': bg, 'tall': tall, 'serif': serif, 'scale': scale, 'at': created,
+      };
+
+  factory VerseCardSpec.fromJson(Map<String, dynamic> j) => VerseCardSpec(
+        book: j['book'] as String, chapter: j['ch'] as int,
+        v1: j['v1'] as int, v2: j['v2'] as int, text: j['text'] as String,
+        bg: j['bg'] as String? ?? 'paper', tall: j['tall'] as bool? ?? false,
+        serif: j['serif'] as bool? ?? true,
+        scale: (j['scale'] as num?)?.toDouble() ?? 1, created: j['at'] as int? ?? 0,
+      );
+}
+
+class VerseCards {
+  static const _key = 'verse_cards';
+  static const maxCards = 60;
+
+  /// 카드가 늘거나 줄면 마이 탭이 다시 그리도록
+  static final ValueNotifier<int> changes = ValueNotifier(0);
+
+  /// 새 카드가 앞에
+  static Future<List<VerseCardSpec>> load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    if (raw == null) return [];
+    try {
+      return [for (final e in jsonDecode(raw) as List) VerseCardSpec.fromJson(e as Map<String, dynamic>)];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> _save(List<VerseCardSpec> list) async {
+    (await SharedPreferences.getInstance())
+        .setString(_key, jsonEncode([for (final c in list.take(maxCards)) c.toJson()]));
+    changes.value++;
+  }
+
+  static Future<void> add(VerseCardSpec c) async {
+    final list = await load();
+    // 같은 말씀·같은 모양을 다시 저장하면 하나만
+    list.removeWhere((e) =>
+        e.book == c.book && e.chapter == c.chapter && e.v1 == c.v1 && e.v2 == c.v2 &&
+        e.bg == c.bg && e.tall == c.tall && e.serif == c.serif);
+    await _save([c, ...list]);
+  }
+
+  static Future<void> remove(VerseCardSpec c) async {
+    final list = await load();
+    list.removeWhere((e) => e.created == c.created && e.book == c.book && e.v1 == c.v1);
+    await _save(list);
+  }
+}

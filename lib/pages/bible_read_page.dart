@@ -40,6 +40,8 @@ import '../services/hymn_service.dart';
 import 'sheets/hymn_panel.dart';
 import 'sheets/reading_chrome.dart';
 import 'sheets/treasure_icons.dart';
+import 'verse_card_page.dart';
+import '../services/verse_card_service.dart';
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
@@ -835,6 +837,29 @@ class _BibleReadPageState extends State<BibleReadPage>
     if (lines.isEmpty) return;
     Clipboard.setData(ClipboardData(text: lines.join('\n')));
     _snack('${lines.length}절 복사됐어요');
+  }
+
+  // ── 말씀 카드 (고른 절을 예쁜 바탕에) ───────────────────────
+  void _makeCard() {
+    final sorted = _prunedSelection().toList()..sort();
+    if (sorted.isEmpty) return;
+    final contiguous = sorted.last - sorted.first == sorted.length - 1;
+    final text = [
+      for (final n in sorted)
+        if (n >= 1 && n <= verses.length) verses[n - 1].toString().trim()
+    ].where((t) => t.isNotEmpty).join(' ');
+    if (!contiguous || text.isEmpty) {
+      _snack('카드에는 이어진 절을 골라 주세요');
+      return;
+    }
+    if (text.length > 260) {
+      _snack('카드에 담기엔 길어요. 한두 절만 골라 주세요');
+      return;
+    }
+    openVerseCardMaker(context,
+        start: VerseCardSpec(
+            book: widget.bookKey, chapter: _currentChapter,
+            v1: sorted.first, v2: sorted.last, text: text));
   }
 
   // ── 주석 시트 ──────────────────────────────────────────────
@@ -1645,6 +1670,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   hasCommentary: pruned.any(_commentaryVerses.contains),
                   onClose: _clearSelection,
                   onCopy: _copyVerse,
+                  onCard: _makeCard,
                   onMemo: _openVerseMemo,
                   onCommentary: () => _openCommentary(),
                   onCrossRef: _openCrossReference,
@@ -2644,6 +2670,7 @@ class _VerseActionBar extends StatelessWidget {
   final bool           hasCommentary; // 선택한 절에 주석이 있음
   final VoidCallback onClose;
   final VoidCallback onCopy;
+  final VoidCallback onCard;
   final VoidCallback onMemo;      // 말씀메모 시트 열기
   final VoidCallback onCommentary;
   final VoidCallback onCrossRef;
@@ -2653,7 +2680,7 @@ class _VerseActionBar extends StatelessWidget {
     required this.verseRefs, required this.isDark,
     required this.anyMemo, required this.hasCommentary,
     required this.onClose,
-    required this.onCopy, required this.onMemo,
+    required this.onCopy, required this.onMemo, required this.onCard,
     required this.onCommentary,
     required this.onCrossRef,
     required this.onListen,
@@ -2747,6 +2774,12 @@ class _VerseActionBar extends StatelessWidget {
                   label: '복사',
                   isDark: isDark,
                   onTap: onCopy,
+                ),
+                _BarIconBtn(
+                  icon: TG.card,
+                  label: '카드',
+                  isDark: isDark,
+                  onTap: onCard,
                 ),
                 _BarIconBtn(
                   icon: TG.commentary,

@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 enum TG {
   bible, find, sail, compass, listen, commentary, ribbon, more, memo, alpha, books,
   kids, person, pen, text, margin, meditate, help, verses, speed, voice, moon, sun,
-  copy, link, hymn, share,
+  copy, link, hymn, share, card, gear,
 }
 
+const _star4 = 'M12 6.2 Q12 9 14.8 9 Q12 9 12 11.8 Q12 9 9.2 9 Q12 9 12 6.2 Z';
 const _star = 'M{x} {t} Q{x} {y} {r} {y} Q{x} {y} {x} {b} Q{x} {y} {l} {y} Q{x} {y} {x} {t} Z';
 String _s(double x, double y, double r) => _star
     .replaceAll('{x}', '$x').replaceAll('{y}', '$y')
@@ -35,6 +36,16 @@ final Map<TG, List<(String, String)>> _glyphs = {
   TG.share: [
     ('sl', 'M4.4 9.2 C4.4 6.6 6.4 4.8 9 4.8 H15 C17.6 4.8 19.6 6.6 19.6 9.2 V12 C19.6 14.6 17.6 16.4 15 16.4 H11.6 L7.2 20 V16.2 C5.4 15.6 4.4 14 4.4 12 Z'),
     ('a', 'M12 8 V13.2 M10 9.9 H14'),
+  ],
+  TG.card: [
+    ('sl', 'b 4.2 4.2 15.6 15.6 3.2'),
+    ('l', 'M8.2 13.6 H15.8 M9.8 16.4 H14.2'),
+    ('d', _star4),
+  ],
+  TG.gear: [
+    ('l', 'M12 2.8 V5.2 M12 18.8 V21.2 M2.8 12 H5.2 M18.8 12 H21.2 M5.5 5.5 L7.2 7.2 M16.8 16.8 L18.5 18.5 M5.5 18.5 L7.2 16.8 M16.8 7.2 L18.5 5.5'),
+    ('sl', 'o 12 12 5.4'),
+    ('d', 'o 12 12 1.9'),
   ],
   TG.compass: [
     ('sl', 'o 12 12 8.6'),
