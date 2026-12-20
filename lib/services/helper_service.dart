@@ -5,6 +5,9 @@
 // 알아듣는 것: ① 구절('요 3:16 보여줘') ② 책('로마서는 어떤 책이야', '시편은 몇 장') ③ 뜻·사람·곳('은혜가 뭐야', '다윗은 누구')
 //             ④ 마음·형편('두려울 때 읽을 말씀') ⑤ 그 밖의 낱말 → 사전과 본문에서 찾기. 못 찾으면 못 찾았다고 말한다.
 // 형편별 말씀은 풀이 없이 본문 그대로 보여 준다 (test/helper_test.dart가 장·절을 검사).
+// 더 똑똑하게 (2026-12-20): ⑥ 주석('요 3:16 주석')·찬송('시편 23편 찬송')·어린이 이야기·내 메모도 찾아 답에 곁들인다
+//   ⑦ 이어 묻기 — 바로 앞 답을 기억해 '다음 절'·'17절은?'·'주석 보여 줘'·'찬송 있어요?'·'이 책은?'·'더 보여 줘'를 알아듣는다 (HelperContext).
+//   주석은 공개 도메인 글의 한글 요약을 그대로 끊어 보여 줄 뿐 새로 풀어 쓰지 않는다. 편집 주가 있으면 함께 보여 준다.
 
 import 'dart:convert';
 
@@ -13,7 +16,10 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../l10n/app_strings.dart';
 import '../pages/book_select_page.dart';
 import '../pages/dictionary_catalog.dart' show SearchHit;
+import '../pages/kids_bible_page.dart' show KidsStory;
 import 'book_info_service.dart';
+import 'commentary_service.dart';
+import 'hymn_service.dart';
 import 'verse_search_service.dart';
 
 class HelperVerse {
@@ -25,8 +31,35 @@ class HelperVerse {
       '${BibleBookNames.get(book, AppLocale.current)} $chapter:${v1 == v2 ? '$v1' : '$v1–$v2'}';
 }
 
+/// 답에 곁들이는 다른 자료 한 칸 (주석·찬송·어린이 이야기·내 메모). 누르면 화면이 그 자료를 연다.
+class HelperExtra {
+  final String type; // commentary | hymn | story | memo
+  final String label, title, body;
+  final String book; // commentary · hymn
+  final int chapter, verse;
+  final int index; // story: KidsStory.loadAll()의 자리
+  final String id; // memo
+  const HelperExtra({
+    required this.type, required this.label, required this.title, this.body = '',
+    this.book = '', this.chapter = 0, this.verse = 0, this.index = 0, this.id = '',
+  });
+}
+
+/// 바로 앞 답이 무엇에 관한 것이었는지 — 이어 묻는 말('다음 절', '주석은?')을 알아듣는 데 쓴다.
+class HelperContext {
+  final String? book;
+  final int chapter, v1, v2;
+  final String? word; // 낱말로 본문을 찾았을 때
+  final int shown; // 그 낱말로 이미 보여 준 절 수
+  const HelperContext({this.book, this.chapter = 0, this.v1 = 0, this.v2 = 0, this.word, this.shown = 0});
+  bool get hasRef => book != null && chapter > 0;
+}
+
+/// 내 메모 한 건 (화면이 MemoService에서 찾아 넘겨 준다)
+typedef HelperMemo = ({String id, String title, String body, String verses});
+
 class HelperAnswer {
-  final String kind; // ref | book | word | mood | verses | hello | none
+  final String kind; // ref | book | word | mood | verses | commentary | hymn | story | memo | hello | none
   final String text; // 도우미의 말
   final String? source; // 어디서 찾았는지
   final String? title, body; // 찾은 글 (사전 항목·책 소개)
@@ -36,10 +69,13 @@ class HelperAnswer {
   final List<SearchHit> related;
   final String? searchQuery; // '검색 결과 모두 보기'에 쓸 말
   final List<String> followUps; // 이어서 물어볼 만한 말
+  final List<HelperExtra> extras;
+  final String? extrasNote; // 곁들인 자료 위의 한 줄
+  final HelperContext? context;
   const HelperAnswer({
     required this.kind, required this.text, this.source, this.title, this.body, this.onOpen,
     this.verses = const [], this.versesNote, this.related = const [], this.searchQuery,
-    this.followUps = const [],
+    this.followUps = const [], this.extras = const [], this.extrasNote, this.context,
   });
 }
 
@@ -97,7 +133,10 @@ class HelperService {
   /// 사전·주제·배경·원어·통계에서 찾기 (DictionaryCatalog.searchAll)
   final Future<List<SearchHit>> Function(String) searchAll;
   final String version;
-  const HelperService({required this.searchAll, required this.version});
+
+  /// 내 메모에서 찾기 (없으면 메모는 찾지 않는다)
+  final List<HelperMemo> Function(String)? memos;
+  const HelperService({required this.searchAll, required this.version, this.memos});
 
   // 묻는 말에서 알맹이가 아닌 낱말 (띄어 쓴 낱말 단위로만 걷어 낸다 — '요한'의 '요', 사람 이름 '에서'를 지우지 않도록)
   static final _stopWord = RegExp(
@@ -188,7 +227,309 @@ class HelperService {
     return end > max * 0.5 ? cut.substring(0, end + 1) : '${cut.trimRight()}…';
   }
 
-  Future<HelperAnswer> answer(String question) async {
+  static String _name(String book) => BibleBookNames.get(book, AppLocale.current);
+  static String _unit(String book) => book == 'psalms' ? '편' : '장';
+  static int _chapterCount(String book) =>
+      (BookSelectPage.allBooks.where((b) => b['key'] == book).firstOrNull?['chapters'] as int?) ?? 0;
+
+  static const _authors = {
+    'John Chrysostom': '요한 크리소스토무스', 'Augustine of Hippo': '아우구스티누스', 'Gregory the Dialogist': '대 그레고리우스',
+    'Bede': '비드', 'Cyril of Alexandria': '알렉산드리아의 키릴로스', 'Tertullian': '테르툴리아누스',
+    'Ambrose of Milan': '암브로시우스', 'Jerome': '히에로니무스', 'Theophylact of Ohrid': '테오필락트',
+    'Origen of Alexandria': '오리게네스', 'Irenaeus': '이레나이우스', 'Theodoret of Cyrus': '테오도레투스',
+    'Matthew Henry': '매튜 헨리',
+  };
+
+  /// 그 장(또는 그 절)의 주석. 한글 요약을 그대로 끊어 보여 주고, 편집 주가 있으면 붙인다.
+  Future<List<HelperExtra>> _commentary(String book, int ch, {int? verse, int max = 1, int clip = 420}) async {
+    final c = await CommentaryService().getChapter(book, ch);
+    if (c == null) return const [];
+    var entries = c.sortedEntries();
+    if (verse != null) entries = entries.where((e) => ChapterCommentary.keyCovers(e.key, verse)).toList();
+    return [
+      for (final e in entries.take(max))
+        () {
+          final who = c.attributions[e.key]?.split('|').first ??
+              (c.source.startsWith('Matthew Henry') ? 'Matthew Henry' : '');
+          final note = c.notes[e.key];
+          return HelperExtra(
+            type: 'commentary',
+            label: who.isEmpty ? '주석' : '주석 · ${_authors[who] ?? who}',
+            title: '${_name(book)} $ch:${e.key.replaceAll('-', '–')}',
+            body: '${_clip(e.value, clip)}${note == null ? '' : '\n편집 주: $note'}',
+            book: book, chapter: ch, verse: int.tryParse(e.key.split('-').first) ?? 1,
+          );
+        }(),
+    ];
+  }
+
+  /// 그 장(그 절) 말씀에 바탕을 둔 찬송
+  Future<List<HelperExtra>> _hymns(String book, int ch, {int? verse, int max = 3}) async {
+    var list = await HymnService().forChapter(book, ch);
+    if (verse != null) list = list.where((h) => h.ref.covers(verse)).toList();
+    return [
+      for (final h in list.take(max))
+        HelperExtra(
+          type: 'hymn',
+          label: '찬송 · 새찬송가 ${h.hymn.number}장',
+          title: h.hymn.title,
+          body: '근거 말씀 ${_name(book)} $ch:${h.ref.v1 == h.ref.v2 ? '${h.ref.v1}' : '${h.ref.v1}–${h.ref.v2}'}',
+          book: book, chapter: ch, verse: h.ref.v1,
+        ),
+    ];
+  }
+
+  static HelperExtra _storyExtra(KidsStory s, int i) => HelperExtra(
+      type: 'story', label: '어린이 성경', title: s.title, body: s.refLabel(), index: i);
+
+  /// 그 장을 다루는 어린이 이야기
+  Future<List<HelperExtra>> _stories(String book, int ch, {int max = 1}) async {
+    final all = await KidsStory.loadAll();
+    return [
+      for (final (i, s) in all.indexed)
+        if (s.book == book && ch >= s.chapter && ch <= s.chapterEnd) _storyExtra(s, i),
+    ].take(max).toList();
+  }
+
+  List<HelperExtra> _memos(String word, {int max = 2}) {
+    if (memos == null || word.trim().length < 2) return const [];
+    try {
+      return [
+        for (final m in memos!(word).take(max))
+          HelperExtra(
+            type: 'memo', label: m.verses.isEmpty ? '내 메모' : '내 메모 · ${m.verses}',
+            title: m.title, body: _clip(m.body, 120), id: m.id,
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<HelperAnswer> _bookAnswer(String key) async {
+    final name = _name(key);
+    final chapters = _chapterCount(key);
+    final unit = _unit(key);
+    final info = (await BookInfoService().loadAll())[key];
+    if (info == null) {
+      return HelperAnswer(kind: 'book', text: '$name은(는) 모두 $chapters$unit이에요.', searchQuery: name);
+    }
+    final hits = await searchAll(name);
+    final hit = hits.where((h) => h.kind == '성경 66권' && h.score == 3).firstOrNull;
+    final facts = [
+      '모두 $chapters$unit',
+      if (info.author.isNotEmpty) '전통적으로 알려진 저자는 ${info.author}',
+      if (info.writtenAt.isNotEmpty) '기록 시기는 ${info.writtenAt}',
+    ].join(', ');
+    return HelperAnswer(
+      kind: 'book',
+      text: '$name — $facts이에요.'
+          '${info.authorNote.isNotEmpty ? '\n${info.authorNote}' : ''}',
+      source: '책 소개',
+      title: info.theme.isEmpty ? name : '$name · ${info.theme}',
+      body: _clip(info.intro.isNotEmpty ? info.intro : info.summary, 320),
+      onOpen: hit?.onTap,
+      searchQuery: name,
+      followUps: ['$name 1$unit 보여 줘'],
+    );
+  }
+
+  /// 구절 한 토막 (v1~v2). 주석·찬송·어린이 이야기를 곁들인다.
+  Future<HelperAnswer> _refAnswer(String book, int ch, int v1, int v2, {String? lead}) async {
+    final name = _name(book);
+    final v = await _verse(book, ch, v1, v2);
+    if (v == null) {
+      return HelperAnswer(kind: 'none', text: '$name $ch${_unit(book)}에는 $v1절이 없어요. 장과 절을 다시 확인해 주세요.');
+    }
+    // 곁들이는 자료 때문에 말씀이 늦어지지 않게 오래 기다리지 않는다
+    Future<List<HelperExtra>> soon(Future<List<HelperExtra>> f) =>
+        f.timeout(const Duration(seconds: 3), onTimeout: () => const []).catchError((_) => const <HelperExtra>[]);
+    final got = await Future.wait([
+      soon(_commentary(book, ch, verse: v1, clip: 200)),
+      soon(_hymns(book, ch, verse: v1, max: 1)),
+      soon(_stories(book, ch)),
+    ]);
+    final extras = [for (final g in got) ...g];
+    return HelperAnswer(
+      kind: 'ref', text: lead ?? '${v.label} 말씀이에요.', source: '성경 본문', verses: [v],
+      extras: extras, extrasNote: extras.isEmpty ? null : '이 말씀과 함께 볼 것',
+      context: HelperContext(book: book, chapter: ch, v1: v1, v2: v2),
+      followUps: ['다음 절', '$name $ch${_unit(book)} 보여 줘'],
+    );
+  }
+
+  /// 장의 첫머리 세 절
+  Future<HelperAnswer?> _chapterAnswer(String book, int ch) async {
+    final name = _name(book);
+    final first = <HelperVerse>[];
+    for (var v = 1; v <= 3; v++) {
+      final x = await _verse(book, ch, v, v);
+      if (x != null) first.add(x);
+    }
+    if (first.isEmpty) return null;
+    final extras = [...await _hymns(book, ch, max: 2), ...await _stories(book, ch)];
+    final hasCommentary = (await _commentary(book, ch)).isNotEmpty;
+    return HelperAnswer(
+      kind: 'ref',
+      text: '$name $ch${_unit(book)}의 첫머리예요. 누르면 본문이 펴져요.',
+      source: '성경 본문', verses: first,
+      extras: extras, extrasNote: extras.isEmpty ? null : '이 장과 함께 볼 것',
+      context: HelperContext(book: book, chapter: ch, v1: 1, v2: first.last.v1),
+      followUps: ['이어서', if (hasCommentary) '주석 보여 줘', '$name은 어떤 책이에요?'],
+    );
+  }
+
+  Future<HelperAnswer> _commentaryAnswer(String book, int ch, int? v1, int? v2) async {
+    final name = _name(book);
+    final where = v1 == null ? '$name $ch${_unit(book)}' : '$name $ch:$v1';
+    final ctx = HelperContext(book: book, chapter: ch, v1: v1 ?? 1, v2: v2 ?? v1 ?? 1);
+    final ex = await _commentary(book, ch, verse: v1, max: 2, clip: 520);
+    if (ex.isEmpty) {
+      final any = v1 == null ? const <HelperExtra>[] : await _commentary(book, ch, max: 2, clip: 320);
+      return HelperAnswer(
+        kind: any.isEmpty ? 'none' : 'commentary',
+        text: any.isEmpty
+            ? '$name $ch${_unit(book)}에는 앱에 든 주석이 아직 없어요.'
+            : '$where에 딸린 주석은 없어요. 같은 장의 다른 주석을 보여 드릴게요.',
+        source: any.isEmpty ? null : '주석 (공개 도메인 글의 한글 요약)',
+        extras: any, context: ctx,
+      );
+    }
+    return HelperAnswer(
+      kind: 'commentary',
+      text: '$where 주석이에요. 공개 도메인 주석을 간추린 글이고, 누르면 이 장의 주석이 모두 열려요.',
+      source: '주석 (공개 도메인 글의 한글 요약)',
+      extras: ex, context: ctx,
+      followUps: const ['다음 절', '찬송 있어요?'],
+    );
+  }
+
+  Future<HelperAnswer> _hymnAnswer(String book, int ch, {int? v1, int? v2}) async {
+    final name = _name(book);
+    final ctx = HelperContext(book: book, chapter: ch, v1: v1 ?? 1, v2: v2 ?? v1 ?? 1);
+    final ex = await _hymns(book, ch, max: 5);
+    if (ex.isEmpty) {
+      return HelperAnswer(
+          kind: 'none', text: '$name $ch${_unit(book)} 말씀으로 지은 찬송은 앱에 든 목록(새찬송가 181곡)에 없어요.', context: ctx);
+    }
+    return HelperAnswer(
+      kind: 'hymn',
+      text: '$name $ch${_unit(book)} 말씀에 바탕을 둔 찬송이에요. 누르면 근거 말씀과 함께 열려요.',
+      source: '찬송 목록 (새찬송가)', extras: ex, context: ctx,
+    );
+  }
+
+  /// 이어 묻는 말인지. 앞 답에 기대는 짧은 말만 알아듣는다 ('은혜가 무슨 뜻이야'처럼 알맹이가 있으면 아니다).
+  static ({String type, int a, int b})? followUpOf(String question) {
+    var c = question.replaceAll(RegExp(r'''[\s?!.,~"'“”‘’]'''), '');
+    c = c.replaceFirst(RegExp(r'^(그럼|그러면|그리고|혹시)'), '');
+    c = c.replaceFirst(
+        RegExp(r'(좀)?(보여줘요?|보여주세요|읽어줘요?|읽어주세요|알려줘요?|알려주세요|찾아줘요?|해줘요?|해주세요|있어요?|있나요|있을까요?|뭐야|뭐예요|뭔가요|인가요|이에요|예요|이야|요)$'),
+        '');
+    final forms = {c, c.replaceFirst(RegExp(r'(은|는|도|이|가|을|를)$'), '')};
+    bool has(String pattern) => forms.any(RegExp(pattern).hasMatch);
+    const obj = r'^(이|그|이거|그거|이게|그게|이건|그건|방금|위)?(말씀|절|구절|장|본문)?(의|에대한|에관한|은|는|이)?';
+
+    for (final f in forms) {
+      final m = RegExp(r'^(\d+)(?:[-~–](\d+))?절$').firstMatch(f);
+      if (m != null) {
+        final a = int.parse(m[1]!);
+        return (type: 'verse', a: a, b: m[2] == null ? a : int.parse(m[2]!));
+      }
+    }
+    String? type;
+    if (has(r'^(그|이)?(다음|이어서|계속|뒤|뒷)(절|구절|말씀)?$')) {
+      type = 'next';
+    } else if (has(r'^(그|이)?(앞|이전|전)(절|구절|말씀)?$')) {
+      type = 'prev';
+    } else if (has(r'^(더|더많이|(다른|또다른|더)(말씀|절|구절)(더)?)$')) {
+      type = 'more';
+    } else if (has('$obj(주석|풀이|해설|설명|무슨뜻|무슨말|무슨의미|뜻|의미)\$')) {
+      type = 'commentary';
+    } else if (has('$obj(찬송가|찬송|찬양|노래)\$')) {
+      type = 'hymn';
+    } else if (has('$obj(어린이이야기|어린이성경|이야기)\$')) {
+      type = 'story';
+    } else if (has(r'^(이|그)?장(전체|전부|처음|첫머리)?$')) {
+      type = 'chapter';
+    } else if (has(r'^(이|그)?책(은|이)?(어떤책|무슨책|소개|누가썼어|저자)?$')) {
+      type = 'book';
+    }
+    // '찬양이 뭐예요?'는 낱말의 뜻을 묻는 말이다
+    if ((type == 'hymn' || type == 'story') && RegExp(r'뭐|무엇|뭔').hasMatch(question)) return null;
+    return type == null ? null : (type: type, a: 0, b: 0);
+  }
+
+  Future<HelperAnswer?> _followUp(({String type, int a, int b}) f, HelperContext? prev) async {
+    if (f.type == 'more') {
+      final word = prev?.word;
+      if (word == null) return null;
+      final found = await VerseSearch.search(version, word);
+      final next = found.skip(prev!.shown).take(3).toList();
+      if (next.isEmpty) {
+        return HelperAnswer(kind: 'none', text: '‘$word’${_iGa(word)} 든 절은 모두 보여 드렸어요.', searchQuery: word);
+      }
+      final shown = prev.shown + next.length;
+      return HelperAnswer(
+        kind: 'verses',
+        text: '‘$word’${_iGa(word)} 든 절을 더 찾았어요. (${found.length}개 가운데 $shown개째)',
+        source: '성경 본문',
+        verses: [for (final h in next) HelperVerse(h.bookKey, h.chapter, h.verse, h.verse, h.text.trim())],
+        searchQuery: word,
+        context: HelperContext(word: word, shown: shown),
+        followUps: shown < found.length ? const ['더 보여 줘'] : const [],
+      );
+    }
+    if (prev == null || !prev.hasRef) {
+      return const HelperAnswer(
+        kind: 'none',
+        text: '어느 말씀인지 먼저 알려 주세요. 구절을 보여 드린 뒤에는 ‘다음 절’, ‘주석 보여 줘’처럼 이어서 물을 수 있어요.',
+        followUps: ['요 3:16 보여 줘', '시편 23편 보여 줘'],
+      );
+    }
+    final book = prev.book!, ch = prev.chapter;
+    final name = _name(book);
+    final count = (await _chapter(book, ch)).length;
+    switch (f.type) {
+      case 'next':
+        final n = (prev.v2 - prev.v1 + 1).clamp(1, 3);
+        if (prev.v2 < count) {
+          final a = prev.v2 + 1, b = (prev.v2 + n).clamp(a, count);
+          return _refAnswer(book, ch, a, b, lead: '이어지는 말씀이에요.');
+        }
+        if (ch < _chapterCount(book)) {
+          return _refAnswer(book, ch + 1, 1, n, lead: '$name $ch${_unit(book)}은 거기까지예요. ${ch + 1}${_unit(book)}으로 이어져요.');
+        }
+        return HelperAnswer(kind: 'none', text: '$name의 마지막 절이에요.', context: prev);
+      case 'prev':
+        if (prev.v1 > 1) return _refAnswer(book, ch, prev.v1 - 1, prev.v1 - 1, lead: '바로 앞 절이에요.');
+        return HelperAnswer(kind: 'none', text: '$name $ch${_unit(book)}의 첫 절이에요.', context: prev);
+      case 'verse':
+        if (f.a < 1 || f.a > count) {
+          return HelperAnswer(kind: 'none', text: '$name $ch${_unit(book)}은 $count절까지 있어요.', context: prev);
+        }
+        return _refAnswer(book, ch, f.a, f.b.clamp(f.a, count));
+      case 'commentary':
+        return _commentaryAnswer(book, ch, prev.v1, prev.v2);
+      case 'hymn':
+        return _hymnAnswer(book, ch, v1: prev.v1, v2: prev.v2);
+      case 'story':
+        final ex = await _stories(book, ch, max: 3);
+        return HelperAnswer(
+          kind: ex.isEmpty ? 'none' : 'story',
+          text: ex.isEmpty ? '$name $ch${_unit(book)}을 다룬 어린이 이야기는 아직 없어요.' : '$name $ch${_unit(book)}을 다룬 어린이 이야기예요.',
+          source: ex.isEmpty ? null : '어린이 성경 (보물이 쓴 이야기)', extras: ex, context: prev,
+        );
+      case 'chapter':
+        return _chapterAnswer(book, ch);
+      case 'book':
+        return _bookAnswer(book);
+    }
+    return null;
+  }
+
+  /// [prev]는 바로 앞 답의 context — 이어 묻는 말을 알아듣는 데 쓴다.
+  Future<HelperAnswer> answer(String question, {HelperContext? prev}) async {
     final q = question.trim();
     if (q.isEmpty) return const HelperAnswer(kind: 'none', text: '무엇이 궁금한지 적어 주세요.');
 
@@ -197,9 +538,50 @@ class HelperService {
         RegExp(r'(뭘|무엇을|뭐) ?(할 수|도와|물어)|도움말|사용법|어떻게 써').hasMatch(q)) {
       return const HelperAnswer(
         kind: 'hello',
-        text: '안녕하세요, 보물 도우미예요. 이 앱에 든 성경 본문·사전·책 소개·주석에서 찾아 답해 드려요.\n'
-            '이렇게 물어보세요.',
+        text: '안녕하세요, 보물 도우미예요. 이 앱에 든 성경 본문·사전·책 소개·주석·찬송·어린이 이야기와 내 메모에서 찾아 답해 드려요.\n'
+            '구절을 본 뒤에는 ‘다음 절’, ‘주석 보여 줘’처럼 이어서 물을 수 있어요.',
         followUps: kHelperStarters,
+      );
+    }
+
+    // ── 이어 묻기 ('다음 절', '주석 보여 줘', '17절은?') ──
+    final follow = followUpOf(q);
+    if (follow != null) {
+      final a = await _followUp(follow, prev);
+      if (a != null) return a;
+    }
+
+    // ── 내 메모 ('내 메모에서 은혜 찾아 줘') ──
+    final memoCue = RegExp(r'((내|나의) ?(말씀)?메모|말씀메모)(에서|에는|에|를|을|은|는|중에)?|내가 ?(쓴|적은)');
+    if (memoCue.hasMatch(q)) {
+      final rest = q.replaceAll(memoCue, ' ').replaceAll(RegExp(r'(^|\s)(메모|글|것)(에서|에|를|을|은|는)?(?=\s|$)'), ' ');
+      final word = keywords(rest).firstOrNull ?? '';
+      if (memos == null) {
+        return const HelperAnswer(kind: 'none', text: '지금은 메모를 찾아볼 수 없어요.');
+      }
+      List<HelperMemo> found;
+      try {
+        found = memos!(word);
+      } catch (_) {
+        found = const [];
+      }
+      if (found.isEmpty) {
+        return HelperAnswer(
+          kind: 'none',
+          text: word.isEmpty ? '아직 쓴 말씀메모가 없어요. 본문에서 절을 누르고 ‘말씀메모’로 적어 보세요.' : '내 메모에서는 ‘$word’${_eulReul(word)} 찾지 못했어요.',
+        );
+      }
+      return HelperAnswer(
+        kind: 'memo',
+        text: word.isEmpty ? '쓴 메모가 ${found.length}건 있어요.' : '내 메모에서 ‘$word’${_iGa(word)} 든 글을 ${found.length}건 찾았어요.',
+        source: '내 말씀메모',
+        extras: [
+          for (final m in found.take(5))
+            HelperExtra(
+              type: 'memo', label: m.verses.isEmpty ? '내 메모' : '내 메모 · ${m.verses}',
+              title: m.title, body: _clip(m.body, 120), id: m.id,
+            ),
+        ],
       );
     }
 
@@ -213,64 +595,27 @@ class HelperService {
         final name = BibleBookNames.get(key, AppLocale.current);
         final ko = b['name'] as String;
         if (!q.contains(name) && !q.contains(ko)) continue;
-        final info = (await BookInfoService().loadAll())[key];
-        final chapters = b['chapters'] as int;
-        final unit = key == 'psalms' ? '편' : '장';
-        if (info == null) {
-          return HelperAnswer(kind: 'book', text: '$name은(는) 모두 $chapters$unit이에요.', searchQuery: name);
-        }
-        final hits = await searchAll(name);
-        final hit = hits.where((h) => h.kind == '성경 66권' && h.score == 3).firstOrNull;
-        final facts = [
-          '모두 $chapters$unit',
-          if (info.author.isNotEmpty) '전통적으로 알려진 저자는 ${info.author}',
-          if (info.writtenAt.isNotEmpty) '기록 시기는 ${info.writtenAt}',
-        ].join(', ');
-        return HelperAnswer(
-          kind: 'book',
-          text: '$name — $facts이에요.'
-              '${info.authorNote.isNotEmpty ? '\n${info.authorNote}' : ''}',
-          source: '책 소개',
-          title: info.theme.isEmpty ? name : '$name · ${info.theme}',
-          body: _clip(info.intro.isNotEmpty ? info.intro : info.summary, 320),
-          onOpen: hit?.onTap,
-          searchQuery: name,
-          followUps: ['$name 1$unit 보여 줘'],
-        );
+        return _bookAnswer(key);
       }
     }
 
-    // ── 구절 ('요 3:16 보여 줘', '시편 23편') ──
+    // ── 구절 ('요 3:16 보여 줘', '시편 23편', '요 3:16 주석', '시편 23편 찬송') ──
+    final wantsCommentary = RegExp(r'주석|풀이|해설').hasMatch(q);
+    final wantsHymn = RegExp(r'찬송|찬양').hasMatch(q);
     var refText = q.replaceAll(RegExp(r'[?!.~]'), ' ');
-    for (final f in ['보여 주세요', '보여주세요', '보여 줘', '보여줘', '읽어 줘', '읽어줘', '찾아 줘', '찾아줘', '알려 줘', '알려줘', '말씀', '구절', '좀']) {
+    for (final f in [
+      '보여 주세요', '보여주세요', '보여 줘', '보여줘', '읽어 줘', '읽어줘', '찾아 줘', '찾아줘', '알려 줘', '알려줘', '말씀', '구절', '좀',
+      '주석', '풀이', '해설', '찬송가', '찬송', '찬양', '있어요', '있나요', '있어',
+    ]) {
       refText = refText.replaceAll(f, ' ');
     }
     final ref = VerseSearch.parse(refText.replaceAll(RegExp(r'\s+'), ' ').trim());
     if (ref != null && (RegExp(r'\d').hasMatch(q) || !hasDefCue)) {
-      final name = BibleBookNames.get(ref.bookKey, AppLocale.current);
-      if (ref.verse != null) {
-        final v = await _verse(ref.bookKey, ref.chapter, ref.verse!, ref.verse!);
-        if (v != null) {
-          return HelperAnswer(
-            kind: 'ref', text: '${v.label} 말씀이에요.', source: '성경 본문', verses: [v],
-            followUps: ['$name ${ref.chapter}장 보여 줘'],
-          );
-        }
-        return HelperAnswer(kind: 'none', text: '$name ${ref.chapter}장에는 ${ref.verse}절이 없어요. 장과 절을 다시 확인해 주세요.');
-      }
-      final first = <HelperVerse>[];
-      for (var v = 1; v <= 3; v++) {
-        final x = await _verse(ref.bookKey, ref.chapter, v, v);
-        if (x != null) first.add(x);
-      }
-      if (first.isNotEmpty) {
-        return HelperAnswer(
-          kind: 'ref',
-          text: '$name ${ref.chapter}${ref.bookKey == 'psalms' ? '편' : '장'}의 첫머리예요. 누르면 본문이 펴져요.',
-          source: '성경 본문', verses: first,
-          followUps: ['$name은 어떤 책이에요?'],
-        );
-      }
+      if (wantsCommentary) return _commentaryAnswer(ref.bookKey, ref.chapter, ref.verse, ref.verse);
+      if (wantsHymn) return _hymnAnswer(ref.bookKey, ref.chapter, v1: ref.verse);
+      if (ref.verse != null) return _refAnswer(ref.bookKey, ref.chapter, ref.verse!, ref.verse!);
+      final head = await _chapterAnswer(ref.bookKey, ref.chapter);
+      if (head != null) return head;
     }
 
     // ── 마음·형편 (뜻을 묻는 말이 아니면 먼저) ──
@@ -322,8 +667,31 @@ class HelperService {
     final top = [for (final h in found.take(3)) HelperVerse(h.bookKey, h.chapter, h.verse, h.verse, h.text.trim())];
     final note = found.isEmpty ? null : '본문에는 ‘$word’${_iGa(word)} 든 절이 ${found.length}개 있어요.';
 
+    // 같은 낱말이 든 찬송·어린이 이야기·내 메모도 곁들인다
+    final extras = <HelperExtra>[];
+    if (word.length >= 2) {
+      extras.addAll([
+        for (final h in await HymnService().all())
+          if (h.title.contains(word) && h.refs.isNotEmpty)
+            HelperExtra(
+              type: 'hymn', label: '찬송 · 새찬송가 ${h.number}장', title: h.title,
+              body: '근거 말씀 ${_name(h.refs.first.book)} ${h.refs.first.chapter}:${h.refs.first.v1}',
+              book: h.refs.first.book, chapter: h.refs.first.chapter, verse: h.refs.first.v1,
+            ),
+      ].take(1));
+      extras.addAll([
+        for (final (i, s) in (await KidsStory.loadAll()).indexed)
+          if (s.title.contains(word)) _storyExtra(s, i),
+      ].take(1));
+      extras.addAll(_memos(word));
+    }
+    final extrasNote = extras.isEmpty ? null : '‘$word’${_iGa(word)} 든 다른 자료';
+    final ctx = found.isEmpty ? null : HelperContext(word: word, shown: top.length);
+    final more = found.length > top.length ? const ['더 보여 줘'] : const <String>[];
+
     if (best != null) {
       return HelperAnswer(
+        extras: extras, extrasNote: extrasNote, context: ctx, followUps: more,
         kind: 'word',
         text: '‘${best.title}’${_eulReul(best.title)} 찾았어요.',
         source: best.kind,
@@ -337,11 +705,18 @@ class HelperService {
       );
     }
     if (mood != null) return moodAnswer(mood);
+    if (top.isEmpty && extras.isNotEmpty) {
+      return HelperAnswer(
+        kind: 'word', text: '사전과 본문에는 없지만, 다른 자료에서 ‘$word’${_eulReul(word)} 찾았어요.',
+        extras: extras, searchQuery: word,
+      );
+    }
     if (top.isNotEmpty) {
       return HelperAnswer(
         kind: 'verses',
         text: '사전에는 ‘$word’ 항목이 없지만, 본문에서는 찾았어요.',
         source: '성경 본문', verses: top, versesNote: note, searchQuery: word,
+        extras: extras, extrasNote: extrasNote, context: ctx, followUps: more,
       );
     }
     return const HelperAnswer(

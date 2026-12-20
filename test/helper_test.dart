@@ -109,6 +109,124 @@ void main() {
     expect(a.kind, 'hello');
   });
 
+  test('reads a follow-up only when the question leans on the last answer', () {
+    String? t(String q) => HelperService.followUpOf(q)?.type;
+    expect(t('다음 절'), 'next');
+    expect(t('그 다음은?'), 'next');
+    expect(t('이어서 보여 줘'), 'next');
+    expect(t('앞 절은요?'), 'prev');
+    expect(t('17절은?'), 'verse');
+    expect(HelperService.followUpOf('4-6절 보여 줘'), (type: 'verse', a: 4, b: 6));
+    expect(t('주석 보여 줘'), 'commentary');
+    expect(t('이 말씀 풀이 좀 알려 줘'), 'commentary');
+    expect(t('이게 무슨 뜻이야?'), 'commentary');
+    expect(t('찬송 있어요?'), 'hymn');
+    expect(t('이 장 전체 보여 줘'), 'chapter');
+    expect(t('이 책은 어떤 책이야?'), 'book');
+    expect(t('더 보여 줘'), 'more');
+    // 알맹이 낱말이 있으면 이어 묻는 말이 아니다
+    expect(t('은혜가 무슨 뜻이야'), isNull);
+    expect(t('다음 세대에 대한 말씀'), isNull);
+    expect(t('찬양이 뭐예요?'), isNull);
+    expect(t('요 3:16 주석'), isNull);
+    expect(t('이삭은 누구야'), isNull);
+  });
+
+  test('follow-ups walk on from the last answer', () async {
+    var a = await helper.answer('요 3:16 보여 줘');
+    expect(a.context!.book, 'john');
+    expect(a.extras.where((e) => e.type == 'commentary'), isNotEmpty); // 그 절의 주석을 곁들인다
+
+    a = await helper.answer('다음 절', prev: a.context);
+    expect(a.kind, 'ref');
+    expect(a.verses.single.label, contains('3:17'));
+
+    a = await helper.answer('주석 보여 줘', prev: a.context);
+    expect(a.kind, 'commentary');
+    expect(a.extras.first.title, contains('요한복음 3:'));
+    expect(a.extras.first.body, isNotEmpty);
+    expect(a.context!.v1, 17);
+
+    a = await helper.answer('36절은?', prev: a.context);
+    expect(a.verses.single.label, contains('3:36'));
+    a = await helper.answer('이어서', prev: a.context); // 장 끝 → 다음 장
+    expect(a.verses.single.label, contains('4:1'));
+    a = await helper.answer('99절', prev: a.context);
+    expect(a.kind, 'none');
+    expect(a.context, isNotNull); // 자리를 잃지 않는다
+
+    a = await helper.answer('이 책은 어떤 책이야?', prev: a.context);
+    expect(a.kind, 'book');
+    expect(a.text, contains('요한복음'));
+
+    // 장 첫머리 다음은 이어지는 세 절
+    a = await helper.answer('시편 23편');
+    a = await helper.answer('이어서', prev: a.context);
+    expect(a.verses.single.label, contains('23:4–6'));
+    a = await helper.answer('이어서', prev: a.context);
+    expect(a.verses.single.label, contains('24:1'));
+    a = await helper.answer('요한계시록 22:21');
+    a = await helper.answer('다음 절', prev: a.context);
+    expect(a.kind, 'none');
+    expect(a.text, contains('마지막'));
+
+    // 앞 답이 없으면 지어내지 않고 되묻는다
+    a = await helper.answer('다음 절');
+    expect(a.kind, 'none');
+    expect(a.text, contains('먼저'));
+
+    // 낱말로 찾은 절은 '더 보여 줘'로 이어 본다
+    a = await helper.answer('은혜가 뭐예요?');
+    final firstLabels = a.verses.map((v) => v.label).toSet();
+    expect(a.followUps, contains('더 보여 줘'));
+    a = await helper.answer('더 보여 줘', prev: a.context);
+    expect(a.kind, 'verses');
+    expect(a.verses.map((v) => v.label).toSet().intersection(firstLabels), isEmpty);
+    expect(a.context!.shown, 6);
+  });
+
+  test('commentary, hymns, kids stories and my memos', () async {
+    var a = await helper.answer('요 3:16 주석');
+    expect(a.kind, 'commentary');
+    expect(a.source, contains('공개 도메인'));
+    expect(a.extras.every((e) => e.type == 'commentary' && e.label.startsWith('주석')), isTrue);
+
+    a = await helper.answer('민수기 33장 주석'); // 주석이 없는 장
+    expect(a.kind, 'none');
+    expect(a.text, contains('아직 없어요'));
+    expect(a.extras, isEmpty);
+
+    a = await helper.answer('시편 23편 찬송');
+    expect(a.kind, 'hymn');
+    expect(a.extras.first.label, startsWith('찬송 · 새찬송가'));
+    a = await helper.answer('민수기 33장 찬송');
+    expect(a.kind, 'none');
+
+    // 구절 답에 그 장의 어린이 이야기를 곁들인다
+    a = await helper.answer('창세기 1:1');
+    expect(a.extras.where((e) => e.type == 'story'), isNotEmpty);
+    a = await helper.answer('어린이 이야기 있어?', prev: a.context);
+    expect(a.kind, 'story');
+
+    // 내 메모
+    final withMemos = HelperService(
+      searchAll: _fake, version: 'korv',
+      memos: (q) => [
+        if ('주일 설교에서 들은 은혜'.contains(q)) (id: 'm1', title: '주일 설교', body: '주일 설교에서 들은 은혜', verses: '요한복음 3:16'),
+      ],
+    );
+    a = await withMemos.answer('내 메모에서 은혜 찾아 줘');
+    expect(a.kind, 'memo');
+    expect(a.extras.single.id, 'm1');
+    expect(a.extras.single.label, '내 메모 · 요한복음 3:16');
+    a = await withMemos.answer('내 메모에서 스마트폰 찾아 줘');
+    expect(a.kind, 'none');
+    a = await withMemos.answer('은혜가 뭐예요?');
+    expect(a.extras.where((e) => e.type == 'memo'), isNotEmpty);
+    a = await helper.answer('내 메모 보여 줘'); // 메모를 볼 수 없는 자리
+    expect(a.kind, 'none');
+  });
+
   for (final dark in [false, true]) {
     testWidgets('chat screen answers with the real dictionary (${dark ? 'dark' : 'light'})', (tester) async {
       SharedPreferences.setMockInitialValues({});

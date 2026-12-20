@@ -9,12 +9,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
 import '../models/verse_ref.dart';
 import '../services/helper_service.dart';
+import '../services/hymn_service.dart';
+import '../services/memo_service.dart';
 import '../services/verse_card_service.dart';
 import '../services/verse_search_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
 import 'dictionary_catalog.dart';
+import 'kids_bible_page.dart';
+import 'memo_detail_page.dart';
 import 'search_page.dart';
+import 'sheets/commentary_sheet.dart';
+import 'sheets/hymn_panel.dart';
 import 'sheets/treasure_icons.dart';
 import 'verse_card_page.dart';
 
@@ -41,6 +47,30 @@ class _HelperPageState extends State<HelperPage> {
   final _scroll = ScrollController();
   final _turns = <_Turn>[];
   String _version = kDefaultVersion;
+  HelperContext? _context; // 바로 앞 답이 무엇에 관한 것이었는지 (이어 묻기)
+
+  static List<HelperMemo> _findMemos(String q) => [
+        for (final m in MemoService.search(q))
+          (id: m.id, title: m.previewTitle, body: m.previewContent, verses: m.versesLabel),
+      ];
+
+  Future<void> _openExtra(HelperExtra e) async {
+    switch (e.type) {
+      case 'commentary':
+        await showCommentaryPanel(context, bookKey: e.book, chapter: e.chapter, highlightVerse: e.verse);
+      case 'hymn':
+        await showHymnPanel(context, bookKey: e.book, chapter: e.chapter, highlightVerse: e.verse);
+      case 'story':
+        final stories = await KidsStory.loadAll();
+        if (!mounted) return;
+        await Navigator.push(
+            context, MaterialPageRoute(builder: (_) => KidsStoryPage(stories: stories, index: e.index)));
+      case 'memo':
+        final memo = MemoService.getById(e.id);
+        if (memo == null) return;
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => MemoDetailPage(existingMemo: memo)));
+    }
+  }
 
   @override
   void initState() {
@@ -48,8 +78,15 @@ class _HelperPageState extends State<HelperPage> {
     DictionaryCatalog.warmUp();
     SharedPreferences.getInstance().then((p) {
       _version = p.getString('last_version') ?? kDefaultVersion;
-      VerseSearch.load(_version); // 낱말을 본문에서 찾을 때 쓴다 — 적는 동안 미리 읽어 둔다
-      if (widget.initialQuestion.trim().isNotEmpty) _ask(widget.initialQuestion);
+      // 곁들이는 자료(찬송·어린이 이야기)는 작으니 먼저 읽어 둔다
+      HymnService().all();
+      KidsStory.loadAll();
+      if (widget.initialQuestion.trim().isNotEmpty) {
+        // 성경 전체 읽기(낱말 찾기용)는 첫 답이 나온 뒤에 — 먼저 시작하면 첫 답이 그 뒤에 줄을 선다
+        _ask(widget.initialQuestion).whenComplete(() => VerseSearch.load(_version));
+      } else {
+        VerseSearch.load(_version); // 적는 동안 미리 읽어 둔다
+      }
     });
   }
 
@@ -70,11 +107,16 @@ class _HelperPageState extends State<HelperPage> {
     SearchHistory.add(q);
     HelperAnswer a;
     try {
-      a = await HelperService(searchAll: DictionaryCatalog(context).searchAll, version: _version).answer(q);
+      a = await HelperService(
+        searchAll: DictionaryCatalog(context).searchAll,
+        version: _version,
+        memos: _findMemos,
+      ).answer(q, prev: _context);
     } catch (_) {
       a = const HelperAnswer(kind: 'none', text: '찾는 중에 문제가 생겼어요. 다시 물어봐 주세요.');
     }
     if (!mounted) return;
+    _context = a.context;
     setState(() => turn.answer = a);
     _show(turn);
   }
@@ -294,6 +336,69 @@ class _HelperPageState extends State<HelperPage> {
               ),
             ),
           ),
+        if (a.extrasNote != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(a.extrasNote!, style: TextStyle(fontSize: 14.5, color: sub)),
+          ),
+        for (final (n, e) in a.extras.indexed)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Material(
+              color: card,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: line),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: ValueKey('helper-extra-$index-$n'),
+                onTap: () => _openExtra(e),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1, right: 10),
+                        child: TIcon(
+                          switch (e.type) {
+                            'commentary' => TG.commentary,
+                            'hymn' => TG.hymn,
+                            'memo' => TG.memo,
+                            _ => TG.kids,
+                          },
+                          size: 21,
+                          color: sub,
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(e.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: gold)),
+                            const SizedBox(height: 3),
+                            Text(e.title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: ink)),
+                            if (e.body.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                e.body,
+                                style: TextStyle(fontSize: 14.5, height: 1.6, color: ink.withValues(alpha: 0.86)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(Icons.chevron_right_rounded, size: 20, color: sub),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (a.related.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('함께 볼 것', style: TextStyle(fontSize: 13.5, color: sub)),
@@ -359,7 +464,7 @@ class _HelperPageState extends State<HelperPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '낱말의 뜻, 사람과 곳, 책 소개, 지금 마음에 맞는 말씀을 물어보세요.',
+                        '낱말의 뜻, 사람과 곳, 책 소개, 지금 마음에 맞는 말씀을 물어보세요.\n구절을 본 뒤에는 ‘다음 절’, ‘주석 보여 줘’, ‘찬송 있어요?’처럼 이어서 물을 수 있어요.',
                         style: TextStyle(fontSize: 15, height: 1.6, color: sub),
                       ),
                       const SizedBox(height: 20),
