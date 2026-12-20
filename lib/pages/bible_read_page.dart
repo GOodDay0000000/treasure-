@@ -2758,7 +2758,8 @@ class _VerseActionBar extends StatelessWidget {
               child: Row(children: [
                 _BarIconBtn(
                   icon: TG.listen,
-                  label: '여기부터 듣기',
+                  label: '듣기',
+                  semanticLabel: '여기부터 듣기',
                   isDark: isDark,
                   onTap: onListen,
                 ),
@@ -2821,7 +2822,11 @@ class _BarIconBtn extends StatelessWidget {
     required this.onTap,
     this.disabled = false,
     this.on = false,
+    this.semanticLabel,
   });
+
+  /// 화면 글자가 짧을 때 읽어 줄 온전한 이름
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2830,6 +2835,7 @@ class _BarIconBtn extends StatelessWidget {
     return Expanded(
       child: Semantics(
         button: true,
+        label: semanticLabel,
         enabled: !disabled,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
