@@ -334,7 +334,9 @@ assets/
    - 다크/라이트 선택 버튼
 
 5. 온보딩 (첫 설치 이벤트)
-   스플래시 → 환영 → 언어선택 → 번역본선택 → 시작 (알림 단계는 실제 알림 구현 때 다시)
+   스플래시 → 환영 → 언어선택 → 번역본선택 → 읽기 편하게 → 시작 (알림 단계는 실제 알림 구현 때 다시)
+   - 읽기 편하게 (2026-12-20, onboarding_page.dart _ReadingStep): 고른 번역본의 시편 23:1–2를 종이 위에 미리 보며
+     화면 색 · 글씨 크기(17/20/23/26) · 글꼴(명조/고딕)을 고름 → 본문과 같은 키 'font_size'·'reading_font'. test/onboarding_test.dart
    SharedPreferences 'onboarding_done' 키로 재진입 방지
 
 6. (2026-12-16 없앰) 항해자 등급·경험치 — 사용자 요청. 다시 넣지 않는다. 읽은 장 기록(ExperienceService)만 남김

@@ -1,18 +1,26 @@
 // lib/pages/onboarding_page.dart
 //
-// 최초 실행 온보딩 3단계: 환영 → 언어 → 번역본
+// 최초 실행 온보딩 4단계: 환영 → 언어 → 번역본 → 읽기 편하게(화면 색·글씨 크기·글꼴, 2026-12-20)
+// 마지막 단계는 고른 번역본의 시편 23:1을 종이 위에 미리 보여 준다 — 본문 화면과 같은 설정 키('font_size', 'reading_font')에 저장.
 // (알림 단계는 실제 알림 기능이 생길 때 다시 넣는다)
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
 import '../main.dart';
 import 'book_select_page.dart';
 import 'main_navigation_page.dart';
 import '../models/verse_ref.dart';
+import 'sheets/paper_background.dart';
+import 'sheets/theme_toggle.dart';
 
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key});
+  /// 다 마쳤을 때 할 일 (없으면 앱 첫 화면으로 넘어간다)
+  final VoidCallback? onDone;
+  const OnboardingPage({super.key, this.onDone});
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -24,11 +32,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   AppLanguage _selectedLang = AppLanguage.ko;
   String _selectedVersion = kDefaultVersion;
+  double _fontSize = 20;
+  String _readingFont = 'serif';
+  static const _steps = 4;
 
   @override
   void initState() {
     super.initState();
     _selectedLang = AppLocale.current;
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() {
+        _fontSize = p.getDouble('font_size') ?? 20;
+        _readingFont = p.getString('reading_font') ?? 'serif';
+      });
+    });
   }
 
   @override
@@ -38,7 +56,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   void _next() {
-    if (_step < 2) {
+    if (_step < _steps - 1) {
       _pc.nextPage(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
@@ -52,7 +70,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_done', true);
     await prefs.setString('last_version', _selectedVersion);
+    await prefs.setDouble('font_size', _fontSize);
+    await prefs.setString('reading_font', _readingFont);
     if (!mounted) return;
+    if (widget.onDone != null) return widget.onDone!();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const MainNavigationPage()),
@@ -75,7 +96,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               padding: const EdgeInsets.only(top: 16, bottom: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(3, (i) {
+                children: List.generate(_steps, (i) {
                   final active = i == _step;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
@@ -111,6 +132,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     onSelect: (key) => setState(() => _selectedVersion = key),
                     isDark: isDark,
                   ),
+                  _ReadingStep(
+                    version: _selectedVersion,
+                    fontSize: _fontSize,
+                    font: _readingFont,
+                    onFontSize: (v) => setState(() => _fontSize = v),
+                    onFont: (v) => setState(() => _readingFont = v),
+                    isDark: isDark,
+                  ),
                 ],
               ),
             ),
@@ -136,6 +165,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   SizedBox(
                     height: 48,
                     child: FilledButton(
+                      key: const ValueKey('onboarding-next'),
                       onPressed: _next,
                       style: FilledButton.styleFrom(
                         backgroundColor: gold,
@@ -148,8 +178,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       child: Text(
                         _step == 0
                             ? '시작하기'
-                            : _step == 2
-                                ? '완료'
+                            : _step == _steps - 1
+                                ? '성경 펴기'
                                 : '다음',
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w700),
@@ -405,6 +435,166 @@ class _VersionStep extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── 4단계: 읽기 편하게 ───────────────────────────────────────
+class _ReadingStep extends StatefulWidget {
+  final String version;
+  final double fontSize;
+  final String font; // serif | sans
+  final ValueChanged<double> onFontSize;
+  final ValueChanged<String> onFont;
+  final bool isDark;
+  const _ReadingStep({
+    required this.version,
+    required this.fontSize,
+    required this.font,
+    required this.onFontSize,
+    required this.onFont,
+    required this.isDark,
+  });
+
+  @override
+  State<_ReadingStep> createState() => _ReadingStepState();
+}
+
+class _ReadingStepState extends State<_ReadingStep> {
+  static const _sizes = [(17.0, '작게'), (20.0, '보통'), (23.0, '크게'), (26.0, '아주 크게')];
+  String _loaded = '';
+  List<String> _verses = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_ReadingStep old) {
+    super.didUpdateWidget(old);
+    if (widget.version != _loaded) _load();
+  }
+
+  // 고른 번역본의 시편 23:1–2 (본문 그대로)
+  Future<void> _load() async {
+    final version = widget.version;
+    _loaded = version;
+    try {
+      final raw = await rootBundle.loadString('assets/bible/$version/psalms/23.json');
+      final list = [for (final v in (jsonDecode(raw) as List).take(2)) v.toString().trim()];
+      if (mounted && _loaded == version) setState(() => _verses = list);
+    } catch (_) {
+      if (mounted && _loaded == version) setState(() => _verses = const []);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    const gold = Color(0xFFC9A84C);
+    final textColor = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? Colors.white60 : Colors.black54;
+    final line = isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA);
+    final family = widget.font == 'serif' ? 'NanumMyeongjo' : null;
+    final bookName = BibleBookNames.get('psalms', AppLocale.current);
+
+    Widget choice(String label, bool sel, VoidCallback onTap, {Key? key, TextStyle? style}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: InkWell(
+              key: key,
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: sel ? gold.withValues(alpha: 0.15) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: sel ? gold : line, width: sel ? 2 : 1),
+                ),
+                child: FittedBox(
+                  child: Text(label,
+                      style: (style ?? const TextStyle(fontSize: 14.5))
+                          .copyWith(fontWeight: sel ? FontWeight.w700 : FontWeight.w500, color: textColor)),
+                ),
+              ),
+            ),
+          ),
+        );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      children: [
+        Text('읽기 편하게 맞춰 보세요',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: textColor)),
+        const SizedBox(height: 6),
+        Text('본문의 보기 설정에서 언제든 바꿀 수 있어요', style: TextStyle(fontSize: 13, color: sub)),
+        const SizedBox(height: 16),
+        // 미리 보기: 종이 한 쪽
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: DecoratedBox(
+            decoration: BoxDecoration(border: Border.all(color: line), borderRadius: BorderRadius.circular(14)),
+            child: PaperBackground(
+              isDark: isDark,
+              child: Padding(
+                key: const ValueKey('onboarding-preview'),
+                padding: const EdgeInsets.fromLTRB(22, 18, 26, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$bookName 23',
+                        style: TextStyle(fontFamily: 'NanumMyeongjo', fontSize: 13, color: sub)),
+                    const SizedBox(height: 8),
+                    Text.rich(
+                      TextSpan(children: [
+                        for (final (i, v) in _verses.indexed) ...[
+                          if (i > 0)
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                // 위첨자처럼 조금 올려 둔다
+                                padding: EdgeInsets.only(left: 4, right: 2, bottom: widget.fontSize * 0.5),
+                                child: Text('${i + 1}',
+                                    style: TextStyle(fontSize: widget.fontSize * 0.55, color: sub)),
+                              ),
+                            ),
+                          TextSpan(text: v),
+                        ],
+                      ]),
+                      style: TextStyle(
+                          fontFamily: family, fontSize: widget.fontSize, height: 1.75, color: textColor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        DefaultTextStyle.merge(style: TextStyle(color: textColor), child: const ThemeModeRow()),
+        const SizedBox(height: 14),
+        Text('글씨 크기', style: TextStyle(fontSize: 16, color: textColor)),
+        const SizedBox(height: 8),
+        Row(children: [
+          for (final (size, label) in _sizes)
+            choice(label, widget.fontSize == size, () => widget.onFontSize(size),
+                key: ValueKey('onboarding-size-${size.toInt()}')),
+        ]),
+        const SizedBox(height: 14),
+        Text('글꼴', style: TextStyle(fontSize: 16, color: textColor)),
+        const SizedBox(height: 8),
+        Row(children: [
+          choice('명조 (책처럼)', widget.font == 'serif', () => widget.onFont('serif'),
+              key: const ValueKey('onboarding-font-serif'),
+              style: const TextStyle(fontFamily: 'NanumMyeongjo', fontSize: 15)),
+          choice('고딕 (또렷하게)', widget.font == 'sans', () => widget.onFont('sans'),
+              key: const ValueKey('onboarding-font-sans')),
+        ]),
+      ],
     );
   }
 }
