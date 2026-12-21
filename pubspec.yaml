@@ -333,6 +333,8 @@ flutter:
     - assets/data/paragraphs.json
     - assets/data/kids_bible.json
     - assets/data/hymns.json
+    - assets/data/map_places.json
+    - assets/data/map_land.json
     - assets/data/hymn_videos.json
     - assets/data/ccm_feed.json
     - assets/data/illustrations.json

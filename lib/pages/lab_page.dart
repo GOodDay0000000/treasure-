@@ -4,6 +4,7 @@
 // 물음 칸은 보물 도우미(helper_page.dart)를 연다. 홈·본문의 돋보기는 통합 검색(search_page.dart) 그대로.
 
 import 'package:flutter/material.dart';
+import 'bible_map_page.dart';
 import 'book_info_page.dart';
 import 'dictionary_catalog.dart';
 import 'dictionary_page.dart';
@@ -136,6 +137,7 @@ class _LabPageState extends State<LabPage> {
       ('배경백과', 150, kOtLeather, cat.openAllBackground),
       ('연대기', 136, kNtLeather, cat.openAllTimeline),
       ('통계', 142, navy, () => cat.openAllStats()),
+      ('성경지도', 150, brown, () => push(const BibleMapPage())),
     ];
     return Column(children: [
       Padding(

@@ -30,15 +30,25 @@ class ThemeModeRow extends StatelessWidget {
       const Expanded(child: Text('화면 색', style: TextStyle(fontSize: 16))),
       SegmentedButton<bool>(
         showSelectedIcon: false,
-        segments: const [
+        // 어두운 화면에서 고른 쪽이 금색 바탕에 금색 글자로 보이던 것 — 글자를 짙은 남색으로
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: Theme.of(context).colorScheme.primary,
+          selectedForegroundColor:
+              isDark ? const Color(0xFF0D1B2A) : Colors.white,
+        ),
+        segments: [
           ButtonSegment(
               value: false,
-              icon: TIcon(TG.sun, size: 20),
-              label: Text('밝게')),
+              icon: TIcon(TG.sun, size: 20,
+                  color: isDark ? null : Colors.white,
+                  accent: isDark ? null : Colors.white),
+              label: const Text('밝게')),
           ButtonSegment(
               value: true,
-              icon: TIcon(TG.moon, size: 20),
-              label: Text('어둡게')),
+              icon: TIcon(TG.moon, size: 20,
+                  color: isDark ? const Color(0xFF0D1B2A) : null,
+                  accent: isDark ? const Color(0xFF0D1B2A) : null),
+              label: const Text('어둡게')),
         ],
         selected: {isDark},
         onSelectionChanged: (v) {
