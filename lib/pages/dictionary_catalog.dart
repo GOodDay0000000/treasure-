@@ -3,6 +3,9 @@
 // 사전 자료 한곳: 66권 · 성경 사전 · 주제 · 배경 백과 · 원어 · 연대기 · 통계.
 // 통합 검색(search_page.dart)과 사전 탭 책장(lab_page.dart)이 함께 쓴다.
 
+import 'sheets/treasure_icons.dart';
+import '../services/map_service.dart';
+import 'bible_map_page.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -847,6 +850,36 @@ class _ArticleSheet extends StatelessWidget {
             const SizedBox(height: 18),
             Text(article.summary,
                 style: TextStyle(fontSize: 16, color: text, height: 1.75)),
+            if (article.category == 'place')
+              // 성경 지도에 같은 곳이 있으면 (한글 이름과 영어 이름이 모두 맞을 때만) 지도로
+              FutureBuilder<MapData>(
+                future: MapData.load(),
+                builder: (context, snap) {
+                  Set<String> words(String x) => x
+                      .toLowerCase()
+                      .split(RegExp(r'[^a-z]+'))
+                      .where((w) => w.length > 2 && !const {'mount', 'sea', 'the'}.contains(w))
+                      .toSet();
+                  final t = words(article.term);
+                  final p = snap.data?.places.where((p) =>
+                      p.name.replaceAll(' ', '') == article.title.replaceAll(' ', '') &&
+                      words(p.en).intersection(t).isNotEmpty).firstOrNull;
+                  if (p == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('article-map'),
+                        onPressed: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => BibleMapPage(focus: p.name))),
+                        icon: TIcon(TG.compass, size: 20, color: primary),
+                        label: Text(p.guess ? '지도에서 보기 (추정 위치)' : '지도에서 보기'),
+                      ),
+                    ),
+                  );
+                },
+              ),
             if (article.family.isNotEmpty) ...[
               const SizedBox(height: 18),
               Container(

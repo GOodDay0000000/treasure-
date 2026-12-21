@@ -227,6 +227,25 @@ void main() {
     expect(a.kind, 'none');
   });
 
+  test('a place question points to the map, and only for a real place name', () async {
+    var a = await helper.answer('베들레헴이 어디예요?');
+    expect(a.kind, 'place');
+    expect(a.extras.single.type, 'map');
+    expect(a.extras.single.title, '베들레헴');
+    expect(a.verses, isNotEmpty);
+    expect(a.verses.first.text, contains('베들레헴'));
+    a = await helper.answer('시내 산은 어디에 있어요');
+    expect(a.kind, 'place');
+    expect(a.text, contains('추정 위치')); // 견해가 갈리는 곳은 그렇게 말한다
+    a = await helper.answer('가이사랴 빌립보 지도');
+    expect(a.extras.single.title, '가이사랴 빌립보');
+    // 곳 이름이 아니면 지도로 답하지 않는다 ('단어'의 '단', 지도에 없는 곳)
+    a = await helper.answer('이 단어는 어디서 왔어요');
+    expect(a.kind, isNot('place'));
+    a = await helper.answer('엠마오가 어디예요?');
+    expect(a.kind, isNot('place'));
+  });
+
   for (final dark in [false, true]) {
     testWidgets('chat screen answers with the real dictionary (${dark ? 'dark' : 'light'})', (tester) async {
       SharedPreferences.setMockInitialValues({});

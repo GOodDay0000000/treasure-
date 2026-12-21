@@ -3,6 +3,7 @@
 // 보물 도우미 대화 화면 (2026-12-18). 찾기 탭의 검색창이 여기를 연다.
 // 답은 services/helper_service.dart가 앱에 든 자료에서만 찾아 짓는다 — 화면 아래에 늘 그 사실을 적어 둔다.
 
+import 'bible_map_page.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,6 +66,8 @@ class _HelperPageState extends State<HelperPage> {
         if (!mounted) return;
         await Navigator.push(
             context, MaterialPageRoute(builder: (_) => KidsStoryPage(stories: stories, index: e.index)));
+      case 'map':
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => BibleMapPage(focus: e.title)));
       case 'memo':
         final memo = MemoService.getById(e.id);
         if (memo == null) return;
@@ -366,6 +369,7 @@ class _HelperPageState extends State<HelperPage> {
                             'commentary' => TG.commentary,
                             'hymn' => TG.hymn,
                             'memo' => TG.memo,
+                            'map' => TG.compass,
                             _ => TG.kids,
                           },
                           size: 21,

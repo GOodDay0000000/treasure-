@@ -20,6 +20,7 @@ import '../pages/kids_bible_page.dart' show KidsStory;
 import 'book_info_service.dart';
 import 'commentary_service.dart';
 import 'hymn_service.dart';
+import 'map_service.dart';
 import 'verse_search_service.dart';
 
 class HelperVerse {
@@ -33,7 +34,7 @@ class HelperVerse {
 
 /// 답에 곁들이는 다른 자료 한 칸 (주석·찬송·어린이 이야기·내 메모). 누르면 화면이 그 자료를 연다.
 class HelperExtra {
-  final String type; // commentary | hymn | story | memo
+  final String type; // commentary | hymn | story | memo | map (title = 지도의 곳 이름)
   final String label, title, body;
   final String book; // commentary · hymn
   final int chapter, verse;
@@ -209,6 +210,50 @@ class HelperService {
           .loadString('assets/bible/$version/$book/$ch.json')
           .then((raw) => [for (final v in jsonDecode(raw) as List) v.toString()])
           .catchError((_) => const <String>[]);
+
+  /// 물음 속의 곳 이름 — 띄어 쓴 낱말 첫머리가 곳 이름이고 뒤가 짧은 토씨일 때만 ('단어'의 '단'을 잡지 않게)
+  static MapPlace? placeIn(String q, List<MapPlace> places) {
+    final words = q.replaceAll(RegExp(r'[?!.,~]'), ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final sorted = [...places]..sort((a, b) => b.name.length - a.name.length);
+    const tails = ['', '은', '는', '이', '가', '의', '에', '도', '은요', '는요', '이요', '요', '에서', '이란', '란', '이라는', '라는'];
+    for (final p in sorted) {
+      final parts = p.name.split(' ');
+      for (var i = 0; i + parts.length <= words.length; i++) {
+        final joined = words.sublist(i, i + parts.length).join(' ');
+        if (joined.startsWith(p.name) && tails.contains(joined.substring(p.name.length))) return p;
+      }
+    }
+    return null;
+  }
+
+  Future<HelperAnswer?> _placeAnswer(String q) async {
+    List<MapPlace> places;
+    try {
+      places = (await MapData.load()).places;
+    } catch (_) {
+      return null;
+    }
+    final p = placeIn(q, places);
+    if (p == null) return null;
+    final verses = <HelperVerse>[];
+    for (final r in p.refs.take(2)) {
+      final x = r.split(':');
+      final v = await _verse(x[0], int.parse(x[1]), int.parse(x[2]), int.parse(x[2]));
+      if (v != null) verses.add(v);
+    }
+    return HelperAnswer(
+      kind: 'place',
+      text: '‘${p.name}’${_eunNeun(p.name)} 성경 지도에 있어요. 아래 ‘지도에서 보기’를 누르면 그 자리가 보여요.'
+          '${p.guess ? '\n다만 정확한 자리는 학자들 사이에 견해가 갈려서, 가장 많이 꼽히는 곳을 ‘추정 위치’로 찍어 두었어요.' : ''}',
+      source: '성경 지도 · 자리 OpenBible.info (CC BY 4.0)',
+      verses: verses,
+      versesNote: '‘${p.name}’${_iGa(p.name)} 나오는 말씀 (성경에 ${p.count}절)',
+      extras: [
+        HelperExtra(type: 'map', label: '성경 지도', title: p.name, body: '지도에서 보기 · ${p.kindLabel}${p.guess ? ' · 추정 위치' : ''}'),
+      ],
+      searchQuery: p.name,
+    );
+  }
 
   Future<HelperVerse?> _verse(String book, int ch, int v1, int v2) async {
     final vs = await _chapter(book, ch);
@@ -585,6 +630,12 @@ class HelperService {
       );
     }
 
+    // ── 곳 ('베들레헴이 어디예요?', '에베소 지도') — 성경 지도에 있는 곳만 ──
+    if (RegExp(r'어디|어느 ?쪽|위치|지도').hasMatch(q)) {
+      final a = await _placeAnswer(q);
+      if (a != null) return a;
+    }
+
     final hasDefCue = _defCue.hasMatch(q);
 
     // ── 책 ('로마서는 어떤 책', '시편은 몇 장', '창세기 누가 썼어') ──
@@ -734,4 +785,5 @@ class HelperService {
 
   static String _iGa(String s) => _hasBatchim(s) ? '이' : '가';
   static String _eulReul(String s) => _hasBatchim(s) ? '을' : '를';
+  static String _eunNeun(String s) => _hasBatchim(s) ? '은' : '는';
 }
