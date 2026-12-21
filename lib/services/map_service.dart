@@ -1,5 +1,5 @@
 // 성경 지도 자료 — 곳(OpenBible.info, CC BY 4.0)과 땅 모양(Natural Earth, 공개 도메인).
-// 두 파일 모두 tools/map/build_map.py가 만든다. 직접 고치지 말 것.
+// 두 파일 모두 tools/map/build_map.py가 만든다. 길(map_routes.json)은 build_routes.py. 직접 고치지 말 것.
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -45,10 +45,24 @@ class MapPlace {
   Offset get scene => MapData.project(lon, lat);
 }
 
+/// 길 — 본문에 나오는 순서대로 이은 곳들 (tools/map/build_routes.py)
+class MapRoute {
+  final String id, name, range; // range = '행 13:1–14:28'
+  final List<MapStop> stops;
+  const MapRoute(this.id, this.name, this.range, this.stops);
+}
+
+class MapStop {
+  final MapPlace place;
+  final String ref; // 그 곳 이름이 나오는 절 'acts:13:4'
+  const MapStop(this.place, this.ref);
+}
+
 class MapData {
   final List<MapPlace> places;
   final Path land, lakes, rivers;
-  const MapData(this.places, this.land, this.lakes, this.rivers);
+  final List<MapRoute> routes;
+  const MapData(this.places, this.land, this.lakes, this.rivers, [this.routes = const []]);
 
   // 지도 범위 (build_map.py와 같아야 한다)
   static const west = 8.0, east = 52.0, south = 6.0, north = 54.0;
@@ -86,11 +100,25 @@ class MapData {
       return path;
     }
 
+    final places = [
+      for (final e in p['places'] as List) MapPlace.fromJson(e as Map<String, dynamic>)
+    ];
+    final byName = {for (final e in places) e.name: e};
+    final r = jsonDecode(await rootBundle.loadString('assets/data/map_routes.json'))
+        as Map<String, dynamic>;
+    final routes = [
+      for (final e in r['routes'] as List)
+        MapRoute(e['id'] as String, e['name'] as String, e['range'] as String, [
+          for (final s in e['stops'] as List)
+            if (byName[s['place']] != null) MapStop(byName[s['place']]!, s['ref'] as String),
+        ]),
+    ];
     return MapData(
-      [for (final e in p['places'] as List) MapPlace.fromJson(e as Map<String, dynamic>)],
+      places,
       build(g['land'] as List, true),
       build(g['lakes'] as List, true),
       build(g['rivers'] as List, false),
+      routes,
     );
   }
 }

@@ -22,7 +22,6 @@ const _views = <(String, double, double, double, double)>[
   ('이스라엘 땅', 34.0, 36.6, 30.9, 33.5),
   ('성경의 세계', 9.0, 49.0, 25.0, 45.0),
   ('애굽과 광야', 29.5, 36.0, 27.5, 32.0),
-  ('바울의 길', 19.5, 37.5, 33.5, 42.0),
 ];
 
 class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderStateMixin {
@@ -34,6 +33,7 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
   Size _viewport = Size.zero;
   String _view = _views.first.$1;
   MapPlace? _selected;
+  MapRoute? _route; // 지금 그려 둔 길
   bool _placed = false;
 
   @override
@@ -115,8 +115,9 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
     final s = _scale;
     MapPlace? best;
     var bestD = 26.0; // 화면에서 26픽셀 안
+    final onRoute = _stopsOf(_route);
     for (final p in d.places) {
-      if (!_shown(p, s)) continue;
+      if (!_shown(p, s) && !onRoute.contains(p)) continue;
       final dist = (p.scene - scene).distance * s;
       if (dist < bestD) {
         bestD = dist;
@@ -140,10 +141,52 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
     _open(p);
   }
 
+  /// 길 고르기 — 고르면 그 길을 그리고 길이 다 보이게 옮긴다
+  Future<void> _pickRoute() async {
+    final d = _data;
+    if (d == null) return;
+    final r = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RouteList(routes: d.routes, current: _route),
+    );
+    if (r == null || !mounted) return;
+    if (r is! MapRoute) {
+      setState(() => _route = null); // 길 지우기
+      return;
+    }
+    var box = Rect.fromPoints(r.stops.first.place.scene, r.stops.first.place.scene);
+    for (final s in r.stops) {
+      box = box.expandToInclude(Rect.fromCircle(center: s.place.scene, radius: 1));
+    }
+    setState(() {
+      _route = r;
+      _view = '';
+    });
+    _go(_fit(box.inflate(math.max(box.width, box.height) * 0.2 + 4))); // 가장자리 이름이 잘리지 않게 넉넉히
+  }
+
+  /// 들른 곳을 차례로 — 곳을 고르면 그 곳으로
+  Future<void> _showStops() async {
+    final r = _route;
+    if (r == null) return;
+    final p = await showModalBottomSheet<MapPlace>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RouteSheet(route: r),
+    );
+    if (p == null || !mounted) return;
+    _focus(p);
+    _open(p);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = StudyColors.of(context);
     final d = _data;
+    final route = _route;
     return StudyScaffold(
       title: '성경 지도',
       child: Column(children: [
@@ -156,6 +199,11 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: StudyTag('곳 찾기', key: const ValueKey('map-list'), onTap: _list),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: StudyTag('바울의 길',
+                    key: const ValueKey('map-routes'), selected: route != null, onTap: _pickRoute),
               ),
               for (final v in _views)
                 Padding(
@@ -191,7 +239,8 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
                     }
                   }
                   final palette = _Palette(c);
-                  return ClipRect(
+                  return Stack(children: [
+                    Positioned.fill(child: ClipRect(
                     child: ColoredBox(
                       color: palette.sea,
                       child: InteractiveViewer(
@@ -209,12 +258,22 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
                           onTapUp: (e) => _tap(e.localPosition),
                           child: CustomPaint(
                             size: Size(MapData.sceneWidth, MapData.sceneHeight),
-                            painter: _MapPainter(d, _ctrl, palette, _selected),
+                            painter: _MapPainter(d, _ctrl, palette, _selected, route),
                           ),
                         ),
                       ),
                     ),
-                  );
+                    )),
+                    if (route != null)
+                      Positioned(
+                        left: 12, right: 12, top: 10,
+                        child: _RouteBar(
+                          route: route,
+                          onStops: _showStops,
+                          onClose: () => setState(() => _route = null),
+                        ),
+                      ),
+                  ]);
                 }),
         ),
         Container(
@@ -222,7 +281,7 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line, width: 0.8))),
           child: Text(
-            '곳을 누르면 말씀이 보여요 · 빈 동그라미는 추정 위치\n'
+            '${route != null ? '점선은 사도행전에 나오는 순서 · 실제 길 모양은 아니에요' : '곳을 누르면 말씀이 보여요 · 빈 동그라미는 추정 위치'}\n'
             '자리 OpenBible.info (CC BY 4.0) · 땅 모양 Natural Earth',
             textAlign: TextAlign.center,
             style: c.small.copyWith(fontSize: 12),
@@ -240,6 +299,8 @@ double _scaleOf(Matrix4 m) => m.storage[0];
 bool _shown(MapPlace p, double scale) =>
     p.tier == 1 || (p.tier == 2 && scale >= 0.8) || scale >= 4.2;
 
+Set<MapPlace> _stopsOf(MapRoute? r) => {if (r != null) for (final s in r.stops) s.place};
+
 class _Palette {
   final StudyColors c;
   const _Palette(this.c);
@@ -248,6 +309,7 @@ class _Palette {
   Color get coast => c.isDark ? const Color(0xFF4A6078) : const Color(0xFFB4A88F);
   Color get water => c.isDark ? const Color(0xFF2F5A77) : const Color(0xFF9DBFD1);
   Color get waterInk => c.isDark ? const Color(0xFF8FB8D2) : const Color(0xFF3F6E88);
+  Color get route => c.isDark ? const Color(0xFFE5937A) : const Color(0xFFA5402F);
 }
 
 class _MapPainter extends CustomPainter {
@@ -255,7 +317,8 @@ class _MapPainter extends CustomPainter {
   final TransformationController ctrl;
   final _Palette pal;
   final MapPlace? selected;
-  _MapPainter(this.data, this.ctrl, this.pal, this.selected) : super(repaint: ctrl);
+  final MapRoute? route;
+  _MapPainter(this.data, this.ctrl, this.pal, this.selected, this.route) : super(repaint: ctrl);
 
   static final _labels = <String, TextPainter>{};
 
@@ -309,9 +372,14 @@ class _MapPainter extends CustomPainter {
           ..strokeWidth = 1.0 / s
           ..color = pal.water);
 
-    // 이름표 — 중요한 곳부터 놓고, 겹치면 이름은 빼고 점만 남긴다
-    final list = [for (final p in data.places) if (_shown(p, s)) p]
-      ..sort((a, b) => a.tier != b.tier
+    final onRoute = _stopsOf(route);
+    if (route != null) _paintRoute(canvas, route!, s);
+
+    // 이름표 — 중요한 곳부터 놓고, 겹치면 이름은 빼고 점만 남긴다 (길 위의 곳은 늘, 맨 먼저)
+    final list = [for (final p in data.places) if (_shown(p, s) || onRoute.contains(p)) p]
+      ..sort((a, b) => onRoute.contains(a) != onRoute.contains(b)
+          ? (onRoute.contains(a) ? -1 : 1)
+          : a.tier != b.tier
           ? a.tier - b.tier
           : (a.kind == 'water') != (b.kind == 'water')
               ? (a.kind == 'water' ? -1 : 1) // 물 이름은 물 위에 먼저
@@ -368,8 +436,44 @@ class _MapPainter extends CustomPainter {
     }
   }
 
+  /// 길 — 들른 곳을 차례로 이은 점선과, 가는 쪽을 알리는 작은 화살
+  void _paintRoute(Canvas canvas, MapRoute r, double s) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0 / s
+      ..strokeCap = StrokeCap.round
+      ..color = pal.route;
+    final fill = Paint()..color = pal.route;
+    final dash = 6.0 / s, gap = 5.0 / s;
+    final drawn = <String>{};
+    for (var i = 0; i + 1 < r.stops.length; i++) {
+      final a = r.stops[i].place, b = r.stops[i + 1].place;
+      // 갔던 길을 되짚어 올 때는 다시 그리지 않는다 (차례는 '들른 곳'에서)
+      if (!drawn.add(a.name.compareTo(b.name) < 0 ? '${a.name}>${b.name}' : '${b.name}>${a.name}')) {
+        continue;
+      }
+      final from = a.scene, d = b.scene - from;
+      final len = d.distance;
+      if (len == 0) continue;
+      final u = d / len;
+      for (var t = 0.0; t < len; t += dash + gap) {
+        canvas.drawLine(from + u * t, from + u * math.min(len, t + dash), line);
+      }
+      if (len * s < 34) continue; // 너무 짧으면 화살은 뺀다
+      final m = from + u * (len / 2), n = Offset(-u.dy, u.dx), h = 5.5 / s;
+      canvas.drawPath(
+          Path()
+            ..moveTo(m.dx + u.dx * h, m.dy + u.dy * h)
+            ..lineTo(m.dx - u.dx * h + n.dx * h * 0.8, m.dy - u.dy * h + n.dy * h * 0.8)
+            ..lineTo(m.dx - u.dx * h - n.dx * h * 0.8, m.dy - u.dy * h - n.dy * h * 0.8)
+            ..close(),
+          fill);
+    }
+  }
+
   @override
   bool shouldRepaint(_MapPainter old) =>
+      old.route != route ||
       old.selected != selected || old.pal.c.isDark != pal.c.isDark || old.data != data;
 }
 
@@ -423,7 +527,9 @@ class _PlaceSheet extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 14),
-            Container(width: 28, height: 2, color: c.gold),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(width: 28, height: 2, color: c.gold)),
             const SizedBox(height: 4),
             for (final r in p.refs) VerseQuote(r),
             const SizedBox(height: 16),
@@ -516,6 +622,176 @@ class _PlaceListState extends State<_PlaceList> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// 지도 위에 뜨는 길 이름 줄
+class _RouteBar extends StatelessWidget {
+  final MapRoute route;
+  final VoidCallback onStops, onClose;
+  const _RouteBar({required this.route, required this.onStops, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudyColors.of(context);
+    return Material(
+      key: const ValueKey('map-route-bar'),
+      color: c.paper,
+      elevation: 3,
+      shadowColor: Colors.black38,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(route.name, style: c.serif(15.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(route.range, style: c.small.copyWith(fontSize: 12)),
+            ]),
+          ),
+          StudyTag('들른 곳', key: const ValueKey('map-route-stops'), onTap: onStops),
+          IconButton(
+            key: const ValueKey('map-route-close'),
+            tooltip: '길 지우기',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close_rounded, size: 20, color: c.sub),
+            onPressed: onClose,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+Widget _sheetBox(StudyColors c, ScrollController scroll, List<Widget> children, {Key? key}) =>
+    Container(
+      key: key,
+      decoration: BoxDecoration(
+        color: c.paper,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+        children: [
+          Center(
+            child: Container(
+              width: 40, height: 4,
+              decoration: BoxDecoration(
+                  color: c.sub.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          const SizedBox(height: 18),
+          ...children,
+        ],
+      ),
+    );
+
+/// 길 고르기
+class _RouteList extends StatelessWidget {
+  final List<MapRoute> routes;
+  final MapRoute? current;
+  const _RouteList({required this.routes, this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudyColors.of(context);
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.3,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (_, scroll) => _sheetBox(c, scroll, [
+        Text('바울의 길', style: c.serif(22)),
+        const SizedBox(height: 6),
+        Text(
+          '사도행전에 이름이 나오는 순서대로 곳을 이었어요. 지도에 있는 곳만 이었고, '
+          '선은 실제로 다닌 길의 모양이 아니에요.',
+          style: c.small,
+        ),
+        const SizedBox(height: 8),
+        for (final r in routes)
+          InkWell(
+            key: ValueKey('map-route-${r.id}'),
+            onTap: () => Navigator.pop(context, r),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration:
+                  BoxDecoration(border: Border(bottom: BorderSide(color: c.line, width: 0.7))),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(r.name, style: c.serif(17)),
+                    const SizedBox(height: 3),
+                    Text('${r.range} · 들른 곳 ${r.stops.length}', style: c.small),
+                  ]),
+                ),
+                Icon(identical(r, current) ? Icons.check_rounded : Icons.chevron_right_rounded,
+                    size: 20, color: identical(r, current) ? c.gold : c.sub),
+              ]),
+            ),
+          ),
+        if (current != null) ...[
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StudyTag('길 지우기',
+                key: const ValueKey('map-route-clear'), onTap: () => Navigator.pop(context, false)),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// 길 하나 — 들른 곳을 차례로, 곳마다 그 이름이 나오는 절 (본문 그대로)
+class _RouteSheet extends StatelessWidget {
+  final MapRoute route;
+  const _RouteSheet({required this.route});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = StudyColors.of(context);
+    return DraggableScrollableSheet(
+      initialChildSize: 0.7,
+      minChildSize: 0.3,
+      maxChildSize: 0.94,
+      expand: false,
+      builder: (_, scroll) => _sheetBox(c, scroll, key: const ValueKey('map-route-sheet'), [
+        Text(route.name, style: c.serif(22)),
+        const SizedBox(height: 4),
+        Text('${route.range} · 본문에 나오는 순서', style: c.small),
+        const SizedBox(height: 14),
+        Align(
+              alignment: Alignment.centerLeft,
+              child: Container(width: 28, height: 2, color: c.gold)),
+        for (final (i, s) in route.stops.indexed)
+          Column(
+            key: ValueKey('map-stop-$i'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InkWell(
+                onTap: () => Navigator.pop(context, s.place),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Row(children: [
+                    SizedBox(
+                      width: 26,
+                      child: Text('${i + 1}',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w800, color: c.gold)),
+                    ),
+                    Expanded(child: Text(s.place.name, style: c.serif(17))),
+                    Text('지도에서', style: c.small.copyWith(fontSize: 12)),
+                  ]),
+                ),
+              ),
+              Padding(padding: const EdgeInsets.only(left: 26), child: VerseQuote(s.ref)),
+            ],
+          ),
+      ]),
     );
   }
 }
