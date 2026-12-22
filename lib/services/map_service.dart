@@ -122,3 +122,22 @@ class MapData {
     );
   }
 }
+
+/// 장마다 나오는 곳 (assets/data/map_chapters.json, build_map.py) — 땅 모양을 읽지 않아 가볍다.
+/// 자료(OpenBible.info)가 그 절이라 하고 본문에도 그 이름이 있는 절만 들어 있다.
+class MapChapters {
+  static Future<Map<String, List<(String, int)>>>? _cache;
+
+  static Future<Map<String, List<(String, int)>>> _load() async {
+    final j = jsonDecode(await rootBundle.loadString('assets/data/map_chapters.json'))
+        as Map<String, dynamic>;
+    return {
+      for (final e in (j['chapters'] as Map<String, dynamic>).entries)
+        e.key: [for (final p in e.value as List) (p[0] as String, p[1] as int)],
+    };
+  }
+
+  /// 이 장에 나오는 곳 이름과 그 장에서 처음 나오는 절, 절 차례로
+  static Future<List<(String, int)>> of(String bookKey, int chapter) async =>
+      (await (_cache ??= _load()))['$bookKey:$chapter'] ?? const [];
+}

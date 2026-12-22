@@ -335,6 +335,7 @@ flutter:
     - assets/data/hymns.json
     - assets/data/map_places.json
     - assets/data/map_routes.json
+    - assets/data/map_chapters.json
     - assets/data/map_land.json
     - assets/data/hymn_videos.json
     - assets/data/ccm_feed.json

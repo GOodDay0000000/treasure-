@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BIBLE = ROOT / 'assets' / 'bible' / 'korv'
 OUT_PLACES = ROOT / 'assets' / 'data' / 'map_places.json'
 OUT_LAND = ROOT / 'assets' / 'data' / 'map_land.json'
+OUT_CHAPTERS = ROOT / 'assets' / 'data' / 'map_chapters.json'
 
 OSIS = dict(zip(
     'Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps Prov '
@@ -248,6 +249,7 @@ def verse_text(osis):
 def build_places(folder):
     anc = load_ancient(folder)
     out, problems = [], []
+    chapters = {}  # 'book:ch' → {곳 이름: 그 장에서 처음 나오는 절}
     for group, region in ((PLACES, False), (REGIONS, True)):
         for ko, fid, tier, find in group:
             o = anc.get(fid)
@@ -291,7 +293,14 @@ def build_places(folder):
             if score < 700:
                 e['guess'] = True
             out.append(e)
-    return out, problems
+            # 장마다 나오는 곳 — 자료가 그 절이라 하고, 본문에도 그 이름이 있는 절만
+            for x in hits:
+                b, c, v = x.split('.')
+                seen = chapters.setdefault(f'{OSIS[b]}:{c}', {})
+                seen[ko] = min(seen.get(ko, 999), int(v))
+    by_chapter = {k: sorted(([n, v] for n, v in d.items()), key=lambda t: t[1])
+                  for k, d in sorted(chapters.items())}
+    return out, problems, by_chapter
 
 
 # ── 땅 모양 ────────────────────────────────────────────────
@@ -417,13 +426,18 @@ def build_land(folder):
 
 def main():
     folder = Path(sys.argv[1])
-    places, problems = build_places(folder)
+    places, problems, by_chapter = build_places(folder)
     for p in problems:
         print('  !', p)
     OUT_PLACES.write_text(json.dumps({
         'source': 'OpenBible.info Bible Geocoding Data · CC BY 4.0 · 이름은 개역한글 표기',
         'places': places,
     }, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    OUT_CHAPTERS.write_text(json.dumps({
+        'source': 'OpenBible.info Bible Geocoding Data · CC BY 4.0',
+        'chapters': by_chapter,
+    }, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    print(f'곳이 나오는 장 {len(by_chapter)} · {OUT_CHAPTERS.stat().st_size // 1024}KB')
     land = build_land(folder)
     land['source'] = 'Natural Earth · 공개 도메인'
     OUT_LAND.write_text(json.dumps(land, separators=(',', ':')), encoding='utf-8')

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bible_app/pages/bible_map_page.dart';
+import 'package:bible_app/pages/sheets/reading_chrome.dart';
 import 'package:bible_app/services/map_service.dart';
 
 void main() {
@@ -172,6 +173,74 @@ void main() {
     await t.tap(find.byKey(const ValueKey('map-route-close')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('map-route-bar')), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+  test('places listed for a chapter are on the map and the verse is in that chapter', () {
+    final places = {
+      for (final e in (jsonDecode(File('assets/data/map_places.json').readAsStringSync()) as Map)['places'] as List)
+        (e as Map)['name'] as String
+    };
+    final chapters =
+        (jsonDecode(File('assets/data/map_chapters.json').readAsStringSync()) as Map)['chapters'] as Map;
+    expect(chapters.length, greaterThan(500));
+    chapters.forEach((key, list) {
+      final x = (key as String).split(':');
+      final f = File('assets/bible/korv/${x[0]}/${x[1]}.json');
+      expect(f.existsSync(), isTrue, reason: key);
+      final verses = jsonDecode(f.readAsStringSync()) as List;
+      var last = 0;
+      for (final e in list as List) {
+        expect(places, contains(e[0]), reason: '$key ${e[0]}');
+        expect(e[1], inInclusiveRange(1, verses.length), reason: '$key ${e[0]}');
+        expect(e[1], greaterThanOrEqualTo(last), reason: '$key 절 차례');
+        last = e[1] as int;
+      }
+    });
+    // 룻 1:1 '베들레헴', '모압' — 본문에 그 이름이 있다
+    final ruth = jsonDecode(File('assets/bible/korv/ruth/1.json').readAsStringSync()) as List;
+    for (final e in chapters['ruth:1'] as List) {
+      expect(ruth[(e[1] as int) - 1] as String, contains(e[0]));
+    }
+    expect(chapters.containsKey('psalms:23'), isFalse);
+  });
+
+  testWidgets('chapter end lists the places in this chapter and opens the map', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    rootBundle.clear();
+    await t.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(MapData.load);
+    await t.runAsync(() => MapChapters.of('ruth', 1));
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: ChapterEndSection(
+      bookKey: 'ruth', chapter: 1, totalChapters: 4, isDark: false,
+      primary: const Color(0xFF1B4F72), onHymns: () {}, onCommentary: () {}, onNext: () {},
+    )))));
+    final card = find.byKey(const ValueKey('chapter-places'));
+    for (var i = 0; i < 80 && card.evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+      await t.pump();
+    }
+    expect(card, findsOneWidget);
+    expect(find.text('지도 · 곳 2'), findsOneWidget);
+    expect(find.text('베들레헴 · 모압'), findsOneWidget);
+    await t.ensureVisible(card);
+    await t.tap(card);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('chapter-places-sheet')), findsOneWidget);
+    expect(find.text('1절'), findsNWidgets(2));
+    await t.tap(find.byKey(const ValueKey('chapter-place-베들레헴')));
+    for (var i = 0; i < 60 && find.byKey(const ValueKey('map-viewer')).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+      await t.pump();
+    }
+    expect(find.byKey(const ValueKey('map-viewer')), findsOneWidget);
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(const ValueKey('chapter-places-sheet')), findsNothing);
     expect(t.takeException(), isNull);
   });
 }

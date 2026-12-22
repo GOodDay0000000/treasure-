@@ -17,6 +17,8 @@ import 'hymn_video_player.dart';
 import 'audio_player_bar.dart';
 import '../../services/audio_bible_service.dart';
 import 'treasure_icons.dart';
+import '../../services/map_service.dart';
+import '../bible_map_page.dart';
 
 const _gold = Color(0xFFC9A84C);
 
@@ -798,19 +800,21 @@ class ChapterEndSection extends StatelessWidget {
                 style: TextButton.styleFrom(foregroundColor: sub),
               ),
             ),
-          FutureBuilder<(List<ChapterHymn>, ChapterCommentary?, List<BibleIllustration>)>(
+          FutureBuilder<(List<ChapterHymn>, ChapterCommentary?, List<BibleIllustration>, List<(String, int)>)>(
             future: () async {
               final hymns = await HymnService().forChapter(bookKey, chapter);
               final commentary = await CommentaryService().getChapter(bookKey, chapter);
               final pictures = await IllustrationService().forChapter(bookKey, chapter);
-              return (hymns, commentary, pictures);
+              final places = await MapChapters.of(bookKey, chapter);
+              return (hymns, commentary, pictures, places);
             }(),
             builder: (ctx, snapshot) {
               final hymns = snapshot.data?.$1 ?? const <ChapterHymn>[];
               final commentary = snapshot.data?.$2;
               final entries = commentary?.sortedEntries() ?? const [];
               final pictures = snapshot.data?.$3 ?? const <BibleIllustration>[];
-              if (hymns.isEmpty && entries.isEmpty && pictures.isEmpty) {
+              final places = snapshot.data?.$4 ?? const <(String, int)>[];
+              if (hymns.isEmpty && entries.isEmpty && pictures.isEmpty && places.isEmpty) {
                 return const SizedBox.shrink();
               }
               return Padding(
@@ -854,6 +858,17 @@ class ChapterEndSection extends StatelessWidget {
                         muted: true,
                         onTap: onCommentary,
                       ),
+                    if (places.isNotEmpty)
+                      _TeaserCard(
+                        key: const ValueKey('chapter-places'),
+                        isDark: isDark,
+                        icon: Icons.place_outlined,
+                        label: '지도 · 곳 ${places.length}',
+                        title: places.map((e) => e.$1).join(' · '),
+                        onTap: () => places.length == 1
+                            ? _openMap(ctx, places.first.$1)
+                            : _showChapterPlaces(ctx, places, isDark),
+                      ),
                   ],
                 ),
               );
@@ -865,6 +880,58 @@ class ChapterEndSection extends StatelessWidget {
   }
 }
 
+void _openMap(BuildContext context, String place) => Navigator.push(
+    context, MaterialPageRoute(builder: (_) => BibleMapPage(focus: place)));
+
+/// 이 장에 나오는 곳 — 누르면 지도가 그 곳을 가운데에 두고 열린다.
+void _showChapterPlaces(BuildContext context, List<(String, int)> places, bool isDark) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: isDark ? const Color(0xFF1B2D3F) : Colors.white,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (sheet) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * 0.7),
+        child: ListView(
+          key: const ValueKey('chapter-places-sheet'),
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(8, 18, 8, 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+              child: Text('이 장에 나오는 곳',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700, color: _ink(isDark))),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text('누르면 지도에서 보여요',
+                  style: TextStyle(fontSize: 12.5, color: _sub(isDark))),
+            ),
+            for (final (name, verse) in places)
+              ListTile(
+                key: ValueKey('chapter-place-$name'),
+                dense: true,
+                leading: const Icon(Icons.place_outlined, size: 20, color: _gold),
+                title: Text(name,
+                    style: TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600, color: _ink(isDark))),
+                trailing: Text('$verse절',
+                    style: TextStyle(fontSize: 12.5, color: _sub(isDark))),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  _openMap(context, name);
+                },
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _TeaserCard extends StatelessWidget {
   final bool isDark, muted;
   final IconData icon;
@@ -872,6 +939,7 @@ class _TeaserCard extends StatelessWidget {
   final String? more;
   final VoidCallback onTap;
   const _TeaserCard({
+    super.key,
     required this.isDark,
     required this.icon,
     required this.label,
