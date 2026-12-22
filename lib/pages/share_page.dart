@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_strings.dart';
 import '../models/verse_ref.dart';
 import '../services/ccm_service.dart';
+import '../services/daily_note_service.dart';
 import '../services/news_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
@@ -32,14 +33,27 @@ class SharePage extends StatefulWidget {
   State<SharePage> createState() => _SharePageState();
 }
 
-class _SharePageState extends State<SharePage> {
-  late final DateTime _today = widget.today ?? DateTime.now();
-  late final Future<DailyVerse?> _verse = () async {
-    final version =
-        (await SharedPreferences.getInstance()).getString('last_version') ?? kDefaultVersion;
-    return await DailyVerse.forDay(_today, version) ??
-        await DailyVerse.forDay(_today, kDefaultVersion);
-  }();
+// 이 탭은 앱이 켜져 있는 동안 계속 살아 있다(IndexedStack). 날짜를 붙들어 두면 자정이 지나도 어제를 오늘로 알아
+// 오늘의 말씀이 어제 것이고 '오늘에 남기기'가 어제 장을 덮어쓴다 → FreshToday가 날짜를 늘 새로 본다.
+class _SharePageState extends State<SharePage> with WidgetsBindingObserver, FreshToday<SharePage> {
+  @override
+  DateTime? get fixedToday => widget.today;
+  DateTime get _today => today;
+
+  String? _verseDay; // _verse가 어느 날 것인지
+  late Future<DailyVerse?> _verse;
+
+  /// 날이 바뀌었으면 오늘의 말씀을 다시 고른다
+  void _ensureVerse() {
+    final day = _today, key = DailyNotes.keyOf(day);
+    if (key == _verseDay) return;
+    _verseDay = key;
+    _verse = () async {
+      final version =
+          (await SharedPreferences.getInstance()).getString('last_version') ?? kDefaultVersion;
+      return await DailyVerse.forDay(day, version) ?? await DailyVerse.forDay(day, kDefaultVersion);
+    }();
+  }
   late final Future<List<NewsItem>> _news = NewsService().items();
   late final Future<List<CcmSong>> _songs = CcmService().latest(3);
 
@@ -89,6 +103,7 @@ class _SharePageState extends State<SharePage> {
 
   @override
   Widget build(BuildContext context) {
+    _ensureVerse();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final bg = isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF2F2F7);
@@ -130,7 +145,7 @@ class _SharePageState extends State<SharePage> {
             padding: const EdgeInsets.only(bottom: 16),
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               _Quick(key: const ValueKey('share-quick-today'), label: '나의 오늘', icon: TG.verses, isDark: isDark,
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DailyNotesPage(today: _today)))),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DailyNotesPage(today: widget.today)))),
               _Quick(key: const ValueKey('share-make-card'), label: '말씀 카드', icon: TG.card, isDark: isDark,
                   onTap: () => openVerseCardMaker(context)),
               _Quick(key: const ValueKey('share-own-card'), label: '내 글 카드', icon: TG.pen, isDark: isDark,
@@ -141,10 +156,12 @@ class _SharePageState extends State<SharePage> {
           ),
           // ── 오늘의 말씀 ──
           FutureBuilder<DailyVerse?>(
+            key: ValueKey('share-daily-of-$_verseDay'),
             future: _verse,
             builder: (_, snap) {
               final v = snap.data;
-              if (v == null) return const SizedBox(height: 8);
+              // 날이 바뀐 직후 새 말씀을 읽는 동안 어제 말씀을 오늘 날짜로 보여 주지 않는다
+              if (v == null || snap.connectionState != ConnectionState.done) return const SizedBox(height: 8);
               // 날마다 다른 풍경 (앱이 직접 그린 바탕 — card_scene.dart)
               const looks = ['새벽 언덕 구름', '노을 지는 바다', '별이 많은 밤 산', '맑은 하늘과 구름 들판', '금빛 햇살 언덕', '보랏빛 밤 바다 달', '봄 꽃 핀 들판'];
               final day = DateTime(_today.year, _today.month, _today.day).difference(DateTime(2026)).inDays;
@@ -157,9 +174,13 @@ class _SharePageState extends State<SharePage> {
                 scene: CardScene.fromId(look)!,
                 isDark: isDark,
                 onOpen: () => _openBible(v.book, v.chapter, v.v1),
-                onKeep: () => openDailyNoteEditor(context,
-                    today: _today,
-                    start: VerseCardSpec(book: v.book, chapter: v.chapter, v1: v.v1, v2: v.v2, text: v.text)),
+                onKeep: () {
+                  // 적는 날은 여는 그때의 오늘 (탭을 어제 열어 두었어도 어제 장을 덮어쓰지 않게)
+                  refreshToday();
+                  openDailyNoteEditor(context,
+                      today: widget.today,
+                      start: VerseCardSpec(book: v.book, chapter: v.chapter, v1: v.v1, v2: v.v2, text: v.text));
+                },
                 onCard: () => openVerseCardMaker(context,
                     start: VerseCardSpec(
                         book: v.book, chapter: v.chapter, v1: v.v1, v2: v.v2, text: v.text, bg: look)),
@@ -175,7 +196,7 @@ class _SharePageState extends State<SharePage> {
           const SizedBox(height: 18),
 
           // ── 나의 오늘 (하루 한 절, 색종이 한 장) ──
-          DailyNoteSection(today: _today),
+          DailyNoteSection(today: widget.today),
           const SizedBox(height: 18),
 
           // ── 새 찬양 (옆으로 넘기는 줄) ──

@@ -1,4 +1,9 @@
 // 말씀 카드와 '마이' 탭.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +25,9 @@ Future<void> _settle(WidgetTester tester, [int n = 8]) async {
   }
 }
 
+// 이 PC의 시험 환경에서는 물결 효과 셰이더(ink_sparkle)를 읽지 못해 처음 누를 때 시험이 깨진다 → 물결 없이
+final _plain = ThemeData(splashFactory: NoSplash.splashFactory);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -35,6 +43,66 @@ void main() {
     list = await VerseCards.load();
     expect(list.single.bg, 'night');
     expect(cardBackground('없는 바탕').id, 'paper');
+  });
+
+  test('own-words cards with different words are different cards', () async {
+    SharedPreferences.setMockInitialValues({});
+    await VerseCards.add(const VerseCardSpec.own('감사합니다', created: 1));
+    await VerseCards.add(const VerseCardSpec.own('주님을 의지합니다', created: 2));
+    await VerseCards.add(const VerseCardSpec.own('감사합니다', created: 3)); // 같은 글·같은 모양은 하나만
+    var list = await VerseCards.load();
+    expect(list.map((c) => c.text), ['감사합니다', '주님을 의지합니다']);
+    expect(list.map((c) => c.created), [3, 2]);
+    await VerseCards.remove(list.first);
+    list = await VerseCards.load();
+    expect(list.single.text, '주님을 의지합니다');
+  });
+
+  test('one unreadable card does not take the others with it, and nothing unreadable is thrown away', () async {
+    final bad = {'book': 'john', 'ch': '3', 'v1': 16}; // text 없음
+    SharedPreferences.setMockInitialValues({
+      'verse_cards': jsonEncode([_spec.toJson(), bad])
+    });
+    expect((await VerseCards.load()).single.created, 1);
+    await VerseCards.add(_spec.copyWith(bg: 'night', created: 2));
+    final p = await SharedPreferences.getInstance();
+    final stored = jsonDecode(p.getString('verse_cards')!) as List;
+    expect(stored.length, 3);
+    expect(stored.last, bad);
+    expect((await VerseCards.load()).map((c) => c.created), [2, 1]);
+
+    SharedPreferences.setMockInitialValues({'verse_cards': 'not json'});
+    expect(await VerseCards.load(), isEmpty);
+    await VerseCards.add(_spec);
+    final q = await SharedPreferences.getInstance();
+    final backups = q.getKeys().where((k) => k.startsWith('verse_cards_unreadable_')).toList();
+    expect(q.getString(backups.single), 'not json');
+    expect((await VerseCards.load()).single.created, 1);
+  });
+
+  test('keepWords never splits an emoji in two', () {
+    bool wellFormed(String s) {
+      for (var i = 0; i < s.length; i++) {
+        final u = s.codeUnitAt(i);
+        if (u >= 0xD800 && u <= 0xDBFF) {
+          if (i + 1 >= s.length) return false;
+          final n = s.codeUnitAt(++i);
+          if (n < 0xDC00 || n > 0xDFFF) return false;
+        } else if (u >= 0xDC00 && u <= 0xDFFF) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    for (final t in ['감사 🙏', '사랑해요❤️ 👨‍👩‍👧 주님', '🙏🙏', '여호와는 나의 목자시니']) {
+      final k = keepWords(t);
+      expect(wellFormed(k), isTrue, reason: t);
+      expect(k.replaceAll('\u2060', ''), t); // 글은 그대로
+    }
+    expect(keepWords('감사 🙏'), '감\u2060사 🙏');
+    expect(keepWords('❤️'), '❤️'); // 꾸밈 부호가 떨어지지 않는다
+    expect(keepWords('나의 목자'), '나\u2060의 목\u2060자');
   });
 
   testWidgets('every background draws in both shapes, long verses included', (tester) async {
@@ -61,7 +129,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(375, 812));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(MaterialApp(
-          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          theme: dark ? ThemeData.dark().copyWith(splashFactory: NoSplash.splashFactory) : ThemeData.light().copyWith(splashFactory: NoSplash.splashFactory),
           home: const VerseCardPage(start: _spec)));
       await tester.pump();
       // 낱말이 줄 끝에서 쪼개지지 않게 글자 사이에 붙임표가 들어가도 읽으면 같은 글
@@ -88,7 +156,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(375, 1800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(MaterialApp(
-          theme: dark ? ThemeData.dark() : ThemeData.light(), home: const ProfilePage()));
+          theme: dark ? ThemeData.dark().copyWith(splashFactory: NoSplash.splashFactory) : ThemeData.light().copyWith(splashFactory: NoSplash.splashFactory), home: const ProfilePage()));
       await _settle(tester);
       expect(find.text('은서의 성경'), findsOneWidget);
       expect(find.text('3'), findsOneWidget); // 읽은 장
@@ -125,7 +193,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(375, 812));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const MaterialApp(home: VerseCardPage(start: _spec)));
+    await tester.pumpWidget(MaterialApp(theme: _plain, home: VerseCardPage(start: _spec)));
     await tester.pump();
     // 말로 바탕 만들기
     await tester.tap(find.byKey(const ValueKey('card-bg-made')));
@@ -177,7 +245,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const MaterialApp(home: MainNavigationPage()));
+    await tester.pumpWidget(MaterialApp(theme: _plain, home: MainNavigationPage()));
     await _settle(tester, 4);
     for (final t in ['찾기', '나눔', '마이']) {
       expect(find.text(t), findsWidgets);
@@ -185,6 +253,43 @@ void main() {
     await tester.tap(find.text('마이').last);
     await _settle(tester);
     expect(find.byKey(const ValueKey('profile-make-card')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  // 맨 끝에 둔다: 자료 읽기를 붙잡아 두려고 이 시험만 자료 읽는 길을 바꿔 끼운다
+  testWidgets('verse picker: clearing the box while a search is running does not leave it searching',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final gate = Completer<void>();
+    tester.binding.defaultBinaryMessenger.setMockMessageHandler('flutter/assets', (message) async {
+      final key = Uri.decodeFull(utf8.decode(message!.buffer.asUint8List()));
+      await gate.future;
+      final built = File('build/unit_test_assets/$key');
+      final f = built.existsSync() ? built : File(key);
+      if (!f.existsSync()) return null;
+      return ByteData.sublistView(f.readAsBytesSync());
+    });
+    await tester.pumpWidget(MaterialApp(theme: _plain, home: Scaffold(body: VersePickerSheet(version: 'kjv'))));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'love');
+    await tester.pump(const Duration(milliseconds: 450)); // 찾기 시작 (본문을 아직 읽는 중)
+    expect(find.text('찾고 있어요…'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('찾고 있어요…'), findsNothing);
+    expect(find.text('적을 말씀을 찾아보세요'), findsOneWidget);
+    // 찾는 중에 칸을 비우고, 잠깐 멈춤(400ms)이 끝나기 전에 하던 찾기가 먼저 끝나도
+    await tester.enterText(find.byType(TextField), 'love');
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('찾고 있어요…'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    gate.complete();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.text('찾고 있어요…'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('적을 말씀을 찾아보세요'), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

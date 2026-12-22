@@ -15,6 +15,9 @@
   - 점수 700 이상만 그냥 찍고, 400~699는 '추정 위치'로 표시, 400 미만은 넣지 않는다.
   - 한글 이름은 개역한글 표기 — 그 곳이 나오는 절의 본문에 그 이름이 실제로 있는지 검사한다.
   - 설명 글은 쓰지 않는다. 앱은 그 곳이 나오는 절을 본문 그대로 보여 준다.
+  - 한두 글자 이름은 다른 낱말의 끝소리로 걸리지 않게 낱말 첫머리에 있을 때만 센다 (name_in).
+  - 자료가 그 곳으로 꼽았어도 그 곳을 가리키지 않는 절은 EXCLUDE에 적어 뺀다 (비유·하늘의 것·다른 이름).
+  - 'count'는 개역한글 본문에서 검사를 통과한 절 수다 (화면이 '성경에 n절'이라 말하므로).
 """
 import json
 import math
@@ -126,6 +129,15 @@ PLACES = [
     ('소안', 'Zoan', 3, None),
     ('다바네스', 'Tahpanhes', 3, None),
     ('알렉산드리아', 'Alexandria', 2, None),
+    # 출애굽 길에 나오는 곳 (민수기 33장 표기 그대로)
+    ('라암셋', 'Rameses', 3, None),
+    ('엘림', 'Elim', 3, None),
+    ('기브롯핫다아와', 'Kibroth-hattaavah', 3, None),
+    ('하세롯', 'Hazeroth', 3, None),
+    ('부논', 'Punon', 3, None),
+    ('이예아바림', 'Iye-abarim', 3, None),
+    ('벧여시못', 'Beth-jeshimoth', 3, None),
+    ('아벨싯딤', 'Abel-shittim', 3, None),
     ('구레네', 'Cyrene', 2, None),
     # ── 메소보다미아·바사
     ('바벨론', 'Babylon 1', 1, None),
@@ -206,7 +218,24 @@ REGIONS = [
 AT = {'애굽': (30.9, 27.6), '갈릴리': (35.33, 32.98)}
 
 KIND = {'settlement': 'city', 'mountain': 'mount', 'hill': 'mount', 'island': 'island',
-        'body of water': 'water', 'region': 'region'}
+        'body of water': 'water', 'region': 'region', 'campsite': 'camp'}
+
+# 자료가 그 곳으로 꼽았지만 그 곳을 가리키지 않는 절 — 세지 않는다
+EXCLUDE = {
+    '실로': {'Gen.49.10'},  # '실로가 오시기까지' — 성읍이 아니라 오실 분
+    '단': {'Ezek.27.19'},  # 개역한글은 '워단' (다른 이름)
+    '예루살렘': {'Heb.12.22', 'Rev.3.12', 'Rev.21.2', 'Rev.21.10'},  # 하늘의 예루살렘·새 예루살렘
+    '애굽': {'Rev.11.8'},  # '영적으로 하면 … 애굽이라고도 하니' — 다른 성을 빗댄 말
+}
+# 한두 글자 이름이 다른 말에 붙어 있어도 그 곳이 맞는 절 — 사람이 읽고 넣는다
+ALLOW = {
+    '벧엘': {'Gen.35.7'},  # '그곳을 엘벧엘이라 불렀으니' — 벧엘에 쌓은 단 (35:6)
+}
+# 개역한글이 같은 이름으로 적는 다른 곳이 있을 때 곳 창에 보여 주는 한 줄. 본문이 말하는 것만 적는다.
+NOTES = {
+    '놉': '애굽의 놉(멤피스)이에요. 사무엘상 21장의 제사장 성읍 놉은 다른 곳이에요.',
+    '립나': '하맛 땅의 립나(리블라)예요. 여호수아 10장의 유다 성읍 립나는 다른 곳이에요.',
+}
 
 
 def load_ancient(folder):
@@ -246,6 +275,18 @@ def verse_text(osis):
     return vs[i] if 0 <= i < len(vs) else ''
 
 
+def is_short(word):
+    return ' ' not in word and len(re.sub(r'[^가-힣]', '', word)) <= 2
+
+
+def name_in(word, text):
+    """본문에 그 이름이 있는가. 한두 글자 이름은 바로 앞이 한글이 아닐 때만 (절 처음·띄어쓰기·문장 부호 뒤)
+    — '워단'의 '단', '진실로'의 '실로'처럼 다른 낱말의 끝소리로 걸리지 않게."""
+    if is_short(word):
+        return re.search(r'(?<![가-힣])' + re.escape(word), text) is not None
+    return word.replace(' ', '') in text.replace(' ', '')
+
+
 def build_places(folder):
     anc = load_ancient(folder)
     out, problems = [], []
@@ -271,7 +312,15 @@ def build_places(folder):
                 continue
             osises = json.loads(o['extra']).get('osises') or []
             word = find or ko
-            hits = [x for x in osises if word.replace(' ', '') in verse_text(x).replace(' ', '')]
+            osises = [x for x in osises if x not in EXCLUDE.get(ko, ())]
+            allow = ALLOW.get(ko, ())
+            hits = [x for x in osises if name_in(word, verse_text(x)) or x in allow]
+            if is_short(word):
+                lost = [x for x in osises if x not in hits
+                        and word in verse_text(x).replace(' ', '')]
+                if lost:
+                    print(f'  · {ko}: 다른 낱말에 붙은 절 {len(lost)} 뺌 — '
+                          + ' / '.join(f'{x} {verse_text(x)[:24]}' for x in lost[:5]))
             if not hits:
                 problems.append(f'{ko}: 본문에 "{word}" 없음 — {osises[:3]} '
                                 f'{verse_text(osises[0])[:60] if osises else ""}')
@@ -289,7 +338,9 @@ def build_places(folder):
             types = o.get('types') or []
             kind = 'region' if region else next((KIND[t] for t in types if t in KIND), 'city')
             e = {'name': ko, 'en': re.sub(r' \d+$', '', fid), 'kind': kind, 'tier': tier,
-                 'lon': round(lon, 4), 'lat': round(lat, 4), 'count': len(osises), 'refs': refs}
+                 'lon': round(lon, 4), 'lat': round(lat, 4), 'count': len(hits), 'refs': refs}
+            if ko in NOTES:
+                e['note'] = NOTES[ko]
             if score < 700:
                 e['guess'] = True
             out.append(e)

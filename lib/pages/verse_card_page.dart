@@ -521,7 +521,10 @@ class VersePickerSheetState extends State<VersePickerSheet> {
 
   Future<void> _run(String q) async {
     if (q.isEmpty) {
-      setState(() => _hits = const []);
+      setState(() {
+        _hits = const [];
+        _searching = false; // 찾는 중에 칸을 비우면 '찾고 있어요'가 남던 것
+      });
       return;
     }
     setState(() => _searching = true);
@@ -536,7 +539,13 @@ class VersePickerSheetState extends State<VersePickerSheet> {
       }
     }
     if (hits.isEmpty) hits = (await VerseSearch.search(widget.version, q)).take(60).toList();
-    if (!mounted || _field.text.trim() != q) return;
+    if (!mounted) return;
+    final now = _field.text.trim();
+    if (now != q) {
+      // 그사이 칸이 비었으면 더 찾을 것이 없다 (다른 말이 적혔으면 그 찾기가 끝나며 끈다)
+      if (now.isEmpty && _searching) setState(() => _searching = false);
+      return;
+    }
     setState(() {
       _hits = hits;
       _searching = false;

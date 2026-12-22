@@ -9,17 +9,18 @@ import 'package:flutter/services.dart';
 class MapPlace {
   final String name; // 개역한글 표기
   final String en;
-  final String kind; // city | mount | island | water | region
+  final String kind; // city | camp | mount | island | water | region
   final int tier; // 1 = 멀리서도, 2 = 조금 당기면, 3 = 가까이서
   final double lon, lat;
   final int count; // 이 곳이 나오는 절 수
   final List<String> refs; // 'book:ch:v'
   final bool guess; // 학자들 견해가 갈려 가장 유력한 자리를 찍은 곳
+  final String? note; // 같은 이름의 다른 곳이 있을 때 알리는 한 줄 (build_map.py NOTES)
 
   const MapPlace({
     required this.name, required this.en, required this.kind, required this.tier,
     required this.lon, required this.lat, required this.count, required this.refs,
-    this.guess = false,
+    this.guess = false, this.note,
   });
 
   factory MapPlace.fromJson(Map<String, dynamic> j) => MapPlace(
@@ -32,6 +33,7 @@ class MapPlace {
         count: j['count'] as int,
         refs: (j['refs'] as List).cast<String>(),
         guess: j['guess'] == true,
+        note: j['note'] as String?,
       );
 
   String get kindLabel => switch (kind) {
@@ -39,6 +41,7 @@ class MapPlace {
         'island' => '섬',
         'water' => '바다·호수',
         'region' => '땅 이름',
+        'camp' => '진 친 곳',
         _ => '성읍',
       };
 
@@ -49,12 +52,15 @@ class MapPlace {
 class MapRoute {
   final String id, name, range; // range = '행 13:1–14:28'
   final List<MapStop> stops;
-  const MapRoute(this.id, this.name, this.range, this.stops);
+  final String basis; // 화면에 쓰는 근거 한마디 — '사도행전에 나오는 순서'
+  final String? note; // 길 전체에 붙는 알림 (출애굽 길: 위치 견해가 갈림)
+  const MapRoute(this.id, this.name, this.range, this.stops,
+      {this.basis = '본문에 나오는 순서', this.note});
 }
 
 class MapStop {
   final MapPlace place;
-  final String ref; // 그 곳 이름이 나오는 절 'acts:13:4'
+  final String ref; // 그 곳 이름이 나오는 절 'acts:13:4' · 'numbers:33:9'
   const MapStop(this.place, this.ref);
 }
 
@@ -111,7 +117,7 @@ class MapData {
         MapRoute(e['id'] as String, e['name'] as String, e['range'] as String, [
           for (final s in e['stops'] as List)
             if (byName[s['place']] != null) MapStop(byName[s['place']]!, s['ref'] as String),
-        ]),
+        ], basis: e['basis'] as String? ?? '본문에 나오는 순서', note: e['note'] as String?),
     ];
     return MapData(
       places,

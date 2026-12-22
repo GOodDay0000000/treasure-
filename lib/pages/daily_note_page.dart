@@ -4,6 +4,7 @@
 // 달력으로 돌아본다(DailyNotesPage). 지금은 혼자 쓰는 기록 — 서버가 생기면 같은 한 장을 '우리 방'에도 올린다.
 // 본문은 고치지 못한다(성경 그대로). 새로 적는 것은 오늘 것만, 지난 날 것은 느낌·종이 색만 고치거나 지운다.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -53,7 +54,69 @@ void _openBible(BuildContext context, String book, int chapter, int verse) {
   });
 }
 
+/// 지금 시각 (시험에서 날이 바뀌는 것을 흉내 내려고 바꿔 끼울 수 있다)
+@visibleForTesting
+DateTime Function() todayClock = DateTime.now;
+
+/// '오늘'을 늘 새로 아는 화면.
+/// 탭은 앱이 켜져 있는 동안 계속 살아 있어서, 처음 연 날짜를 붙들고 있으면 자정이 지나도 어제를 오늘로 안다.
+/// 앱으로 돌아올 때 · 자정이 지날 때 · 오늘에 기대는 일을 하기 직전(refreshToday)에 날짜를 다시 본다.
+mixin FreshToday<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
+  /// 시험에서 고정한 날 (있으면 늘 이 날)
+  DateTime? get fixedToday;
+
+  DateTime _now = todayClock();
+  Timer? _midnight;
+
+  /// 늘 지금 날짜 — 같은 화면의 여러 칸이 서로 다른 '오늘'을 보지 않게 (_now는 바뀐 것을 알아채는 데만)
+  DateTime get today => fixedToday ?? todayClock();
+
+  /// 날이 바뀌었으면 다시 그린다. 바뀌었으면 true.
+  bool refreshToday() {
+    final now = todayClock();
+    if (DailyNotes.keyOf(now) == DailyNotes.keyOf(_now)) return false;
+    _now = now;
+    if (mounted) setState(() {});
+    return true;
+  }
+
+  void _waitForMidnight() {
+    _midnight?.cancel();
+    final now = todayClock();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      refreshToday();
+      _waitForMidnight();
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _waitForMidnight();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      refreshToday();
+      _waitForMidnight();
+    }
+  }
+}
+
 /// 오늘 한 장 적기 (또는 적어 둔 것 고치기). 남기거나 지웠으면 true.
+/// today는 시험에서 날짜를 고정할 때만 준다 — 앱에서는 비워 두어 여는 그때의 날짜를 쓴다.
 Future<bool?> openDailyNoteEditor(BuildContext context, {DateTime? today, DailyNote? note, VerseCardSpec? start}) =>
     Navigator.push<bool>(
         context, MaterialPageRoute(builder: (_) => DailyNoteEditPage(today: today, note: note, start: start)));
@@ -69,7 +132,7 @@ class DailyNoteEditPage extends StatefulWidget {
 }
 
 class _DailyNoteEditPageState extends State<DailyNoteEditPage> {
-  late final DateTime _today = widget.today ?? DateTime.now();
+  late final DateTime _today = widget.today ?? todayClock();
   late final String _date = widget.note?.date ?? DailyNotes.keyOf(_today);
   late final _say = TextEditingController(text: widget.note?.say ?? '');
   late int _color = widget.note?.color ?? 0;
@@ -376,8 +439,10 @@ class DailyNotesPage extends StatefulWidget {
   State<DailyNotesPage> createState() => _DailyNotesPageState();
 }
 
-class _DailyNotesPageState extends State<DailyNotesPage> {
-  late final DateTime _today = widget.today ?? DateTime.now();
+class _DailyNotesPageState extends State<DailyNotesPage> with WidgetsBindingObserver, FreshToday<DailyNotesPage> {
+  @override
+  DateTime? get fixedToday => widget.today;
+  DateTime get _today => today;
   late DateTime _month = DateTime(_today.year, _today.month);
   Map<String, DailyNote> _all = {};
 
@@ -424,9 +489,12 @@ class _DailyNotesPageState extends State<DailyNotesPage> {
           key: ValueKey('daily-day-$key'),
           customBorder: const CircleBorder(),
           onTap: n != null
-              ? () => showDailyLeafSheet(context, n, today: _today)
+              ? () => showDailyLeafSheet(context, n, today: widget.today)
               : isToday
-                  ? () => openDailyNoteEditor(context, today: _today)
+                  ? () {
+                      // 그사이 날이 바뀌었으면 이 칸은 이미 어제다 — 달력만 다시 그린다
+                      if (!refreshToday()) openDailyNoteEditor(context, today: widget.today);
+                    }
                   : null,
           child: Center(
             child: Container(
@@ -528,7 +596,10 @@ class _DailyNotesPageState extends State<DailyNotesPage> {
                 key: const ValueKey('daily-write-today'),
                 label: '오늘의 한 장 남기기',
                 color: t.sub,
-                onTap: () => openDailyNoteEditor(context, today: _today)),
+                onTap: () {
+                  refreshToday();
+                  openDailyNoteEditor(context, today: widget.today);
+                }),
             const SizedBox(height: 10),
           ],
           for (final n in inMonth)
@@ -537,7 +608,7 @@ class _DailyNotesPageState extends State<DailyNotesPage> {
               child: DailyLeaf(
                   key: ValueKey('daily-leaf-${n.date}'),
                   note: n,
-                  onTap: () => showDailyLeafSheet(context, n, today: _today)),
+                  onTap: () => showDailyLeafSheet(context, n, today: widget.today)),
             ),
           if (inMonth.isEmpty && !_atThisMonth)
             Padding(
@@ -559,8 +630,10 @@ class DailyNoteSection extends StatefulWidget {
   State<DailyNoteSection> createState() => _DailyNoteSectionState();
 }
 
-class _DailyNoteSectionState extends State<DailyNoteSection> {
-  late final DateTime _today = widget.today ?? DateTime.now();
+class _DailyNoteSectionState extends State<DailyNoteSection> with WidgetsBindingObserver, FreshToday<DailyNoteSection> {
+  @override
+  DateTime? get fixedToday => widget.today;
+  DateTime get _today => today;
   Map<String, DailyNote> _all = {};
 
   @override
@@ -582,7 +655,7 @@ class _DailyNoteSectionState extends State<DailyNoteSection> {
   }
 
   void _openAll() =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => DailyNotesPage(today: _today)));
+      Navigator.push(context, MaterialPageRoute(builder: (_) => DailyNotesPage(today: widget.today)));
 
   @override
   Widget build(BuildContext context) {
@@ -612,13 +685,19 @@ class _DailyNoteSectionState extends State<DailyNoteSection> {
         DailyLeaf(
             key: const ValueKey('daily-today-leaf'),
             note: mine,
-            onTap: () => showDailyLeafSheet(context, mine, today: _today))
+            onTap: () {
+              // 그사이 날이 바뀌었으면 이 장은 어제 것이다 — 오늘 칸을 다시 그리기만 한다
+              if (!refreshToday()) showDailyLeafSheet(context, mine, today: widget.today);
+            })
       else
         EmptyLeaf(
             key: const ValueKey('daily-today-empty'),
             label: '오늘 마음에 남은 말씀\n한 절 남기기',
             color: t.sub,
-            onTap: () => openDailyNoteEditor(context, today: _today)),
+            onTap: () {
+              refreshToday();
+              openDailyNoteEditor(context, today: widget.today);
+            }),
       const SizedBox(height: 10),
       // 지난 이레: 적은 날은 그날 종이 색, 안 적은 날은 빈 자리
       Semantics(

@@ -138,8 +138,11 @@ class VerseCardView extends StatelessWidget {
 }
 
 /// 낱말 가운데에서 줄이 바뀌지 않게 글자 사이에 '붙임표'(U+2060)를 넣는다 — 한글은 그냥 두면 아무 데서나 끊긴다
-String keepWords(String text) =>
-    text.split(' ').map((w) => w.length > 9 ? w : w.split('').join('\u2060')).join(' ');
+/// 글자 단위(characters)로 나눈다 — 코드 단위로 나누면 이모지가 반으로 쪼개져 깨진다
+String keepWords(String text) => text.split(' ').map((w) {
+      final c = w.characters;
+      return c.length > 9 ? w : c.join('\u2060');
+    }).join(' ');
 
 class _CardDecor extends CustomPainter {
   final CardBackground bg;

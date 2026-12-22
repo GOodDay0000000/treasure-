@@ -6,9 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:bible_app/pages/daily_note_page.dart';
 import 'package:bible_app/pages/share_page.dart';
 import 'package:bible_app/services/ccm_service.dart';
+import 'package:bible_app/services/daily_note_service.dart';
 import 'package:bible_app/services/news_service.dart';
+
+// 이 PC의 시험 환경에서는 물결 효과 셰이더(ink_sparkle)를 읽지 못해 처음 누를 때 시험이 깨진다 → 물결 없이
+final _plain = ThemeData(splashFactory: NoSplash.splashFactory);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,7 +60,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(375, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(MaterialApp(
-        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        theme: dark ? ThemeData.dark().copyWith(splashFactory: NoSplash.splashFactory) : ThemeData.light().copyWith(splashFactory: NoSplash.splashFactory),
         home: SharePage(today: DateTime(2026, 12, 18)),
       ));
       for (var i = 0; i < 12; i++) {
@@ -71,4 +76,86 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  // 탭은 앱이 켜져 있는 동안 살아 있다 — 날이 바뀌면 오늘의 말씀과 '오늘'이 따라 바뀌어야 한다
+  testWidgets('the day moves on: verse and date follow on resume, and keeping writes under the new day',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    NewsService().parse(File('assets/data/news.json').readAsStringSync());
+    CcmService().parse(File('assets/data/ccm_feed.json').readAsStringSync());
+    await tester.binding.setSurfaceSize(const Size(375, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var now = DateTime(2026, 12, 18, 21);
+    todayClock = () => now;
+    addTearDown(() => todayClock = DateTime.now);
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+    }
+
+    final v18 = (await tester.runAsync(() => DailyVerse.forDay(DateTime(2026, 12, 18), 'korv')))!;
+    final v19 = (await tester.runAsync(() => DailyVerse.forDay(DateTime(2026, 12, 19), 'korv')))!;
+    final v20 = (await tester.runAsync(() => DailyVerse.forDay(DateTime(2026, 12, 20), 'korv')))!;
+    expect(v19.text, isNot(v18.text));
+    // 어제 적어 둔 한 장
+    await DailyNotes.save(DailyNote(
+        date: '2026-12-18', book: 'psalms', chapter: 23, v1: 1, v2: 1, text: '어제 적은 말씀', say: '어제'));
+
+    await tester.pumpWidget(MaterialApp(theme: _plain, home: SharePage()));
+    await settle();
+    expect(find.text('12월 18일'), findsWidgets);
+    expect(find.text(v18.text), findsWidgets);
+    expect(find.byKey(const ValueKey('daily-today-leaf')), findsOneWidget);
+
+    // 앱을 내려 두었다가 다음 날 돌아옴
+    now = DateTime(2026, 12, 19, 8);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle();
+    expect(find.text('12월 19일'), findsOneWidget);
+    expect(find.text('12월 18일'), findsNothing);
+    expect(find.text(v19.text), findsWidgets);
+    expect(find.byKey(const ValueKey('daily-today-leaf')), findsNothing); // 오늘은 아직 안 적음
+    expect(find.byKey(const ValueKey('daily-today-empty')), findsOneWidget);
+
+    // 돌아옴 없이 날이 또 바뀐 채로 '오늘에 남기기' → 새 날에 적히고 앞 날 장은 그대로
+    now = DateTime(2026, 12, 20, 0, 5);
+    await tester.tap(find.text('오늘에 남기기'));
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('daily-save')));
+    await settle();
+    final all = await DailyNotes.load();
+    expect(all.keys.toSet(), {'2026-12-18', '2026-12-20'});
+    expect(all['2026-12-18']!.text, '어제 적은 말씀');
+    expect(all['2026-12-20']!.text, v19.text); // 눌렀을 때 보이던 말씀 그대로
+    expect(find.text('12월 20일'), findsWidgets);
+    expect(find.text(v20.text), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  // 자정을 넘기면 돌아옴 없이도 바뀐다
+  testWidgets('the day moves on at midnight while the tab stays open', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(375, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var now = DateTime(2026, 12, 18, 23, 59);
+    todayClock = () => now;
+    addTearDown(() => todayClock = DateTime.now);
+    await tester.pumpWidget(MaterialApp(theme: _plain, home: SharePage()));
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.text('12월 18일'), findsOneWidget);
+    now = DateTime(2026, 12, 19, 0, 0, 2);
+    await tester.pump(const Duration(minutes: 2));
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.text('12월 19일'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

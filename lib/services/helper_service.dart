@@ -211,20 +211,39 @@ class HelperService {
           .then((raw) => [for (final v in jsonDecode(raw) as List) v.toString()])
           .catchError((_) => const <String>[]);
 
-  /// 물음 속의 곳 이름 — 띄어 쓴 낱말 첫머리가 곳 이름이고 뒤가 짧은 토씨일 때만 ('단어'의 '단'을 잡지 않게)
+  /// 물음이 묻는 곳 — 곳 이름(토씨까지) **바로 뒤에** '어디예요·위치·지도'가 올 때만 곳으로 본다.
+  /// 곳 이름이 흔한 낱말과 같은 것이 많다(아이·가사·단·바보·나인·로마): '아이가 아플 때 어디를 읽어야 해요',
+  /// '찬송 가사는 어디서 봐요', '로마의 지도자는 누구예요'는 곳을 묻는 말이 아니다.
+  /// 흔한 낱말과 같은 이름(_commonWordPlaces)은 물음의 첫 낱말이고 자리를 묻는 꼴('어디예요·어디에 있어요')일 때만
+  /// ('찬송 가사는 어디에 있어요', '아이가 어디 아파요'를 잡지 않게). '지도에서 에베소 보여 줘' 꼴도 알아듣는다.
   static MapPlace? placeIn(String q, List<MapPlace> places) {
-    final words = q.replaceAll(RegExp(r'[?!.,~]'), ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    var s = q.replaceAll(RegExp(r'''[?!.,~"'“”‘’]'''), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    s = s.replaceFirst(RegExp(r'^((그럼|그러면|그리고|혹시|성경에서|성경에|성경의|성경) )+'), '');
+    const josa = '(?:이라는|라는|이란|란|은요|는요|은|는|이|가|의|도)?';
+    const sort = '(?: ?(?:곳|성읍|성|마을|동네|도시|땅|지방|섬)$josa)?'; // '아이 성은 어디에 있어요'
+    // '어디서 봐요'·'어디를 읽어요'는 자리를 묻는 말이 아니고, '지도자'·'지도하다'는 지도가 아니다
+    const ask = '(?:어디(?!서|를|로|선|든|나|가|까지|부터|에서)|어느 ?쪽|위치|지도(?!자|하|해|할|한|받|력|교))';
+    // 흔한 낱말과 같은 이름은 자리를 묻는 꼴만 ('아이가 어디 아파요'·'가사가 어디 나와요'는 아니다)
+    const strictAsk = '(?:어디(?:예요|에요|야|인가요|인지|니|일까요?|쯤|에 ?있|\$)|어느 ?쪽|위치|지도(?!자|하|해|할|한|받|력|교))';
+    const adverb = '(?:(?:지금|지금의|대체|정확히) )?'; // '베들레헴은 지금 어디예요'
     final sorted = [...places]..sort((a, b) => b.name.length - a.name.length);
-    const tails = ['', '은', '는', '이', '가', '의', '에', '도', '은요', '는요', '이요', '요', '에서', '이란', '란', '이라는', '라는'];
     for (final p in sorted) {
-      final parts = p.name.split(' ');
-      for (var i = 0; i + parts.length <= words.length; i++) {
-        final joined = words.sublist(i, i + parts.length).join(' ');
-        if (joined.startsWith(p.name) && tails.contains(joined.substring(p.name.length))) return p;
+      final name = RegExp.escape(p.name);
+      if (_commonWordPlaces.contains(p.name)) {
+        if (RegExp('^$name$josa$sort ?$strictAsk').hasMatch(s)) return p;
+        continue;
       }
+      if (RegExp('(?:^|\\s)$name$josa$sort ?$adverb$ask').hasMatch(s)) return p;
+      // '지도에서 에베소 보여 줘'
+      if (RegExp('지도(?:에서|에|로) ?$name$josa$sort ?(?:\$|보|찾|알|어디)').hasMatch(s)) return p;
     }
     return null;
   }
+
+  /// 흔한 낱말과 글자가 같은 곳 이름 — 곳을 묻는 말인지 더 까다롭게 본다
+  static const _commonWordPlaces = {
+    '아이', '가사', '단', '바보', '나인', '소라', '수가', '가나', '실로', '버가', '사데', '본도', '무라', '미항',
+  };
 
   Future<HelperAnswer?> _placeAnswer(String q) async {
     List<MapPlace> places;
@@ -244,23 +263,29 @@ class HelperService {
     return HelperAnswer(
       kind: 'place',
       text: '‘${p.name}’${_eunNeun(p.name)} 성경 지도에 있어요. 아래 ‘지도에서 보기’를 누르면 그 자리가 보여요.'
-          '${p.guess ? '\n다만 정확한 자리는 학자들 사이에 견해가 갈려서, 가장 많이 꼽히는 곳을 ‘추정 위치’로 찍어 두었어요.' : ''}',
+          '${p.guess ? '\n다만 정확한 자리는 학자들 사이에 견해가 갈려서, 가장 많이 꼽히는 곳을 ‘추정 위치’로 찍어 두었어요.' : ''}'
+          // 같은 이름의 다른 곳이 성경에 있으면 헷갈리지 않게 알린다 (놉·립나)
+          '${(p.note ?? '').trim().isEmpty ? '' : '\n${p.note!.trim()}'}',
       source: '성경 지도 · 자리 OpenBible.info (CC BY 4.0)',
       verses: verses,
       versesNote: '‘${p.name}’${_iGa(p.name)} 나오는 말씀 (성경에 ${p.count}절)',
       extras: [
         HelperExtra(type: 'map', label: '성경 지도', title: p.name, body: '지도에서 보기 · ${p.kindLabel}${p.guess ? ' · 추정 위치' : ''}'),
       ],
-      searchQuery: p.name,
+      // 한두 글자 이름은 낱말 찾기에 엉뚱한 말이 걸린다 (단·아이·가나·실로) → '찾은 것 모두 보기'를 달지 않는다 (지도의 '더 찾아보기'와 같은 기준)
+      searchQuery: p.name.replaceAll(' ', '').length <= 2 ? null : p.name,
     );
   }
 
+  /// v1~v2절. 장에 없는 절은 표시에 넣지 않는다 (v2는 장의 끝 절까지만).
   Future<HelperVerse?> _verse(String book, int ch, int v1, int v2) async {
     final vs = await _chapter(book, ch);
+    if (v1 < 1 || v1 > vs.length) return null;
+    final end = v2.clamp(v1, vs.length);
     final text = [
-      for (var v = v1; v <= v2 && v <= vs.length; v++) vs[v - 1].trim()
+      for (var v = v1; v <= end; v++) vs[v - 1].trim()
     ].where((t) => t.isNotEmpty).join(' ');
-    return text.isEmpty ? null : HelperVerse(book, ch, v1, v2, text);
+    return text.isEmpty ? null : HelperVerse(book, ch, v1, end, text);
   }
 
   static String _clip(String s, [int max = 300]) {
@@ -384,7 +409,24 @@ class HelperService {
     final name = _name(book);
     final v = await _verse(book, ch, v1, v2);
     if (v == null) {
-      return HelperAnswer(kind: 'none', text: '$name $ch${_unit(book)}에는 $v1절이 없어요. 장과 절을 다시 확인해 주세요.');
+      final count = (await _chapter(book, ch)).length;
+      if (v1 >= 1 && v1 <= count) {
+        // 있는 절인데 글이 비어 있다 = 이 번역본에서 앞뒤 절에 합쳐졌거나 본문이 없는 절 (본문 화면의 안내와 같은 말).
+        // '없는 절'이라고 하지 않고, 자리를 지켜 '다음 절'이 이어지게 한다.
+        final end = v2.clamp(v1, count);
+        return HelperAnswer(
+          kind: 'none',
+          text: '$name $ch:${v1 == end ? '$v1' : '$v1–$end'}절은 이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있어요.',
+          context: HelperContext(book: book, chapter: ch, v1: v1, v2: end),
+          followUps: ['다음 절', '$name $ch${_unit(book)} 보여 줘'],
+        );
+      }
+      return HelperAnswer(
+        kind: 'none',
+        text: count == 0
+            ? '$name $ch${_unit(book)}을 찾지 못했어요. 장과 절을 다시 확인해 주세요.'
+            : '$name $ch${_unit(book)}은 $count절까지 있어요. 장과 절을 다시 확인해 주세요.',
+      );
     }
     // 곁들이는 자료 때문에 말씀이 늦어지지 않게 오래 기다리지 않는다
     Future<List<HelperExtra>> soon(Future<List<HelperExtra>> f) =>
@@ -398,7 +440,7 @@ class HelperService {
     return HelperAnswer(
       kind: 'ref', text: lead ?? '${v.label} 말씀이에요.', source: '성경 본문', verses: [v],
       extras: extras, extrasNote: extras.isEmpty ? null : '이 말씀과 함께 볼 것',
-      context: HelperContext(book: book, chapter: ch, v1: v1, v2: v2),
+      context: HelperContext(book: book, chapter: ch, v1: v.v1, v2: v.v2),
       followUps: ['다음 절', '$name $ch${_unit(book)} 보여 줘'],
     );
   }
@@ -466,17 +508,24 @@ class HelperService {
 
   /// 이어 묻는 말인지. 앞 답에 기대는 짧은 말만 알아듣는다 ('은혜가 무슨 뜻이야'처럼 알맹이가 있으면 아니다).
   static ({String type, int a, int b})? followUpOf(String question) {
-    var c = question.replaceAll(RegExp(r'''[\s?!.,~"'“”‘’]'''), '');
+    // '~'는 숫자 사이('16~18절')에 있을 때만 남긴다
+    // 띄어 쓴 '1 ~ 3절'도 읽도록 빈칸을 먼저 지운 뒤 '~'를 본다
+    var c = question.replaceAll(RegExp(r'\s'), '').replaceAll(RegExp(r'''[?!.,"'“”‘’]|(?<!\d)~|~(?!\d)'''), '');
     c = c.replaceFirst(RegExp(r'^(그럼|그러면|그리고|혹시)'), '');
     c = c.replaceFirst(
         RegExp(r'(좀)?(보여줘요?|보여주세요|읽어줘요?|읽어주세요|알려줘요?|알려주세요|찾아줘요?|해줘요?|해주세요|있어요?|있나요|있을까요?|뭐야|뭐예요|뭔가요|인가요|이에요|예요|이야|요)$'),
         '');
-    final forms = {c, c.replaceFirst(RegExp(r'(은|는|도|이|가|을|를)$'), '')};
+    // 끝의 토씨를 뗀 꼴도 본다. 다만 '전·뒤·앞' 한 글자만 남을 때는 '은/는'만 뗀다 —
+    // '전도'·'전가'를 '전'(앞 절)으로, '뒤가'를 '뒤'로 읽지 않게.
+    final bare = c.replaceFirst(RegExp(r'(은|는|도|이|가|을|를)$'), '');
+    final oneLetterMove = bare.length == 1 && '전뒤앞'.contains(bare) && !RegExp(r'(은|는)$').hasMatch(c);
+    final forms = {c, if (!oneLetterMove) bare}; // '뜻이'·'장을'·'책이'는 그대로 알아듣는다
     bool has(String pattern) => forms.any(RegExp(pattern).hasMatch);
     const obj = r'^(이|그|이거|그거|이게|그게|이건|그건|방금|위)?(말씀|절|구절|장|본문)?(의|에대한|에관한|은|는|이)?';
 
     for (final f in forms) {
-      final m = RegExp(r'^(\d+)(?:[-~–](\d+))?절$').firstMatch(f);
+      // 절 번호는 세 자리까지 (긴 숫자는 int.parse가 터진다)
+      final m = RegExp(r'^(\d{1,3})(?:[-~–](\d{1,3}))?절$').firstMatch(f);
       if (m != null) {
         final a = int.parse(m[1]!);
         return (type: 'verse', a: a, b: m[2] == null ? a : int.parse(m[2]!));
@@ -534,20 +583,42 @@ class HelperService {
     }
     final book = prev.book!, ch = prev.chapter;
     final name = _name(book);
-    final count = (await _chapter(book, ch)).length;
+    final vs = await _chapter(book, ch);
+    final count = vs.length;
+    // [from]절부터 글이 있는 첫 절 ~ 거기서 n절 (합쳐져 비어 있는 절은 건너뛴다). 없으면 null.
+    (int, int)? span(List<String> list, int from, int n) {
+      var a = from;
+      while (a <= list.length && list[a - 1].trim().isEmpty) {
+        a++;
+      }
+      if (a > list.length) return null;
+      var b = (a + n - 1).clamp(a, list.length);
+      while (b > a && list[b - 1].trim().isEmpty) {
+        b--;
+      }
+      return (a, b);
+    }
+
     switch (f.type) {
       case 'next':
         final n = (prev.v2 - prev.v1 + 1).clamp(1, 3);
-        if (prev.v2 < count) {
-          final a = prev.v2 + 1, b = (prev.v2 + n).clamp(a, count);
-          return _refAnswer(book, ch, a, b, lead: '이어지는 말씀이에요.');
-        }
+        final here = span(vs, prev.v2 + 1, n);
+        if (here != null) return _refAnswer(book, ch, here.$1, here.$2, lead: '이어지는 말씀이에요.');
         if (ch < _chapterCount(book)) {
-          return _refAnswer(book, ch + 1, 1, n, lead: '$name $ch${_unit(book)}은 거기까지예요. ${ch + 1}${_unit(book)}으로 이어져요.');
+          final there = span(await _chapter(book, ch + 1), 1, n); // 다음 장의 절 수를 넘지 않게
+          if (there != null) {
+            return _refAnswer(book, ch + 1, there.$1, there.$2,
+                lead: '$name $ch${_unit(book)}은 거기까지예요. ${ch + 1}${_unit(book)}으로 이어져요.');
+          }
         }
         return HelperAnswer(kind: 'none', text: '$name의 마지막 절이에요.', context: prev);
       case 'prev':
-        if (prev.v1 > 1) return _refAnswer(book, ch, prev.v1 - 1, prev.v1 - 1, lead: '바로 앞 절이에요.');
+        var p = prev.v1 - 1;
+        if (p > count) p = count;
+        while (p >= 1 && vs[p - 1].trim().isEmpty) {
+          p--;
+        }
+        if (p >= 1) return _refAnswer(book, ch, p, p, lead: '바로 앞 절이에요.');
         return HelperAnswer(kind: 'none', text: '$name $ch${_unit(book)}의 첫 절이에요.', context: prev);
       case 'verse':
         if (f.a < 1 || f.a > count) {
@@ -569,6 +640,21 @@ class HelperService {
         return _chapterAnswer(book, ch);
       case 'book':
         return _bookAnswer(book);
+    }
+    return null;
+  }
+
+  /// 물음 속의 책 이름 — 띄어 쓴 낱말이 책 이름이거나 '책 이름(+서)+토씨'일 때만.
+  /// 글자가 들어 있기만 하면 맞추던 때는 '요나단'이 요나, '돌아가신'이 아가, '미가엘'이 미가가 되었다.
+  static String? bookIn(String q) {
+    final s = q.replaceAll(RegExp(r'''[?!.,~"'“”‘’]'''), ' ');
+    const tail = r'서?(?:이라는|라는|이란|란|에서|에는|은요|는요|은|는|이|가|의|을|를|도|에)?(?=\s|$)';
+    for (final b in BookSelectPage.allBooks) {
+      final key = b['key'] as String;
+      for (final name in {BibleBookNames.get(key, AppLocale.current), b['name'] as String}) {
+        if (name.isEmpty) continue;
+        if (RegExp('(?:^|\\s)${RegExp.escape(name)}$tail', caseSensitive: false).hasMatch(s)) return key;
+      }
     }
     return null;
   }
@@ -631,7 +717,7 @@ class HelperService {
     }
 
     // ── 곳 ('베들레헴이 어디예요?', '에베소 지도') — 성경 지도에 있는 곳만 ──
-    if (RegExp(r'어디|어느 ?쪽|위치|지도').hasMatch(q)) {
+    if (RegExp(r'어디|어느 ?쪽|위치|지도(?!자)').hasMatch(q)) {
       final a = await _placeAnswer(q);
       if (a != null) return a;
     }
@@ -641,13 +727,8 @@ class HelperService {
     // ── 책 ('로마서는 어떤 책', '시편은 몇 장', '창세기 누가 썼어') ──
     final bookCue = RegExp(r'어떤 책|무슨 책|몇 ?장|몇 ?편|누가 썼|저자|쓴 사람|언제 쓰|기록 연대|소개|줄거리|내용|주제');
     if (bookCue.hasMatch(q)) {
-      for (final b in BookSelectPage.allBooks) {
-        final key = b['key'] as String;
-        final name = BibleBookNames.get(key, AppLocale.current);
-        final ko = b['name'] as String;
-        if (!q.contains(name) && !q.contains(ko)) continue;
-        return _bookAnswer(key);
-      }
+      final key = bookIn(q);
+      if (key != null) return _bookAnswer(key);
     }
 
     // ── 구절 ('요 3:16 보여 줘', '시편 23편', '요 3:16 주석', '시편 23편 찬송') ──

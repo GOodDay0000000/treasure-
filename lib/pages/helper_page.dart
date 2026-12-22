@@ -49,6 +49,7 @@ class _HelperPageState extends State<HelperPage> {
   final _turns = <_Turn>[];
   String _version = kDefaultVersion;
   HelperContext? _context; // 바로 앞 답이 무엇에 관한 것이었는지 (이어 묻기)
+  Future<void> _queue = Future.value(); // 물음은 한 번에 하나씩 — 앞 답의 자리가 정해진 뒤에 다음 물음을 푼다
 
   static List<HelperMemo> _findMemos(String q) => [
         for (final m in MemoService.search(q))
@@ -108,18 +109,29 @@ class _HelperPageState extends State<HelperPage> {
     setState(() => _turns.add(turn));
     _show(turn);
     SearchHistory.add(q);
+    // 찾는 중에 또 물으면('다음 절'을 연달아 누르기 등) 줄을 세운다. 겹쳐 돌면 둘 다 같은 앞 답에 기대고,
+    // 늦게 온 답이 자리를 덮어쓴다.
+    final run = _queue.then((_) => _answer(turn));
+    _queue = run.catchError((_) {});
+    await run;
+  }
+
+  Future<void> _answer(_Turn turn) async {
+    if (!mounted) return;
     HelperAnswer a;
+    var failed = false;
     try {
       a = await HelperService(
         searchAll: DictionaryCatalog(context).searchAll,
         version: _version,
         memos: _findMemos,
-      ).answer(q, prev: _context);
+      ).answer(turn.question, prev: _context);
     } catch (_) {
+      failed = true;
       a = const HelperAnswer(kind: 'none', text: '찾는 중에 문제가 생겼어요. 다시 물어봐 주세요.');
     }
     if (!mounted) return;
-    _context = a.context;
+    if (!failed) _context = a.context; // 문제가 생긴 물음 때문에 읽던 자리를 잃지 않는다
     setState(() => turn.answer = a);
     _show(turn);
   }

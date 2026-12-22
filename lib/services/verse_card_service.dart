@@ -62,34 +62,53 @@ class VerseCards {
   static final ValueNotifier<int> changes = ValueNotifier(0);
 
   /// 새 카드가 앞에
-  static Future<List<VerseCardSpec>> load() async {
+  static Future<List<VerseCardSpec>> load() async => (await _read()).cards;
+
+  /// 한 장씩 읽는다. 못 읽는 카드 하나 때문에 나머지를 버리지 않는다.
+  /// kept = 못 읽은 카드(적힌 그대로 다시 써 둔다), broken = 통째로 못 읽은 원래 글(덮어쓰기 전에 따로 남긴다)
+  static Future<({List<VerseCardSpec> cards, List<dynamic> kept, String? broken})> _read() async {
     final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (raw == null) return [];
+    final cards = <VerseCardSpec>[];
+    final kept = <dynamic>[];
+    if (raw == null) return (cards: cards, kept: kept, broken: null);
+    List<dynamic> list;
     try {
-      return [for (final e in jsonDecode(raw) as List) VerseCardSpec.fromJson(e as Map<String, dynamic>)];
+      list = jsonDecode(raw) as List;
     } catch (_) {
-      return [];
+      return (cards: cards, kept: kept, broken: raw);
     }
+    for (final e in list) {
+      try {
+        cards.add(VerseCardSpec.fromJson(e as Map<String, dynamic>));
+      } catch (_) {
+        kept.add(e);
+      }
+    }
+    return (cards: cards, kept: kept, broken: null);
   }
 
-  static Future<void> _save(List<VerseCardSpec> list) async {
-    (await SharedPreferences.getInstance())
-        .setString(_key, jsonEncode([for (final c in list.take(maxCards)) c.toJson()]));
+  static Future<void> _save(List<VerseCardSpec> list, {List<dynamic> kept = const [], String? broken}) async {
+    final p = await SharedPreferences.getInstance();
+    // 읽지 못한 옛 글은 지우지 않고 다른 이름으로 남겨 둔다
+    if (broken != null) await p.setString('${_key}_unreadable_${DateTime.now().millisecondsSinceEpoch}', broken);
+    await p.setString(_key, jsonEncode([for (final c in list.take(maxCards)) c.toJson(), ...kept]));
     changes.value++;
   }
 
   static Future<void> add(VerseCardSpec c) async {
-    final list = await load();
-    // 같은 말씀·같은 모양을 다시 저장하면 하나만
-    list.removeWhere((e) =>
+    final r = await _read();
+    // 같은 말씀·같은 모양을 다시 저장하면 하나만. '내 글' 카드는 글이 다르면 다른 카드다
+    r.cards.removeWhere((e) =>
         e.book == c.book && e.chapter == c.chapter && e.v1 == c.v1 && e.v2 == c.v2 &&
-        e.bg == c.bg && e.tall == c.tall && e.serif == c.serif);
-    await _save([c, ...list]);
+        e.bg == c.bg && e.tall == c.tall && e.serif == c.serif &&
+        (!c.isOwn || e.text == c.text));
+    await _save([c, ...r.cards], kept: r.kept, broken: r.broken);
   }
 
   static Future<void> remove(VerseCardSpec c) async {
-    final list = await load();
-    list.removeWhere((e) => e.created == c.created && e.book == c.book && e.v1 == c.v1);
-    await _save(list);
+    final r = await _read();
+    r.cards.removeWhere((e) =>
+        e.created == c.created && e.book == c.book && e.v1 == c.v1 && (!c.isOwn || e.text == c.text));
+    await _save(r.cards, kept: r.kept, broken: r.broken);
   }
 }

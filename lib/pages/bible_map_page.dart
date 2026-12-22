@@ -24,6 +24,12 @@ const _views = <(String, double, double, double, double)>[
   ('애굽과 광야', 29.5, 36.0, 27.5, 32.0),
 ];
 
+/// 가장 가까이 당길 수 있는 배율 — 손으로 당길 때와 앱이 곳으로 옮길 때가 같아야 한다
+const _maxScale = 60.0;
+
+/// 이름으로 본문을 찾아도 되는 곳인가 — 한두 글자 이름(단·아이·가나·실로·수가)은 다른 낱말이 더 많이 걸린다
+bool _searchable(String name) => name.replaceAll(' ', '').runes.length >= 3;
+
 class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderStateMixin {
   final _ctrl = TransformationController();
   late final _anim =
@@ -61,13 +67,16 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
       _viewport.width / MapData.sceneWidth, _viewport.height / MapData.sceneHeight);
 
   Matrix4 _fit(Rect r) {
+    // 손으로 당길 수 있는 배율 안에서만 (넓은 화면에서 가까운 곳을 열 때 _maxScale을 넘지 않게)
     final s = math.max(
-        _minScale, math.min(_viewport.width / r.width, _viewport.height / r.height));
-    // 지도 밖이 보이지 않게 가장자리에서 멈춘다
-    final tx = (_viewport.width / 2 - r.center.dx * s)
-        .clamp(_viewport.width - MapData.sceneWidth * s, 0.0);
-    final ty = (_viewport.height / 2 - r.center.dy * s)
-        .clamp(_viewport.height - MapData.sceneHeight * s, 0.0);
+        _minScale,
+        math.min(_maxScale, math.min(_viewport.width / r.width, _viewport.height / r.height)));
+    // 지도 밖이 보이지 않게 가장자리에서 멈춘다.
+    // 아래 끝은 0을 넘지 않게 — 배율이 _minScale일 때 소수 계산 끝자리 때문에 아주 작은 양수가 되면 clamp가 터진다
+    final minX = math.min(0.0, _viewport.width - MapData.sceneWidth * s);
+    final minY = math.min(0.0, _viewport.height - MapData.sceneHeight * s);
+    final tx = (_viewport.width / 2 - r.center.dx * s).clamp(minX, 0.0);
+    final ty = (_viewport.height / 2 - r.center.dy * s).clamp(minY, 0.0);
     return Matrix4(s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1, 0, tx, ty, 0, 1);
   }
 
@@ -202,7 +211,7 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: StudyTag('바울의 길',
+                child: StudyTag('성경 속 길',
                     key: const ValueKey('map-routes'), selected: route != null, onTap: _pickRoute),
               ),
               for (final v in _views)
@@ -248,7 +257,7 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
                         transformationController: _ctrl,
                         constrained: false,
                         minScale: _minScale,
-                        maxScale: 60,
+                        maxScale: _maxScale,
                         onInteractionStart: (_) {
                           _anim.stop();
                           if (_view.isNotEmpty) setState(() => _view = '');
@@ -281,7 +290,7 @@ class _BibleMapPageState extends State<BibleMapPage> with SingleTickerProviderSt
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line, width: 0.8))),
           child: Text(
-            '${route != null ? '점선은 사도행전에 나오는 순서 · 실제 길 모양은 아니에요' : '곳을 누르면 말씀이 보여요 · 빈 동그라미는 추정 위치'}\n'
+            '${route != null ? '점선은 ${route.basis} · 실제 길 모양은 아니에요' : '곳을 누르면 말씀이 보여요 · 빈 동그라미는 추정 위치'}\n'
             '자리 OpenBible.info (CC BY 4.0) · 땅 모양 Natural Earth',
             textAlign: TextAlign.center,
             style: c.small.copyWith(fontSize: 12),
@@ -512,6 +521,12 @@ class _PlaceSheet extends StatelessWidget {
             Text(p.name, style: c.serif(24)),
             const SizedBox(height: 4),
             Text('${p.kindLabel} · ${p.en} · 성경에 ${p.count}절', style: c.small),
+            if (p.note != null)
+              Padding(
+                key: const ValueKey('map-place-note'),
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(p.note!, style: c.small.copyWith(color: c.ink)),
+              ),
             if (p.guess)
               Container(
                 margin: const EdgeInsets.only(top: 12),
@@ -532,13 +547,16 @@ class _PlaceSheet extends StatelessWidget {
               child: Container(width: 28, height: 2, color: c.gold)),
             const SizedBox(height: 4),
             for (final r in p.refs) VerseQuote(r),
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: StudyTag("'${p.name}' 더 찾아보기",
-                  key: const ValueKey('map-place-search'),
-                  onTap: () => openSearch(context, p.name)),
-            ),
+            // 짧은 이름은 찾기 결과가 거의 다른 낱말이라 단추를 두지 않는다
+            if (_searchable(p.name)) ...[
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: StudyTag("'${p.name}' 더 찾아보기",
+                    key: const ValueKey('map-place-search'),
+                    onTap: () => openSearch(context, p.name)),
+              ),
+            ],
           ],
         ),
       ),
@@ -704,10 +722,10 @@ class _RouteList extends StatelessWidget {
       maxChildSize: 0.9,
       expand: false,
       builder: (_, scroll) => _sheetBox(c, scroll, [
-        Text('바울의 길', style: c.serif(22)),
+        Text('성경 속 길', style: c.serif(22)),
         const SizedBox(height: 6),
         Text(
-          '사도행전에 이름이 나오는 순서대로 곳을 이었어요. 지도에 있는 곳만 이었고, '
+          '본문에 이름이 나오는 순서대로 곳을 이었어요. 지도에 있는 곳만 이었고, '
           '선은 실제로 다닌 길의 모양이 아니에요.',
           style: c.small,
         ),
@@ -763,6 +781,12 @@ class _RouteSheet extends StatelessWidget {
         Text(route.name, style: c.serif(22)),
         const SizedBox(height: 4),
         Text('${route.range} · 본문에 나오는 순서', style: c.small),
+        if (route.note != null)
+          Padding(
+            key: const ValueKey('map-route-note'),
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(route.note!, style: c.small.copyWith(color: c.ink)),
+          ),
         const SizedBox(height: 14),
         Align(
               alignment: Alignment.centerLeft,
@@ -784,7 +808,9 @@ class _RouteSheet extends StatelessWidget {
                               fontSize: 14, fontWeight: FontWeight.w800, color: c.gold)),
                     ),
                     Expanded(child: Text(s.place.name, style: c.serif(17))),
-                    Text('지도에서', style: c.small.copyWith(fontSize: 12)),
+                    Text(s.place.guess ? '추정 · 지도에서' : '지도에서',
+                        key: s.place.guess ? ValueKey('map-stop-guess-$i') : null,
+                        style: c.small.copyWith(fontSize: 12)),
                   ]),
                 ),
               ),
