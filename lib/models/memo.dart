@@ -50,12 +50,17 @@ const List<(int, int)> kInkPairs = [
   (0xFFB8902F, 0xFFC9A84C), // 금
 ];
 
-/// 저장된 여백 노트 잉크를 지금 화면(라이트/다크)에서 잘 보이는 짝 색으로.
-/// 짝이 없는 색(말씀메모 편집기의 펜·지우개)은 그대로 둔다.
+/// 저장된 잉크를 지금 화면(라이트/다크)에서 잘 보이는 짝 색으로.
+/// 말씀메모 편집기의 첫 펜(라이트에선 검정, 다크에선 흰색)도 서로 짝이다 —
+/// 검은 바탕에 검은 글씨, 흰 바탕에 흰 글씨가 되지 않게.
+/// 짝이 없는 색(편집기의 빨강·초록 등)은 그대로 둔다.
 Color inkFor(Color c, bool isDark) {
   final v = c.toARGB32();
   for (final (light, dark) in kInkPairs) {
     if (v == light || v == dark) return Color(isDark ? dark : light);
+  }
+  if (v == 0xFF000000 || v == 0xFFFFFFFF) {
+    return Color(isDark ? 0xFFFFFFFF : 0xFF000000);
   }
   return c;
 }
@@ -208,6 +213,19 @@ class Memo {
         .join(' · ');
     if (verseLabels.isNotEmpty) return verseLabels;
     return '내용 없음';
+  }
+
+  /// 목록에서 찾을 때 보는 글 — 제목 + 적은 글 전체 + 달린 절마다 표시와 본문, 모두 소문자로.
+  /// (미리보기는 60자에서 끊기고 첫 절만 보여서 찾기에 쓰면 뒤쪽 글·둘째 절을 놓친다)
+  String get searchText {
+    final delta = quillDelta;
+    return [
+      title,
+      if (delta != null && delta.isNotEmpty) extractPlainText(delta),
+      content,
+      for (final b in verses)
+        if (b.verseRef != null) ...[b.verseRef!.label, b.verseRef!.verseText],
+    ].join(' ').toLowerCase();
   }
 
   // 첫 구절 + 나머지 개수 (예: '창세기 1:2 외 2절')

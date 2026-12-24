@@ -167,6 +167,18 @@ class _BookSelectPageState extends State<BookSelectPage> {
     _loadPrefs();
   }
 
+  // 홈은 탭 뒤에 살아 있다(IndexedStack). 다른 탭에서 본문을 읽거나 번역본을 바꾸고
+  // 돌아오면 읽던 자리·번역본을 다시 읽는다 — 안 그러면 예전 자리로 열고 번역본을 되돌려 쓴다
+  bool _shown = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = Visibility.of(context);
+    if (shown && !_shown) _loadPrefs();
+    _shown = shown;
+  }
+
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final savedVersion = prefs.getString('last_version') ?? kDefaultVersion;
@@ -217,6 +229,8 @@ class _BookSelectPageState extends State<BookSelectPage> {
     // 읽는 사이 자리가 바뀌었으면 나중 것이 맞다
     if (!mounted || (version, book, chapter) != (_version, _bookKey, _chapter)) return;
     setState(() {
+      // 이 장에 없는 절이 저장돼 있으면 장 처음부터 ('99절부터 이어서 읽기'가 되지 않게)
+      if (verses.isNotEmpty && (_verse < 1 || _verse > verses.length)) _verse = 1;
       _pageVerses = verses;
       _ribbons = ribbons;
     });
@@ -256,8 +270,7 @@ class _BookSelectPageState extends State<BookSelectPage> {
   void _runShortcut(String key) {
     switch (key) {
       case 'search':
-        Navigator.push(context,
-            MaterialPageRoute(builder: (_) => SearchPage()));
+        openSearch(context).then((_) => _loadPrefs()); // 찾아서 읽고 온 자리
         break;
       case 'memo':
         Navigator.push(context,
@@ -266,11 +279,13 @@ class _BookSelectPageState extends State<BookSelectPage> {
         break;
       case 'dictionary':
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => DictionaryPage()));
+            MaterialPageRoute(builder: (_) => DictionaryPage()))
+            .then((_) => _loadPrefs());
         break;
       case 'tracker':
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const BibleTrackerPage()));
+            MaterialPageRoute(builder: (_) => const BibleTrackerPage()))
+            .then((_) => _loadPrefs());
         break;
       case 'listen':
         Navigator.push(
@@ -293,11 +308,13 @@ class _BookSelectPageState extends State<BookSelectPage> {
         break;
       case 'kids':
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const KidsBiblePage()));
+            MaterialPageRoute(builder: (_) => const KidsBiblePage()))
+            .then((_) => _loadPrefs());
         break;
       case 'mypage':
         Navigator.push(context,
-            MaterialPageRoute(builder: (_) => MyPage()));
+            MaterialPageRoute(builder: (_) => MyPage()))
+            .then((_) => _loadPrefs()); // 설정에서 바꾼 번역본
         break;
     }
   }
@@ -692,13 +709,14 @@ class _BookSelectPageState extends State<BookSelectPage> {
           IconButton(
             tooltip: '검색',
             icon: TIcon(TG.find, color: isDark ? const Color(0xFFE8E3D8) : primary, size: 25),
-            onPressed: () => openSearch(context),
+            onPressed: () => openSearch(context).then((_) => _loadPrefs()),
           ),
           // 연구모드 토글
           // 마이페이지
           GestureDetector(
             onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => MyPage())),
+                MaterialPageRoute(builder: (_) => MyPage()))
+                .then((_) => _loadPrefs()),
             child: Container(
               width: 32, height: 32,
               margin: const EdgeInsets.only(right: 16),

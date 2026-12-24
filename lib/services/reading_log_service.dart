@@ -13,6 +13,9 @@ String isoDate(DateTime d) =>
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// 하루 전 날짜. 달력 날짜로 뺀다 — 24시간을 빼면 서머타임이 시작되는 날(23시간)을 건너뛴다.
+DateTime dayBefore(DateTime d) => DateTime(d.year, d.month, d.day - 1);
+
 /// 바이블 트래커 켜기/끄기 ('tracker_enabled', 기본 켜짐).
 /// 끄면 홈 단축·활동 탭에서 트래커가 사라지고 날짜별 기록도 멈춘다.
 /// 켜 둔 동안 쌓인 기록·플랜은 지우지 않는다.
@@ -64,20 +67,27 @@ class ReadingLogService {
   static int currentStreak(Set<String> days, {DateTime? today}) {
     var cursor = dateOnly(today ?? DateTime.now());
     if (!days.contains(isoDate(cursor))) {
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = dayBefore(cursor);
       if (!days.contains(isoDate(cursor))) return 0;
     }
     var n = 0;
     while (days.contains(isoDate(cursor))) {
       n++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = dayBefore(cursor);
     }
     return n;
   }
 
   /// 가장 길었던 연속 읽기
   static int longestStreak(Set<String> days) {
-    final sorted = days.map(DateTime.tryParse).whereType<DateTime>().toList()..sort();
+    // 날짜만 UTC로 옮겨 센다 (지역 시각 자정끼리의 차이는 서머타임 날에 23시간이라 연속이 끊긴 것처럼 보인다)
+    final sorted = days
+        .map(DateTime.tryParse)
+        .whereType<DateTime>()
+        .map((d) => DateTime.utc(d.year, d.month, d.day))
+        .toSet()
+        .toList()
+      ..sort();
     var best = 0, run = 0;
     DateTime? prev;
     for (final d in sorted) {

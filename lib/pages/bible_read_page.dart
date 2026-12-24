@@ -43,15 +43,77 @@ import 'sheets/treasure_icons.dart';
 import 'verse_card_page.dart';
 import '../services/verse_card_service.dart';
 
-/// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
-const _emptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
+/// 빈 절(이 번역본에서 앞뒤 절에 합쳐졌거나 본문이 없는 절) 자리에 보여 주는 앱 안내.
+/// 성경 본문이 아니다 — 화면에 그릴 때만 쓰고(verseDisplayText),
+/// 복사·카드·말씀메모·듣기에는 절대 넘기지 않는다.
+const kEmptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
 
-List<String> _parseChapterJson(String raw) {
+/// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
+/// 저장된 그대로 돌려준다 — 빈 절은 빈 글('')인 채로 (본문 목록이 하나뿐인 기준).
+@visibleForTesting
+List<String> parseChapterJson(String raw) {
   final data = json.decode(raw) as List<dynamic>;
-  return data.map((e) {
-    final verse = e.toString();
-    return verse.trim().isEmpty ? _emptyVerseNotice : verse;
-  }).toList();
+  return data.map((e) => e.toString()).toList();
+}
+
+/// 빈 절인지 (앞뒤 절에 합쳐진 절)
+bool isMergedVerse(String text) => text.trim().isEmpty;
+
+/// 화면에 그릴 글: 본문은 그대로, 빈 절만 안내로 바꾼다.
+String verseDisplayText(String text) =>
+    isMergedVerse(text) ? kEmptyVerseNotice : text;
+
+/// 복사할 글: 고른 절 가운데 본문이 있는 절만 '번호 본문' 한 줄씩. 빈 절은 뺀다.
+@visibleForTesting
+List<String> copyLinesOf(List<String> verses, Iterable<int> selected) {
+  final sorted = selected.toList()..sort();
+  return [
+    for (final n in sorted)
+      if (n >= 1 && n <= verses.length && !isMergedVerse(verses[n - 1]))
+        '$n ${verses[n - 1]}',
+  ];
+}
+
+/// 말씀 카드에 담을 범위와 글. 빈 절은 글에서 빼고 범위도 본문이 있는 절로 좁힌다.
+/// 본문이 있는 절이 하나도 없으면 null.
+@visibleForTesting
+({int v1, int v2, String text})? cardTextOf(List<String> verses, Iterable<int> selected) {
+  final withText = [
+    for (final n in selected.toList()..sort())
+      if (n >= 1 && n <= verses.length && !isMergedVerse(verses[n - 1])) n,
+  ];
+  if (withText.isEmpty) return null;
+  return (
+    v1: withText.first,
+    v2: withText.last,
+    text: [for (final n in withText) verses[n - 1].trim()].join(' '),
+  );
+}
+
+/// 고른 절 이름표: 한 절 '창세기 1:3', 이어진 절 '창세기 1:3-7 · 5절',
+/// 띄엄띄엄 고른 절 '창세기 1:3 외 1절' (여백 노트와 같은 말투 — 이어진 범위처럼 보이지 않게).
+@visibleForTesting
+String verseRangeLabel(List<VerseRef> refs) {
+  if (refs.isEmpty) return '';
+  final first = refs.first;
+  if (refs.length == 1) return first.label;
+  final last = refs.last;
+  final contiguous = last.verse - first.verse + 1 == refs.length;
+  return contiguous
+      ? '${first.label}-${last.verse} · ${refs.length}절'
+      : '${first.label} 외 ${refs.length - 1}절';
+}
+
+/// 맨 위 절(읽던 자리) 고르기: 첫머리가 [topLine] 위로 넘어간 마지막 절,
+/// 그런 절이 없으면 화면에 있는 첫 절. [ys] = 절 번호 → 첫머리 화면 y.
+@visibleForTesting
+int? topVerseOf(Map<int, double> ys, double topLine) {
+  int? top, first;
+  ys.forEach((n, y) {
+    if (first == null || n < first!) first = n;
+    if (y <= topLine && (top == null || n > top!)) top = n;
+  });
+  return top ?? first;
 }
 
 class BibleReadPage extends StatefulWidget {
@@ -66,6 +128,8 @@ class BibleReadPage extends StatefulWidget {
   /// 본문 안에서 건너뛰어 열린 경우 true — 뒤로 가기 기록을 이어 간다.
   /// 홈·검색 등 바깥에서 열면 false라서 기록을 새로 시작한다.
   final bool   keepHistory;
+  /// 이어 갈 뒤로 가기 기록 (keepHistory일 때 앞 본문 화면이 넘겨 준다)
+  final ReadingHistory? history;
   /// 열자마자 음성 성경으로 읽기 시작 (홈 '듣기')
   final bool   autoListen;
 
@@ -79,6 +143,7 @@ class BibleReadPage extends StatefulWidget {
     this.highlightVerse,
     this.resumeVerse,
     this.keepHistory = false,
+    this.history,
     this.autoListen = false,
   });
 
@@ -178,6 +243,10 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 하이라이트 절 만료 여부 ──────────────────────────────────
   bool _highlightExpired = false;
+  bool _highlightDone = false;   // 그 절로 가서 비추는 일은 처음 한 번만
+
+  // ── 뒤로 가기 기록 (이 본문 줄기만의 것) ──────────────────────
+  late final ReadingHistory _history;
 
   // ── 떠 있는 막대 펼침/접힘 (접히면 자리 알약) ──────────────────
   bool     _bottomBarVisible = true;
@@ -198,7 +267,8 @@ class _BibleReadPageState extends State<BibleReadPage>
       end:   Offset.zero,
     ).animate(CurvedAnimation(parent: _barController, curve: Curves.easeOut));
 
-    if (!widget.keepHistory) ReadingHistory.clear();
+    // 뒤로 가기 기록은 이 본문 줄기의 것 — 위에 다른 본문이 열려도 지워지지 않는다
+    _history = (widget.keepHistory ? widget.history : null) ?? ReadingHistory();
     _audio.addListener(_onAudio);
     ParagraphService.load().then((_) {
       if (mounted) setState(() {});
@@ -470,7 +540,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     final path = 'assets/bible/${widget.version}/${widget.bookKey}/$chapter.json';
     final raw  = await rootBundle.loadString(path);
     // jsonDecode를 isolate에서 실행 — 메인 스레드 프레임 드롭 방지
-    final list = await compute(_parseChapterJson, raw);
+    final list = await compute(parseChapterJson, raw);
     _chapterCache[chapter] = list;
     // 현재 장에서 ±3 범위 밖은 메모리 정리 (프리로드 범위 확대)
     _chapterCache.removeWhere((k, _) => (k - _currentChapter).abs() > 3);
@@ -500,7 +570,6 @@ class _BibleReadPageState extends State<BibleReadPage>
         verses = cached;
         isLoading = false;
         _verseKeys.clear();
-        _highlightExpired = false;
         // 방어적 초기화 — chapter가 바뀐 직후 선택 잔존 방지
         if (chapter != _currentChapter || _selectedVerses.isNotEmpty) {
           _selectedVerses = <int>{};
@@ -511,12 +580,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       // 펼친 장 기록
       ExperienceService.markChapterRead(widget.bookKey, chapter);
       _maybeResume(chapter);
-      if (widget.highlightVerse != null && chapter == widget.chapter) {
-        _scrollToVerse(widget.highlightVerse!);
-        Future.delayed(const Duration(milliseconds: 1500), () {
-          if (mounted) setState(() => _highlightExpired = true);
-        });
-      }
+      _maybeHighlight(chapter);
       _preloadNeighbors(chapter);
       return;
     }
@@ -524,7 +588,6 @@ class _BibleReadPageState extends State<BibleReadPage>
     setState(() {
       isLoading = true;
       _verseKeys.clear();
-      _highlightExpired = false;
       // 방어적 초기화
       _selectedVerses = <int>{};
     });
@@ -540,13 +603,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       // 펼친 장 기록
       ExperienceService.markChapterRead(widget.bookKey, chapter);
       _maybeResume(chapter);
-      if (widget.highlightVerse != null && chapter == widget.chapter) {
-        _scrollToVerse(widget.highlightVerse!);
-        // 1.5초 후 하이라이트 자동 소멸
-        Future.delayed(const Duration(milliseconds: 1500), () {
-          if (mounted) setState(() => _highlightExpired = true);
-        });
-      }
+      _maybeHighlight(chapter);
       _preloadNeighbors(chapter);
     } catch (e) {
       if (!mounted) return;
@@ -558,6 +615,19 @@ class _BibleReadPageState extends State<BibleReadPage>
   void _refreshRangeSoon() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _updateTopVerse();
+    });
+  }
+
+  // ── 찾아온 절로 가서 잠깐 비추기 (처음 한 번만) ─────────────
+  // 다른 장으로 넘겼다가 처음 연 장으로 돌아올 때마다 되풀이하지 않는다.
+  void _maybeHighlight(int chapter) {
+    final v = widget.highlightVerse;
+    if (_highlightDone || v == null || chapter != widget.chapter) return;
+    _highlightDone = true;
+    _scrollToVerse(v);
+    // 1.5초 후 하이라이트 자동 소멸
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _highlightExpired = true);
     });
   }
 
@@ -578,26 +648,48 @@ class _BibleReadPageState extends State<BibleReadPage>
   // 화면 맨 위에 보이는 절을 읽던 자리로 저장한다.
   // 각 절 첫머리 표지의 화면 위치로: 맨 위 절 = 첫머리가 화면 위쪽 선을 넘은
   // 마지막 절(그 절이 위로 이어져 보이는 중), 쪽 머리 끝 = 화면 안에서 시작한 마지막 절.
+  //
+  // 앱이 어떤 절로 옮겨 준 자리(_scrollToVerse)에서는 그 절이 읽던 자리다:
+  // 옮기는 동안에는 지나가는 절을 저장하지 않고, 다 옮긴 뒤 손으로 넘기기 전까지는
+  // 그 절을 그대로 둔다 (장 끝이라 맨 위까지 못 올라간 절도 앞 절로 밀리지 않게).
   void _updateTopVerse() {
     final mq = MediaQuery.of(context);
-    final topLine = mq.padding.top + kToolbarHeight + _fontSize * 0.8;
+    final topLine = _topLine;
     final bottomLine = mq.size.height - mq.padding.bottom - 40;
-    int? top, first, end;
+    final ys = <int, double>{};
+    int? end;
     for (final e in _verseKeys.entries) {
       final box = e.value.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.attached) continue;
       final y = box.localToGlobal(Offset.zero).dy;
-      if (first == null || e.key < first) first = e.key;
-      if (y <= topLine && (top == null || e.key > top)) top = e.key;
+      ys[e.key] = y;
       if (y < bottomLine && (end == null || e.key > end)) end = e.key;
     }
-    final best = top ?? first;
+    int? best;
+    if (_jumping > 0) {
+      best = null; // 옮기는 중 — 읽던 자리는 건드리지 않는다
+    } else if (_jumpedVerse != null &&
+        _scrollController.hasClients &&
+        (_scrollController.position.pixels - _jumpedPixels).abs() < 1 &&
+        (ys[_jumpedVerse] ?? -1) >= 0 &&
+        ys[_jumpedVerse]! < bottomLine) {
+      best = _jumpedVerse; // 옮겨 준 자리 그대로
+    } else {
+      _jumpedVerse = null;
+      best = topVerseOf(ys, topLine);
+    }
     if (best != null && best != _topVerse) {
       _topVerse = best;
       _saveLastVerse(best);
     }
-    if (end != null && end != _visibleEnd && mounted) {
-      setState(() => _visibleEnd = end!);
+    // 쪽 머리에는 읽던 자리가 아니라 지금 화면 맨 위에 보이는 절을 적는다
+    // (장 끝 쪽 절로 옮겨 주면 그 절이 맨 위까지 못 올라온다)
+    final shown = _jumping > 0 ? _headVerse : (topVerseOf(ys, topLine) ?? _headVerse);
+    if (mounted && ((end != null && end != _visibleEnd) || shown != _headVerse)) {
+      setState(() {
+        if (end != null) _visibleEnd = end;
+        _headVerse = shown;
+      });
     }
   }
 
@@ -607,24 +699,54 @@ class _BibleReadPageState extends State<BibleReadPage>
     if (_visibleEnd == 0 || verses.isEmpty) {
       return '$book ${AppLocale.s.chapter(_currentChapter)}';
     }
-    final a = _topVerse.clamp(1, verses.length);
+    final a = (_headVerse ?? _topVerse).clamp(1, verses.length);
     final b = _visibleEnd.clamp(a, verses.length);
     return a == b ? '$book $_currentChapter:$a' : '$book $_currentChapter:$a–$b';
   }
 
   // ── 절 스크롤 추적 ─────────────────────────────────────────
+  // 맨 위 절을 가르는 선과 절을 옮겨 놓는 선. 옮겨 놓는 선이 가르는 선보다 조금 위라서
+  // 옮겨 온 절이 곧 '맨 위 절'이 된다 (예전엔 화면 16% 자리에 놓아서 가르는 선 아래였고,
+  // 이어 읽을 때마다 읽던 자리가 한 절씩 앞으로 밀렸다).
+  double get _topLine =>
+      MediaQuery.of(context).padding.top + kToolbarHeight + _fontSize * 0.8;
+  double get _jumpLine =>
+      MediaQuery.of(context).padding.top + kToolbarHeight + _fontSize * 0.5;
+
+  int _jumping = 0;            // 아직 끝나지 않은 '그 절로 옮기기' 수
+  int? _jumpedVerse;           // 마지막으로 옮겨 준 절
+  int? _headVerse;             // 쪽 머리에 적는 첫 절 (화면 맨 위에 보이는 절)
+  double _jumpedPixels = 0;    // 그때의 스크롤 자리
+
   void _scrollToVerse(int verseNum) {
+    _jumping++;
+    // 다음 프레임이 꼭 오게 (안 오면 아래 콜백이 안 불려 '옮기는 중'으로 남는다)
+    WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(milliseconds: 150), () {
-        final key = _verseKeys[verseNum];
-        final ctx = key?.currentContext;
-        if (ctx == null) return;
-        Scrollable.ensureVisible(
-          ctx,
-          duration:  const Duration(milliseconds: 450),
-          curve:     Curves.easeOutCubic,
-          alignment: 0.16,
-        );
+      Future.delayed(const Duration(milliseconds: 150), () async {
+        try {
+          if (!mounted || !_scrollController.hasClients) return;
+          final box = _verseKeys[verseNum]?.currentContext?.findRenderObject() as RenderBox?;
+          if (box == null || !box.attached) return;
+          final pos = _scrollController.position;
+          final y = box.localToGlobal(Offset.zero).dy;
+          final target = (pos.pixels + y - _jumpLine)
+              .clamp(pos.minScrollExtent, pos.maxScrollExtent);
+          await _scrollController.animateTo(
+            target,
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOutCubic,
+          );
+          if (!mounted || !_scrollController.hasClients) return;
+          // 손으로 끊지 않고 끝까지 옮겼을 때만 그 절을 읽던 자리로 붙잡아 둔다
+          if ((_scrollController.position.pixels - target).abs() < 1) {
+            _jumpedVerse = verseNum;
+            _jumpedPixels = _scrollController.position.pixels;
+          }
+        } finally {
+          _jumping--;
+          if (mounted && _jumping == 0) _updateTopVerse();
+        }
       });
     });
   }
@@ -642,9 +764,12 @@ class _BibleReadPageState extends State<BibleReadPage>
     final cached = _chapterCache[newChapter];
     setState(() {
       _currentChapter = newChapter;
-      // 선택 · 키 · 하이라이트 만료 · 하단바 표시 상태 전부 초기화
+      // 선택 · 키 · 하단바 표시 상태 전부 초기화
+      // (하이라이트는 되살리지 않는다 — 처음 연 장으로 돌아올 때마다 다시 비추지 않게)
       _selectedVerses = <int>{};
       _topVerse = 1;
+      _jumpedVerse = null;
+      _headVerse = null;
       _commentaryVerses = <int>{};
       _commentaryCount = 0;
       _hymnVerses = <int>{};
@@ -653,7 +778,6 @@ class _BibleReadPageState extends State<BibleReadPage>
       _visibleEnd = 0;
       _ink = [];
       _inkUndo.clear();
-      _highlightExpired = false;
       _bottomBarVisible = true;
       // 캐시 히트면 즉시 새 장 텍스트로, 아니면 잠시 빈 채로
       verses = cached ?? <String>[];
@@ -764,23 +888,58 @@ class _BibleReadPageState extends State<BibleReadPage>
     return keys.length == 1 ? keys.first : null;
   }
 
+  // 여백 노트를 적을 절: 고른 절(없으면 읽던 절) 가운데 본문이 있는 절만.
+  // 본문이 없는 절(앞뒤 절에 합쳐진 절)뿐이면 가장 가까운 본문 있는 절.
+  List<int> _noteVerses() {
+    final sel = _prunedSelection();
+    final want = sel.isNotEmpty ? (sel.toList()..sort()) : [_topVerse];
+    bool has(int n) => n >= 1 && n <= verses.length && !isMergedVerse(verses[n - 1]);
+    final ok = want.where(has).toList();
+    if (ok.isNotEmpty || verses.isEmpty) return ok.isNotEmpty ? ok : want;
+    for (var d = 1; d < verses.length; d++) {
+      if (has(want.first + d)) return [want.first + d];
+      if (has(want.first - d)) return [want.first - d];
+    }
+    return want;
+  }
+
   // ── 말씀메모 저장 (다중) ──────────────────────────────────
   // 의미를 고르면 형광펜(HighlightService), 글을 쓰면 메모(MemoService),
   // 둘 다 없으면 '표시만'(BookmarkService)으로 저장한다.
   Future<void> _saveVerseMemo(String? meaning, String text,
       {bool writeMore = false}) async {
-    final refs = _selectedRefs();
-    if (refs.isEmpty) return;
+    final all = _selectedRefs();
+    if (all.isEmpty) return;
+    // 새로 남기는 것은 본문이 있는 절에만 — 빈 절(앞뒤 절에 합쳐진 절)에는 저장할 말씀이 없다.
+    // 이미 있던 표시를 푸는 일은 고른 절 모두에.
+    final refs = all.where((r) => !isMergedVerse(r.verseText)).toList();
     final initialMeaning = _computeSharedHighlight(_prunedSelection());
-    for (final ref in refs) {
+    var cleared = false;
+    for (final ref in all) {
       final h = _highlightsByVerse[ref.verse];
       final b = _bookmarksByVerse[ref.verse];
       if (meaning != null) {
+        if (isMergedVerse(ref.verseText)) continue;
         if (h?.colorKey != meaning) await HighlightService.save(ref, meaning);
         if (b != null) await BookmarkService.delete(b.id);
       } else if (initialMeaning != null && h != null) {
         await HighlightService.delete(h.id); // 고른 의미를 해제한 경우
+        cleared = true;
       }
+    }
+    if (refs.isEmpty) {
+      // 본문이 없는 절만 골랐다 — 예전에 남은 표시는 여기서 지워 준다
+      for (final ref in all) {
+        final b = _bookmarksByVerse[ref.verse];
+        if (meaning == null && b != null) {
+          await BookmarkService.delete(b.id);
+          cleared = true;
+        }
+      }
+      _clearSelection();
+      _loadChapterData(_currentChapter);
+      _snack(cleared ? '표시를 지웠어요' : '이 번역본에 본문이 없는 절이라 저장하지 않았어요');
+      return;
     }
     Memo? memo;
     if (text.trim().isNotEmpty) {
@@ -827,14 +986,12 @@ class _BibleReadPageState extends State<BibleReadPage>
   void _copyVerse() {
     final pruned = _prunedSelection();
     if (pruned.isEmpty) return;
-    final sorted = pruned.toList()..sort();
-    final lines = <String>[];
-    for (final n in sorted) {
-      final idx = n - 1;
-      if (idx < 0 || idx >= verses.length) continue;
-      lines.add('$n ${verses[idx]}');
+    // 빈 절(앞뒤 절에 합쳐진 절)의 안내 글은 본문이 아니므로 복사하지 않는다
+    final lines = copyLinesOf(verses, pruned);
+    if (lines.isEmpty) {
+      _snack('이 번역본에 본문이 없는 절이라 복사할 말씀이 없어요');
+      return;
     }
-    if (lines.isEmpty) return;
     Clipboard.setData(ClipboardData(text: lines.join('\n')));
     _snack('${lines.length}절 복사됐어요');
   }
@@ -844,14 +1001,17 @@ class _BibleReadPageState extends State<BibleReadPage>
     final sorted = _prunedSelection().toList()..sort();
     if (sorted.isEmpty) return;
     final contiguous = sorted.last - sorted.first == sorted.length - 1;
-    final text = [
-      for (final n in sorted)
-        if (n >= 1 && n <= verses.length) verses[n - 1].toString().trim()
-    ].where((t) => t.isNotEmpty).join(' ');
-    if (!contiguous || text.isEmpty) {
+    if (!contiguous) {
       _snack('카드에는 이어진 절을 골라 주세요');
       return;
     }
+    // 카드에는 성경 본문만 — 빈 절(앞뒤 절에 합쳐진 절)뿐이면 만들지 않는다
+    final card = cardTextOf(verses, sorted);
+    if (card == null) {
+      _snack('이 번역본에 본문이 없는 절이라 카드를 만들 수 없어요');
+      return;
+    }
+    final text = card.text;
     if (text.length > 260) {
       _snack('카드에 담기엔 길어요. 한두 절만 골라 주세요');
       return;
@@ -859,7 +1019,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     openVerseCardMaker(context,
         start: VerseCardSpec(
             book: widget.bookKey, chapter: _currentChapter,
-            v1: sorted.first, v2: sorted.last, text: text));
+            v1: card.v1, v2: card.v2, text: text));
   }
 
   // ── 주석 시트 ──────────────────────────────────────────────
@@ -970,7 +1130,7 @@ class _BibleReadPageState extends State<BibleReadPage>
   void _recordHere() {
     _updateTopVerse();
     final sel = _prunedSelection().toList()..sort();
-    ReadingHistory.push(ReadingSpot(
+    _history.push(ReadingSpot(
       bookKey: widget.bookKey,
       chapter: _currentChapter,
       verse: sel.isNotEmpty ? sel.first : _topVerse,
@@ -1001,6 +1161,7 @@ class _BibleReadPageState extends State<BibleReadPage>
           highlightVerse: quiet ? null : verse,
           resumeVerse: quiet ? verse : null,
           keepHistory: true,
+          history: _history,
         ),
         transitionsBuilder: (_, a, __, child) =>
             FadeTransition(opacity: a, child: child),
@@ -1009,7 +1170,7 @@ class _BibleReadPageState extends State<BibleReadPage>
   }
 
   void _goBack() {
-    final spot = ReadingHistory.pop();
+    final spot = _history.pop();
     if (spot == null) return;
     _goTo(spot.bookKey, spot.chapter,
         verse: spot.verse, record: false, quiet: true);
@@ -1239,6 +1400,11 @@ class _BibleReadPageState extends State<BibleReadPage>
     final refs = _selectedRefs();
     final hasMark = pruned.any(
         (n) => _highlightsByVerse.containsKey(n) || _bookmarksByVerse.containsKey(n));
+    // 빈 절(앞뒤 절에 합쳐진 절)만 골랐고 지울 표시도 없으면 남길 말씀이 없다
+    if (!hasMark && refs.every((r) => isMergedVerse(r.verseText))) {
+      _snack('이 번역본에 본문이 없는 절이라 말씀메모를 남길 수 없어요');
+      return;
+    }
     final memoCount = MemoService.getAll()
         .where((m) => m.verses.any((b) =>
             b.verseRef != null &&
@@ -1251,9 +1417,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (_) => _VerseMemoSheet(
-        rangeLabel: refs.length == 1
-            ? refs.first.label
-            : '${refs.first.label}-${refs.last.verse} · ${refs.length}절',
+        rangeLabel: verseRangeLabel(refs),
         initialMeaning: _computeSharedHighlight(pruned),
         hasMark: hasMark,
         memoCount: memoCount,
@@ -1536,7 +1700,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     // 폰의 뒤로 버튼(시스템 뒤로): 건너뛰기 기록이 있으면 먼저 그 자리로,
     // 없으면 평소처럼 화면을 닫는다. 위쪽 ← 버튼은 늘 홈으로 나간다.
     return PopScope(
-      canPop: ReadingHistory.isEmpty,
+      canPop: _history.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _goBack();
       },
@@ -1553,9 +1717,7 @@ class _BibleReadPageState extends State<BibleReadPage>
               bookKey: widget.bookKey,
               chapter: _currentChapter,
               verseCount: verses.length,
-              initialVerses: _prunedSelection().isNotEmpty
-                  ? (_prunedSelection().toList()..sort())
-                  : [_topVerse],
+              initialVerses: _noteVerses(),
               makeRef: _makeVerseRef,
               onGoToVerse: _scrollToVerse,
               onChanged: () => _loadChapterData(_currentChapter),
@@ -1707,11 +1869,11 @@ class _BibleReadPageState extends State<BibleReadPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!ReadingHistory.isEmpty)
+                  if (!_history.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(left: 12, bottom: 8),
                       child: _BackChip(
-                        label: _spotLabel(ReadingHistory.last!),
+                        label: _spotLabel(_history.last!),
                         isDark: isDark,
                         primary: primary,
                         onTap: _goBack,
@@ -1797,7 +1959,7 @@ class _BibleReadPageState extends State<BibleReadPage>
           ],
           // ── 뒤로 가기: 건너뛰기 전에 보던 자리 ────────────
           // 듣기 창이 열리면 숨기고, 재생 중에는 플레이어 위에 따로 쌓는다
-          if (!ReadingHistory.isEmpty &&
+          if (!_history.isEmpty &&
               _prunedSelection().isEmpty &&
               !_inkMode &&
               !_listenOpen &&
@@ -1809,7 +1971,7 @@ class _BibleReadPageState extends State<BibleReadPage>
               bottom: MediaQuery.of(context).padding.bottom +
                   (_bottomBarVisible ? 58 + 26 : 36 + 26),
               child: _BackChip(
-                label: _spotLabel(ReadingHistory.last!),
+                label: _spotLabel(_history.last!),
                 isDark: isDark,
                 primary: primary,
                 onTap: _goBack,
@@ -1822,6 +1984,10 @@ class _BibleReadPageState extends State<BibleReadPage>
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
               offset: _bottomBarVisible || _inkMode ? Offset.zero : const Offset(0, -1),
+              // 높이를 정해 준다 — Stack 안에서는 높이 제한이 없어 AppBar 속 Flexible이
+              // 디버그 빌드·위젯 테스트에서 오류를 냈다 (본문 위쪽 여백 _headerHeight와 같은 높이)
+              child: SizedBox(
+              height: _headerHeight,
               child: AppBar(
                 backgroundColor: bgColor,
                 surfaceTintColor: Colors.transparent,
@@ -1871,6 +2037,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                   // 오른쪽 균형용 (← 버튼과 같은 넓이) — 버튼은 아래 떠 있는 막대 ⋯ 메뉴에
                   const SizedBox(width: 48),
                 ],
+              ),
               ),
             ),
           ),
@@ -2039,9 +2206,11 @@ class _BibleReadPageState extends State<BibleReadPage>
         _verseTaps.add(tap);
       }
       spans.add(TextSpan(
-        text: vs[i],
+        text: verseDisplayText(vs[i]),
         recognizer: tap,
         style: TextStyle(
+          // 빈 절 안내는 본문과 헷갈리지 않게 흐린 색으로 (크기는 그대로 — 줄 높이·필기 자리 보존)
+          color: isMergedVerse(vs[i]) ? numBase : null,
           backgroundColor: bg,
           decoration: deco,
           decorationColor: decoColor,
@@ -2145,7 +2314,6 @@ class _BibleReadPageState extends State<BibleReadPage>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _chapterHeading(_currentChapter, primary),
-                if (hidden.isNotEmpty) _hiddenInkNote(hidden, isDark, primary),
                 ...(_verseLines
                     ? _verseLineWidgets(verses, _currentChapter, isDark, textColor, primary,
                         interactive: true)
@@ -2192,13 +2360,60 @@ class _BibleReadPageState extends State<BibleReadPage>
                 onScrollBy: _inkScrollBy,
               ),
             ),
+          // 다른 보기에서 쓴 필기 안내 — 본문 위에 겹쳐 띄운다 (장 머리 옆 빈 자리).
+          // 본문 줄 사이에 끼워 넣으면 글이 그만큼 밀려 써 둔 필기가 글자와 어긋난다.
+          if (hidden.isNotEmpty)
+            Positioned(
+              top: 12 + _headerHeight + 4,
+              right: 14,
+              child: _hiddenInkChip(hidden, isDark, primary),
+            ),
         ]),
       );
     });
   }
 
+  // 숨겨 둔 필기가 있다는 작은 표시 (누르면 안내와 '그 보기로')
+  Widget _hiddenInkChip(List<InkStroke> hidden, bool isDark, Color primary) {
+    final sub = isDark ? const Color(0xFF7A90A4) : const Color(0xFF8C8273);
+    return Semantics(
+      button: true,
+      label: '숨겨 둔 필기 ${hidden.length}획',
+      child: InkWell(
+        key: const ValueKey('hidden-ink-chip'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => showModalBottomSheet(
+          context: context,
+          showDragHandle: true,
+          builder: (sheetCtx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
+              child: _hiddenInkNote(hidden, isDark, primary,
+                  onShown: () => Navigator.pop(sheetCtx)),
+            ),
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: sub.withValues(alpha: 0.45), width: 0.8),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.edit_outlined, size: 13, color: sub),
+            const SizedBox(width: 4),
+            Text('${hidden.length}',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontSize: 12, color: sub, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   // 지금과 다른 보기(글씨 크기·글꼴·화면 폭)에서 쓴 필기 안내
-  Widget _hiddenInkNote(List<InkStroke> hidden, bool isDark, Color primary) {
+  Widget _hiddenInkNote(List<InkStroke> hidden, bool isDark, Color primary,
+      {VoidCallback? onShown}) {
     final counts = <String, int>{};
     for (final s in hidden) {
       counts[s.layout] = (counts[s.layout] ?? 0) + 1;
@@ -2222,16 +2437,19 @@ class _BibleReadPageState extends State<BibleReadPage>
             sameText || l == null
                 ? '다른 화면 폭에서 쓴 필기 ${hidden.length}획은 글자와 어긋나서 숨겨 두었어요'
                 : '${l.lines ? '절마다 보기' : '클래식'} · 글씨 ${l.fontSize.round()} · ${l.font == 'serif' ? '명조' : '고딕'}에서 쓴 필기 ${hidden.length}획이 있어요',
-            style: TextStyle(fontSize: 12.5, color: sub),
+            style: TextStyle(fontSize: 13.5, height: 1.5, color: sub),
           ),
         ),
         if (!sameText && l != null)
           TextButton(
-            onPressed: () => _showInkLayout(layout),
+            onPressed: () {
+              onShown?.call();
+              _showInkLayout(layout);
+            },
             style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8)),
-            child: Text('그 보기로', style: TextStyle(fontSize: 12.5, color: primary)),
+            child: Text('그 보기로', style: TextStyle(fontSize: 13.5, color: primary)),
           ),
       ]),
     );
@@ -2335,12 +2553,13 @@ extension _VerseLinesView on _BibleReadPageState {
                     ),
                   ),
                   TextSpan(
-                    text: vs[index],
+                    text: verseDisplayText(vs[index]),
                     style: TextStyle(
                       fontSize: _fontSize,
                       fontFamily: _bodyFont,
                       height: 1.9,
-                      color: textColor,
+                      // 빈 절 안내는 본문과 헷갈리지 않게 흐린 색으로
+                      color: isMergedVerse(vs[index]) ? numColor : textColor,
                     ),
                   ),
                 ]),
@@ -2686,14 +2905,8 @@ class _VerseActionBar extends StatelessWidget {
     required this.onListen,
   });
 
-  // 범위 라벨: 단일 "창세기 1:3", 다중 "창세기 1:3-7 · 5절"
-  String get _rangeLabel {
-    if (verseRefs.isEmpty) return '';
-    final first = verseRefs.first;
-    if (verseRefs.length == 1) return first.label;
-    final last = verseRefs.last;
-    return '${first.bookName} ${first.chapter}:${first.verse}-${last.verse} · ${verseRefs.length}절';
-  }
+  // 범위 라벨: 단일 "창세기 1:3", 이어진 절 "창세기 1:3-7 · 5절", 띄엄띄엄 "창세기 1:3 외 1절"
+  String get _rangeLabel => verseRangeLabel(verseRefs);
 
   @override
   Widget build(BuildContext context) {

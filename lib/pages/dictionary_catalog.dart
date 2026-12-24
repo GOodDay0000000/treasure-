@@ -713,6 +713,7 @@ class _DictArticle {
   final String note;      // 편집 주: 교파별 견해 차이, 오늘날의 일반적 이해
   // ── 인물·지명 자료(STEPBible TIPNR)에만 있는 것 ──
   final bool fromNames;
+  final String key;                      // 인물·지명 자료의 고유 이름 (같은 이름의 다른 곳을 가려냄)
   final int refCount;                    // 본문에 나오는 구절 수
   final List<String> refs;               // 처음 나오는 구절 몇 개 'book:ch:v'
   final Map<String, List<String>> family; // parents/siblings/partners/children → 한글 이름
@@ -720,7 +721,7 @@ class _DictArticle {
     required this.id, required this.term, required this.category,
     required this.title, required this.aliases, required this.summary,
     required this.dated, required this.note,
-    this.fromNames = false, this.refCount = 0,
+    this.fromNames = false, this.key = '', this.refCount = 0,
     this.refs = const [], this.family = const {},
   });
 
@@ -751,6 +752,7 @@ class _DictArticle {
         dated: false,
         note: '',
         fromNames: true,
+        key: m['key'] as String? ?? '',
         refCount: m['refCount'] as int? ?? 0,
         refs: (m['refs'] as List?)?.cast<String>() ?? const [],
         family: {
@@ -758,6 +760,26 @@ class _DictArticle {
             e.key as String: (e.value as List).cast<String>(),
         },
       );
+}
+
+/// 지도에 있는 곳과 이름(한글·영어)은 같지만 다른 곳인 지명 기사 — '지도에서 보기'를 달지 않는다.
+/// 유다 산지의 이스르엘(수 15:56, 삼상 25:43 아히노암의 고향)은 지도의 잇사갈 땅 이스르엘(수 19:18)이 아니다.
+const kArticlesNotOnMap = {'Jezreel@Jos.15.56-2Sa'};
+
+/// 사전 지명 기사에 '지도에서 보기'로 이을 지도의 곳. 한글 이름과 영어 이름이 모두 맞고,
+/// 같은 이름의 다른 곳으로 적어 둔 기사([kArticlesNotOnMap])가 아닐 때만. 없으면 null.
+MapPlace? mapPlaceForArticle(Iterable<MapPlace> places,
+    {required String title, required String term, String key = ''}) {
+  if (kArticlesNotOnMap.contains(key)) return null;
+  Set<String> words(String x) => x
+      .toLowerCase()
+      .split(RegExp(r'[^a-z]+'))
+      .where((w) => w.length > 2 && !const {'mount', 'sea', 'the'}.contains(w))
+      .toSet();
+  final t = words(term);
+  return places.where((p) =>
+      p.name.replaceAll(' ', '') == title.replaceAll(' ', '') &&
+      words(p.en).intersection(t).isNotEmpty).firstOrNull;
 }
 
 const _articleSource =
@@ -851,19 +873,15 @@ class _ArticleSheet extends StatelessWidget {
             Text(article.summary,
                 style: TextStyle(fontSize: 16, color: text, height: 1.75)),
             if (article.category == 'place')
-              // 성경 지도에 같은 곳이 있으면 (한글 이름과 영어 이름이 모두 맞을 때만) 지도로
+              // 성경 지도에 같은 곳이 있으면 (한글 이름과 영어 이름이 모두 맞고, 같은 이름의 다른 곳이 아닐 때만) 지도로
               FutureBuilder<MapData>(
                 future: MapData.load(),
                 builder: (context, snap) {
-                  Set<String> words(String x) => x
-                      .toLowerCase()
-                      .split(RegExp(r'[^a-z]+'))
-                      .where((w) => w.length > 2 && !const {'mount', 'sea', 'the'}.contains(w))
-                      .toSet();
-                  final t = words(article.term);
-                  final p = snap.data?.places.where((p) =>
-                      p.name.replaceAll(' ', '') == article.title.replaceAll(' ', '') &&
-                      words(p.en).intersection(t).isNotEmpty).firstOrNull;
+                  final data = snap.data;
+                  final p = data == null
+                      ? null
+                      : mapPlaceForArticle(data.places,
+                          title: article.title, term: article.term, key: article.key);
                   if (p == null) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 16),

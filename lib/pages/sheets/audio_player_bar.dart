@@ -92,7 +92,7 @@ class AudioPlayerBar extends StatelessWidget {
                 tooltip: '다음 절',
                 color: ink,
                 icon: const Icon(Icons.skip_next_rounded, size: 28),
-                onPressed: audio.verse < audio.verseCount ? audio.next : null,
+                onPressed: audio.hasNextVerse ? audio.next : null,
               ),
               IconButton(
                 tooltip: '듣기 끝내기',

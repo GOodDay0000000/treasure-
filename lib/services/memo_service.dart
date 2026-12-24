@@ -1,6 +1,7 @@
 // lib/services/memo_service.dart
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/memo.dart';
@@ -10,6 +11,10 @@ class MemoService {
   static const _boxName = 'bible_memos_v2';
   static late Box<String> _box;
   static const _uuid = Uuid();
+
+  /// 글 메모가 생기거나 바뀌거나 지워질 때마다 값이 하나씩 오른다.
+  /// 마이 탭의 숫자처럼 다른 화면에 떠 있는 개수가 이 소리를 듣고 다시 센다.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   static Future<void> init() async {
     _box = await Hive.openBox<String>(_boxName);
@@ -56,15 +61,18 @@ class MemoService {
       updatedAt: now,
     );
     await _box.put(memo.id, json.encode(memo.toJson()));
+    changes.value++;
     return memo;
   }
 
   static Future<void> save(Memo memo) async {
     await _box.put(memo.id, json.encode(memo.toJson()));
+    changes.value++;
   }
 
   static Future<void> delete(String id) async {
     await _box.delete(id);
+    changes.value++;
   }
 
   static Future<bool> addVerse(String memoId, VerseRef verseRef) async {
@@ -86,6 +94,7 @@ class MemoService {
 
     final updated = memo.copyWith(blocks: newBlocks, updatedAt: DateTime.now());
     await _box.put(memoId, json.encode(updated.toJson()));
+    changes.value++;
     return true;
   }
 

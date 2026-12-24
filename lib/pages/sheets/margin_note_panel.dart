@@ -80,9 +80,17 @@ class _MarginNotePanelState extends State<MarginNotePanel> {
 
   Future<void> _save() async {
     if (!_canSave) return;
+    // 본문이 없는 절(앞뒤 절에 합쳐진 절)에는 적어 둘 말씀이 없다
+    final refs = _target.map(widget.makeRef).where((r) => r.verseText.trim().isNotEmpty).toList();
+    if (refs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('이 번역본에 본문이 없는 절이에요. 다른 절을 골라 주세요'), duration: Duration(seconds: 2)),
+      );
+      return;
+    }
     await MemoService.create(
       content: _textCtrl.text.trim(),
-      initialVerses: _target.map(widget.makeRef).toList(),
+      initialVerses: refs,
       strokes: _strokes.isEmpty ? null : List.of(_strokes),
     );
     _textCtrl.clear();

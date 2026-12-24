@@ -3,7 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
@@ -13,6 +13,29 @@ import '../models/memo.dart';
 import '../models/verse_ref.dart';
 import '../services/memo_service.dart';
 import '../services/bookmark_service.dart';
+
+/// 편집기를 닫을 때 할 일.
+enum MemoCloseAction { skip, save, delete }
+
+/// 닫을 때 저장할지 정한다.
+///  - 새 메모인데 비어 있으면 아무것도 안 함
+///  - 있던 메모를 열어만 보고 닫으면 아무것도 안 함 (고친 날짜가 바뀌어 목록 맨 위로 올라오지 않게)
+///  - 있던 메모를 모두 지우고 닫으면 메모도 지움 (지운 글이 되살아나지 않게)
+@visibleForTesting
+MemoCloseAction memoCloseAction({
+  required bool isNew,
+  required bool changed,
+  required bool empty,
+}) {
+  if (isNew) return empty ? MemoCloseAction.skip : MemoCloseAction.save;
+  if (!changed) return MemoCloseAction.skip;
+  return empty ? MemoCloseAction.delete : MemoCloseAction.save;
+}
+
+/// 글 안에 사진 같은 끼워 넣은 것이 있는지 (글자가 하나도 없어도 빈 메모가 아님).
+@visibleForTesting
+bool deltaHasEmbed(List<dynamic> ops) =>
+    ops.any((op) => op is Map && op['insert'] != null && op['insert'] is! String);
 
 class MemoDetailPage extends StatefulWidget {
   final Memo? existingMemo;
@@ -55,6 +78,20 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
 
   // 중복 저장 방지
   bool _didSave = false;
+
+  // 열었을 때의 모습 — 닫을 때 견주어 바뀐 것이 있을 때만 저장한다
+  String _initialTitle = '';
+  String _initialDelta = '';
+  List<String> _initialVerseKeys = const [];
+  List<_Stroke> _initialStrokes = const [];
+
+  String _deltaJson() => jsonEncode(_quillCtrl.document.toDelta().toJson());
+
+  bool get _changed =>
+      _titleCtrl.text.trim() != _initialTitle ||
+      _deltaJson() != _initialDelta ||
+      !listEquals([for (final v in _verses) v.key], _initialVerseKeys) ||
+      !listEquals(_strokes, _initialStrokes); // 획은 고치지 않고 더하거나 빼기만 하므로 같은 것인지로 견줌
 
   @override
   void initState() {
@@ -120,6 +157,11 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
         _verses.add(widget.initialVerse!);
       }
     }
+
+    _initialTitle = _titleCtrl.text.trim();
+    _initialDelta = _deltaJson();
+    _initialVerseKeys = [for (final v in _verses) v.key];
+    _initialStrokes = List.of(_strokes);
   }
 
   @override
@@ -137,13 +179,26 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
     _didSave = true;
 
     final title = _titleCtrl.text.trim();
-    final deltaJson = jsonEncode(_quillCtrl.document.toDelta().toJson());
+    final deltaJson = _deltaJson();
     final plainText = _quillCtrl.document.toPlainText().trim();
+    final empty = title.isEmpty &&
+        plainText.isEmpty &&
+        _verses.isEmpty &&
+        _strokes.isEmpty &&
+        !deltaHasEmbed(_quillCtrl.document.toDelta().toJson());
 
-    if (title.isEmpty && plainText.isEmpty && _verses.isEmpty &&
-        _strokes.isEmpty) {
-      _didSave = false;
-      return;
+    switch (memoCloseAction(
+      isNew: widget.existingMemo == null,
+      changed: _changed,
+      empty: empty,
+    )) {
+      case MemoCloseAction.skip:
+        return; // 빈 새 메모이거나, 열어만 본 메모
+      case MemoCloseAction.delete:
+        await MemoService.delete(widget.existingMemo!.id); // 모두 지우고 닫음
+        return;
+      case MemoCloseAction.save:
+        break;
     }
 
     final blocks = <MemoBlock>[];
@@ -197,6 +252,7 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
 
   // ── 이미지 선택 → QuillEditor 커서 위치에 삽입
   Future<void> _pickImage() async {
+    if (kIsWeb) return; // 웹은 사진을 저장하지 못함 (단추도 숨김)
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
@@ -526,11 +582,13 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                       color: Colors.amber.shade600,
                       onTap: () => _showVerseSheet(isDark),
                     ),
-                    _ToolBtn(
-                      icon: Icons.image_rounded,
-                      color: secondary,
-                      onTap: _pickImage,
-                    ),
+                    // 웹에서는 고른 사진을 간직할 곳이 없어 다시 열면 깨진 그림만 남는다 → 단추를 내지 않음
+                    if (!kIsWeb)
+                      _ToolBtn(
+                        icon: Icons.image_rounded,
+                        color: secondary,
+                        onTap: _pickImage,
+                      ),
                     const SizedBox(width: 4),
                   ],
                 ),
@@ -641,6 +699,7 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                             current: [],
                             currentColor: Colors.transparent,
                             currentWidth: 0,
+                            isDark: isDark,
                           ),
                         ),
                       ),
@@ -688,8 +747,9 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                               current: _currentStroke,
                               currentColor: _isEraser
                                   ? (isDark ? Colors.black : Colors.white)
-                                  : _penColor,
+                                  : inkFor(_penColor, isDark),
                               currentWidth: _isEraser ? 24 : _penWidth,
+                              isDark: isDark,
                             ),
                           ),
                         );
@@ -812,10 +872,12 @@ class _CanvasPainter extends CustomPainter {
   final List<Offset> current;
   final Color currentColor;
   final double currentWidth;
+  final bool isDark;
 
   _CanvasPainter({
     required this.strokes, required this.current,
     required this.currentColor, required this.currentWidth,
+    required this.isDark,
   });
 
   @override
@@ -823,7 +885,8 @@ class _CanvasPainter extends CustomPainter {
     for (final s in strokes) {
       if (s.points.length < 2) continue;
       final paint = Paint()
-        ..color = s.color
+        // 저장된 색 그대로가 아니라 지금 화면에서 보이는 짝 색으로 (다크에서 쓴 흰 글씨가 흰 종이에서 사라지지 않게)
+        ..color = inkFor(s.color, isDark)
         ..strokeWidth = s.width
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
@@ -912,7 +975,7 @@ class _DrawingToolBar extends StatelessWidget {
           child: Row(
             children: [
               ...penColors.map((c) {
-                final selected = penColor == c && !isEraser;
+                final selected = inkFor(penColor, isDark) == c && !isEraser;
                 return GestureDetector(
                   onTap: () => onColorChanged(c),
                   child: AnimatedContainer(

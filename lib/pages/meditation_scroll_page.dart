@@ -11,6 +11,28 @@ import '../models/verse_ref.dart';
 import '../services/bookmark_service.dart';
 import 'memo_detail_page.dart';
 
+/// 한 장의 절 목록 → 묵상 쪽 목록. 본문이 빈 절(이 번역본에서 앞뒤 절에 합쳐진 절)은
+/// 쪽으로 만들지 않는다 — 글 없는 쪽이 자료가 빠진 것처럼 보이고, 빈 글이 복사·표시되기 때문.
+List<VerseRef> meditationVerses({
+  required String version,
+  required String bookKey,
+  required String bookName,
+  required int chapter,
+  required List<String> texts,
+}) =>
+    [
+      for (var i = 0; i < texts.length; i++)
+        if (texts[i].trim().isNotEmpty)
+          VerseRef(
+            version: version,
+            bookKey: bookKey,
+            bookName: bookName,
+            chapter: chapter,
+            verse: i + 1,
+            verseText: texts[i],
+          ),
+    ];
+
 class MeditationScrollPage extends StatefulWidget {
   final String version;
   final String bookKey;
@@ -54,8 +76,10 @@ class _MeditationScrollPageState extends State<MeditationScrollPage> {
 
   Future<void> _start() async {
     await _loadChapter(widget.chapter);
-    final start = _items.indexWhere((r) => r.verse == widget.verse);
-    _index = start < 0 ? 0 : start;
+    if (!mounted) return;
+    // 고른 절이 빈 절이라 빠졌으면 그다음 절부터
+    final start = _items.indexWhere((r) => r.verse >= widget.verse);
+    _index = start >= 0 ? start : (_items.isEmpty ? 0 : _items.length - 1);
     setState(() => _pc = PageController(initialPage: _index));
   }
 
@@ -64,18 +88,14 @@ class _MeditationScrollPageState extends State<MeditationScrollPage> {
     _loading = true;
     try {
       final raw = await rootBundle.loadString('assets/bible/${widget.version}/${widget.bookKey}/$ch.json');
-      final list = (jsonDecode(raw) as List).cast<String>();
-      _items.addAll([
-        for (var i = 0; i < list.length; i++)
-          VerseRef(
-            version: widget.version,
-            bookKey: widget.bookKey,
-            bookName: widget.bookName,
-            chapter: ch,
-            verse: i + 1,
-            verseText: list[i],
-          ),
-      ]);
+      final list = [for (final e in jsonDecode(raw) as List) e.toString()];
+      _items.addAll(meditationVerses(
+        version: widget.version,
+        bookKey: widget.bookKey,
+        bookName: widget.bookName,
+        chapter: ch,
+        texts: list,
+      ));
       _lastLoadedChapter = ch;
     } catch (_) {
       // 장이 없으면 그대로 끝

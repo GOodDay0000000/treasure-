@@ -62,6 +62,7 @@ class ReadingPlan {
   final String desc;
   final int days;
   /// 줄(갈래)마다 따로 고르게 나눠 같은 날에 합친다. 예: [구약, 신약] → 날마다 구약 몇 장 + 신약 한 장
+  /// (장 수가 일수보다 적은 줄은 분량이 없는 날이 생긴다 — 신약 260장을 365일에 나누면 105일)
   final List<List<String>> tracks;
 
   const ReadingPlan({
@@ -81,7 +82,8 @@ class ReadingPlan {
     ),
     ReadingPlan(
       id: 'otnt365', emoji: '🔀', name: '1년 구약·신약 함께',
-      desc: '날마다 구약 2~3장과 신약 1장을 함께',
+      // 신약은 260장이라 365일 가운데 105일은 신약 분량이 없다 → 설명도 그렇게 적는다
+      desc: '날마다 구약 2~3장 · 신약은 1장씩 (신약이 없는 날도 있어요)',
       days: 365, tracks: [PlanBooks.ot, PlanBooks.nt],
     ),
     ReadingPlan(
@@ -146,6 +148,15 @@ class ReadingPlan {
   int get totalChapters => tracks.fold(0, (s, t) => s + PlanBooks.expand(t).length);
 }
 
+/// 달력 날짜로 센 날 수 ([from] → [to]). 시각은 보지 않는다.
+/// 지역 시각 자정끼리 빼면 서머타임이 시작되는 날(23시간)을 사이에 두고 하루가 모자라게 나온다.
+int calendarDaysBetween(DateTime from, DateTime to) => DateTime.utc(to.year, to.month, to.day)
+    .difference(DateTime.utc(from.year, from.month, from.day))
+    .inDays;
+
+/// 플랜 [d]째 날(0부터)의 날짜 — 달력 날짜로 더한다 (24시간씩 더하면 서머타임이 끝나는 날 같은 날짜가 두 번 나온다)
+DateTime planDate(DateTime start, int d) => DateTime(start.year, start.month, start.day + d);
+
 /// 지금 플랜 상태 (화면 표시용)
 class PlanProgress {
   final ReadingPlan plan;
@@ -161,7 +172,7 @@ class PlanProgress {
     final t = DateTime((today ?? DateTime.now()).year, (today ?? DateTime.now()).month,
         (today ?? DateTime.now()).day);
     final s = DateTime(start.year, start.month, start.day);
-    final idx = t.difference(s).inDays.clamp(0, plan.days - 1);
+    final idx = calendarDaysBetween(s, t).clamp(0, plan.days - 1);
     return PlanProgress._(plan, s, plan.schedule(), done, idx);
   }
 

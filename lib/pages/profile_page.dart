@@ -40,13 +40,26 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     VerseCards.changes.addListener(_load);
     DailyNotes.changes.addListener(_load);
+    MemoService.changes.addListener(_load);
     _load();
+  }
+
+  // 이 탭은 한 번 만들어진 뒤 계속 살아 있다(IndexedStack). 다른 탭에서 장을 읽거나
+  // 말씀메모를 남기고 돌아오면 숫자가 옛것이라, 탭이 다시 보일 때마다 새로 센다.
+  bool _shown = true;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = Visibility.of(context);
+    if (shown && !_shown) _load();
+    _shown = shown;
   }
 
   @override
   void dispose() {
     VerseCards.changes.removeListener(_load);
     DailyNotes.changes.removeListener(_load);
+    MemoService.changes.removeListener(_load);
     super.dispose();
   }
 

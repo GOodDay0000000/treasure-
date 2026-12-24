@@ -66,7 +66,7 @@ class _VerseMemoPageState extends State<VerseMemoPage> {
   }
 
   List<_Entry> get _visible {
-    final q = _searchCtrl.text.trim();
+    final q = _searchCtrl.text.trim().toLowerCase();
     return _entries.where((e) {
       final passFilter = switch (_filter) {
         'all'  => true,
@@ -76,9 +76,10 @@ class _VerseMemoPageState extends State<VerseMemoPage> {
       };
       if (!passFilter) return false;
       if (q.isEmpty) return true;
+      // 글 메모는 적은 글 전체와 달린 절 모두에서 찾는다 (미리보기 60자만 보지 않게), 대소문자 가리지 않음
       final haystack = e.isMemo
-          ? '${e.memo!.previewTitle} ${e.memo!.previewContent} ${e.memo!.versesLabel}'
-          : '${e.ref!.label} ${e.ref!.verseText}';
+          ? e.memo!.searchText
+          : '${e.ref!.label} ${e.ref!.verseText}'.toLowerCase();
       return haystack.contains(q);
     }).toList();
   }

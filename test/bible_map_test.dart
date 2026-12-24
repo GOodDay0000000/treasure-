@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bible_app/pages/bible_map_page.dart';
+import 'package:bible_app/pages/dictionary_catalog.dart';
 import 'package:bible_app/pages/sheets/reading_chrome.dart';
 import 'package:bible_app/services/map_service.dart';
 
@@ -23,6 +24,108 @@ Future<void> _toEnd(WidgetTester t, Key sheet) async {
 final _plain = ThemeData(splashFactory: NoSplash.splashFactory);
 
 void main() {
+  test('places that share a name with another place say which one the map shows', () {
+    final j = jsonDecode(File('assets/data/map_places.json').readAsStringSync()) as Map;
+    final places = {
+      for (final e in j['places'] as List) (e as Map)['name'] as String: e['note'] as String?
+    };
+    // 곳 이름 → 한 줄이 맨 먼저 말하는 것(지도의 점이 어느 곳인지) · 다른 곳으로 꼽는 절
+    const want = {
+      '베들레헴': ('유다 베들레헴이에요.', ['여호수아 19:15']),
+      '베다니': ('예루살렘 가까이 있는 베다니예요.', ['요한복음 1:28']),
+      '미스바': ('베냐민 땅의 미스바예요.', ['창세기 31장', '사사기 10–11장', '여호수아 11:3']),
+      '라마': ('베냐민 땅의 라마예요.', ['여호수아 19장', '열왕기하 8:29']),
+      '고센': ('애굽의 고센 땅이에요.', ['여호수아 10:41·11:16', '15:51']),
+      '하솔': ('납달리 땅의 하솔이에요.', ['여호수아 15장', '느헤미야 11:33', '예레미야 49:28–33']),
+      '벧세메스': ('유다의 벧세메스예요.', ['여호수아 19:22', '사사기 1:33', '예레미야 43:13']),
+      '디본': ('모압 땅의 디본이에요.', ['느헤미야 11:25']),
+      '이스르엘': ('잇사갈 땅의 이스르엘이에요.', ['여호수아 15:56']),
+    };
+    for (final e in want.entries) {
+      final note = places[e.key];
+      expect(note, isNotNull, reason: '${e.key}: 같은 이름의 다른 곳이 있다');
+      expect(note, startsWith(e.value.$1), reason: e.key);
+      for (final r in e.value.$2) {
+        expect(note, contains(r), reason: e.key);
+      }
+    }
+    // 다른 곳으로 꼽은 절은 지도의 그 곳 절로 세지 않는다 (장마다 나오는 곳에도 없다)
+    final chapters =
+        (jsonDecode(File('assets/data/map_chapters.json').readAsStringSync()) as Map)['chapters'] as Map;
+    bool has(String key, String name) =>
+        ((chapters[key] as List?) ?? const []).any((e) => (e as List)[0] == name);
+    expect(has('john:1', '베다니'), isFalse);
+    expect(has('genesis:31', '미스바'), isFalse);
+    expect(has('judges:11', '미스바'), isFalse);
+    expect(has('2kings:8', '라마'), isFalse);
+    expect(has('joshua:10', '고센'), isFalse);
+    expect(has('joshua:15', '하솔'), isFalse);
+    expect(has('jeremiah:49', '하솔'), isFalse);
+    expect(has('jeremiah:43', '벧세메스'), isFalse);
+    expect(has('nehemiah:11', '디본'), isFalse);
+    expect(has('joshua:15', '이스르엘'), isFalse);
+    expect(has('joshua:19', '이스르엘'), isTrue);
+    expect(has('joshua:19', '베들레헴'), isFalse);
+    expect(has('ruth:1', '베들레헴'), isTrue);
+  });
+
+  test('Jeremiah 49:38 reads 엘람 and the chapter does not list 엘림', () {
+    final verses = jsonDecode(File('assets/bible/korv/jeremiah/49.json').readAsStringSync()) as List;
+    expect(verses[37], startsWith('내가 나의 위를 엘람에 베풀고'));
+    for (var v = 34; v <= 39; v++) {
+      expect(verses[v - 1], contains('엘람'), reason: '렘 49:$v');
+      expect(verses[v - 1], isNot(contains('엘림')), reason: '렘 49:$v');
+    }
+    final chapters =
+        (jsonDecode(File('assets/data/map_chapters.json').readAsStringSync()) as Map)['chapters'] as Map;
+    expect(((chapters['jeremiah:49'] as List?) ?? const []).map((e) => (e as List)[0]),
+        isNot(contains('엘림')));
+    final places = (jsonDecode(File('assets/data/map_places.json').readAsStringSync()) as Map)['places'] as List;
+    final elim = places.firstWhere((e) => (e as Map)['name'] == '엘림') as Map;
+    expect((elim['refs'] as List).where((r) => (r as String).startsWith('jeremiah:')), isEmpty);
+    expect(elim['count'], 4); // 출 15:27 · 16:1 · 민 33:9 · 33:10
+  });
+
+  test("dictionary articles open the map only for the place the map shows", () {
+    final places = [
+      for (final e in (jsonDecode(File('assets/data/map_places.json').readAsStringSync()) as Map)['places'] as List)
+        MapPlace.fromJson(e as Map<String, dynamic>)
+    ];
+    final names = (jsonDecode(File('assets/data/bible_names_ko.json').readAsStringSync()) as Map)['entries'] as List;
+    final dict =
+        (jsonDecode(File('assets/data/bible_dictionary_ko.json').readAsStringSync()) as Map)['entries'] as List;
+    MapPlace? link(Map e) => mapPlaceForArticle(places,
+        title: e['title'] as String, term: e['term'] as String, key: e['key'] as String? ?? '');
+    // 이스르엘 기사 둘: 잇사갈 땅의 이스르엘만 지도로, 유다 산지의 이스르엘은 단추가 없다
+    final jezreel = [for (final e in names) if ((e as Map)['title'] == '이스르엘' && e['category'] == 'place') e];
+    expect(jezreel.length, 2);
+    final north = jezreel.firstWhere((e) => e['key'] == 'Jezreel@Jos.19.18-Hos');
+    final south = jezreel.firstWhere((e) => e['key'] == 'Jezreel@Jos.15.56-2Sa');
+    expect(south['summary'], contains('유다'));
+    expect(link(north)?.name, '이스르엘');
+    expect(link(north)!.refs, contains('joshua:19:18'));
+    expect(link(south), isNull);
+    // 같은 이름의 지명 기사 둘이 지도의 한 곳으로 가지 않는다
+    final seen = <String, String>{};
+    var linked = 0;
+    for (final e in [...dict, ...names]) {
+      if ((e as Map)['category'] != 'place') continue;
+      final p = link(e);
+      if (p == null) continue;
+      linked++;
+      final id = '${e['key'] ?? e['id']}';
+      expect(seen[p.name], isNull, reason: '${p.name}: ${seen[p.name]} · $id');
+      seen[p.name] = id;
+      // 인물·지명 자료의 성읍 기사는 자료의 자리가 지도의 점과 가까워야 한다 (땅 이름은 대표 점이 달라 빼고 봄)
+      final c = e['coords'] as List?;
+      if (c != null && p.kind == 'city') {
+        expect((c[0] as num).toDouble(), closeTo(p.lat, 0.3), reason: id);
+        expect((c[1] as num).toDouble(), closeTo(p.lon, 0.3), reason: id);
+      }
+    }
+    expect(linked, 69);
+  });
+
   test('every place sits on the map and names a real verse that contains it', () {
     final j = jsonDecode(File('assets/data/map_places.json').readAsStringSync()) as Map;
     final places = [for (final e in j['places'] as List) MapPlace.fromJson(e as Map<String, dynamic>)];
@@ -204,7 +307,10 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('map-place-sheet')), findsOneWidget);
       expect(find.textContaining('성읍 · Bethlehem'), findsOneWidget);
-      expect(find.byKey(const ValueKey('map-place-note')), findsNothing);
+      // 스불론 땅에도 베들레헴이 있어서 어느 곳인지 한 줄로 알린다 (본문과 다른 칸)
+      expect(find.byKey(const ValueKey('map-place-note')), findsOneWidget);
+      expect(find.textContaining('유다 베들레헴이에요. 여호수아 19:15의 스불론 땅 베들레헴은 다른 곳이에요.'),
+          findsOneWidget);
       // 절 글은 본문 그대로
       for (var i = 0; i < 30 && find.textContaining('베들레헴', findRichText: true).evaluate().length < 2; i++) {
         await t.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));

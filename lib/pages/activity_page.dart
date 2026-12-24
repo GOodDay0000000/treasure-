@@ -26,12 +26,22 @@ class _MyRecordsSectionState extends State<MyRecordsSection> {
   @override
   void initState() {
     super.initState();
+    MemoService.changes.addListener(_loadCounts);
     _loadCounts();
+  }
+
+  @override
+  void dispose() {
+    MemoService.changes.removeListener(_loadCounts);
+    super.dispose();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // 탭이 다시 보일 때에도 불리도록 기대어 둔다 (IndexedStack 안에서는 한 번만 만들어져서
+    // 다른 탭에서 남긴 표시·메모가 개수에 안 들어가던 것)
+    Visibility.of(context);
     _loadCounts();
   }
 
@@ -42,6 +52,7 @@ class _MyRecordsSectionState extends State<MyRecordsSection> {
           HighlightService.getAll().length +
           MemoService.getAll().length;
     } catch (_) {} // 저장소가 아직 안 열렸으면 개수 없이
+    if (!mounted) return;
     if (n != _verseMemoCount) setState(() => _verseMemoCount = n);
   }
 

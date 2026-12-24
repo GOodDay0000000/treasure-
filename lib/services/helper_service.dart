@@ -743,9 +743,9 @@ class HelperService {
     }
     final ref = VerseSearch.parse(refText.replaceAll(RegExp(r'\s+'), ' ').trim());
     if (ref != null && (RegExp(r'\d').hasMatch(q) || !hasDefCue)) {
-      if (wantsCommentary) return _commentaryAnswer(ref.bookKey, ref.chapter, ref.verse, ref.verse);
+      if (wantsCommentary) return _commentaryAnswer(ref.bookKey, ref.chapter, ref.verse, ref.endVerse ?? ref.verse);
       if (wantsHymn) return _hymnAnswer(ref.bookKey, ref.chapter, v1: ref.verse);
-      if (ref.verse != null) return _refAnswer(ref.bookKey, ref.chapter, ref.verse!, ref.verse!);
+      if (ref.verse != null) return _refAnswer(ref.bookKey, ref.chapter, ref.verse!, ref.endVerse ?? ref.verse!); // '요 3:16-18'은 세 절 모두
       final head = await _chapterAnswer(ref.bookKey, ref.chapter);
       if (head != null) return head;
     }
@@ -769,7 +769,10 @@ class HelperService {
       );
     }
 
-    if (mood != null && !hasDefCue) return moodAnswer(mood);
+    // '아이가 아플 때 어디를 읽어야 해요'의 '어디'는 뜻을 묻는 말이 아니라 읽을 말씀을 찾는 말이다
+    final asksWhatToRead = RegExp(r'어디(를|서|에서|부터)? ?(읽|봐|보|찾|펴)|(읽|볼|찾을|펼|펴 볼) ?(말씀|구절|곳|데|성경)').hasMatch(q) &&
+        !RegExp(r'뜻|의미|이란|란 |누구').hasMatch(q);
+    if (mood != null && (!hasDefCue || asksWhatToRead)) return moodAnswer(mood);
 
     // ── 낱말·사람·곳 → 사전, 그리고 본문에 나오는 곳 ──
     final keys = keywords(q);

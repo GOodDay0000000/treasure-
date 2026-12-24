@@ -386,11 +386,14 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
   }
 
   Future<void> _loadStory() async {
+    // 기다리는 사이에 다른 이야기로 넘어가면 이 결과는 버린다 —
+    // 앞 이야기의 말씀이 지금 이야기의 구절 표시 아래에 놓이지 않게.
+    final s = _s;
     final prefs = await SharedPreferences.getInstance();
-    final read = (prefs.getStringList('kids_read') ?? <String>[]).contains(_s.id);
-    final mem = await _verseText((_s.memBook, _s.memChapter, _s.memVerse));
-    final keys = [for (final v in _s.keyVerses) await _verseText(v)];
-    if (!mounted) return;
+    final read = (prefs.getStringList('kids_read') ?? <String>[]).contains(s.id);
+    final mem = await _verseText((s.memBook, s.memChapter, s.memVerse));
+    final keys = [for (final v in s.keyVerses) await _verseText(v)];
+    if (!mounted || s.id != _s.id) return;
     setState(() {
       _read = read;
       _memText = mem;
@@ -415,13 +418,14 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
   }
 
   Future<void> _markRead() async {
+    final s = _s; // 누른 그 이야기 (저장하는 사이 다른 이야기로 넘어가도 섞이지 않게)
     final prefs = await SharedPreferences.getInstance();
-    final set = (prefs.getStringList('kids_read') ?? <String>[]).toSet()..add(_s.id);
+    final set = (prefs.getStringList('kids_read') ?? <String>[]).toSet()..add(s.id);
     await prefs.setStringList('kids_read', set.toList());
     if (!mounted) return;
-    setState(() => _read = true);
+    if (s.id == _s.id) setState(() => _read = true);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('⭐ 「${_s.title}」 보물을 찾았어요!'),
+      content: Text('⭐ 「${s.title}」 보물을 찾았어요!'),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 2),
     ));

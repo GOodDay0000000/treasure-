@@ -22,6 +22,7 @@ Future<List<SearchHit>> _fake(String q) async => switch (q) {
       '베드로' => [_hit('베드로', 3, kind: '성경 사전 · 인물')],
       '에서' => [_hit('에서', 3, kind: '성경 사전 · 인물')],
       '로마서' => [_hit('로마서', 3, kind: '성경 66권')],
+      '아이' => [_hit('아이', 3, kind: '성경 사전 · 지명', detail: '가나안 왕들의 성읍 가운데 하나.')], // 진짜 사전처럼 곳 '아이'가 있다
       _ => const [],
     };
 
@@ -321,6 +322,10 @@ void main() {
     }
     // 형편을 묻는 말은 형편별 말씀으로
     expect((await helper.answer('아이가 아플 때 어디를 읽어야 해요?')).kind, 'mood');
+    expect((await helper.answer('아이가 아플 때 어디서 읽을까요?')).kind, 'mood');
+    expect((await helper.answer('두려울 때 읽을 말씀이 뭐예요?')).kind, 'mood');
+    // 뜻을 묻는 말은 그대로 사전으로
+    expect((await helper.answer('아이가 뭐예요?')).kind, 'word');
 
     // 한두 글자 이름은 '찾은 것 모두 보기'를 달지 않는다 (낱말 찾기에 엉뚱한 말이 걸린다)
     for (final q in ['단은 어디예요?', '아이 지도', '가나가 어디예요?', '실로 위치']) {
@@ -386,6 +391,9 @@ void main() {
     expect(HelperService.followUpOf('1~3절 보여 줘'), (type: 'verse', a: 1, b: 3));
     expect(HelperService.followUpOf('16–18절'), (type: 'verse', a: 16, b: 18));
     expect(t('다음 절~'), 'next');
+    // 구절 이름에 범위를 적어도 모든 절을 보여 준다
+    a = await helper.answer('요 3:16-18 보여 줘');
+    expect(a.verses.single.label, contains('3:16–18'));
     a = await helper.answer('16~18절', prev: john316);
     expect(a.verses.single.label, contains('3:16–18'));
 

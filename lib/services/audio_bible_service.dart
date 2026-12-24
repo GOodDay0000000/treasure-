@@ -22,8 +22,34 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AudioBible extends ChangeNotifier {
-  AudioBible._();
+  AudioBible._({
+    Future<void> Function(String text)? speak,
+    Future<void> Function()? stop,
+    bool? waitForCancel,
+    DateTime Function()? now,
+  })  : _testSpeak = speak,
+        _testStop = stop,
+        _waitCancel = waitForCancel ?? kIsWeb,
+        _now = now ?? DateTime.now;
   static final AudioBible instance = AudioBible._();
+
+  /// 시험용: 진짜 음성 엔진 없이 읽는 차례만 본다. [speak]·[stop]이 엔진 노릇을 하고,
+  /// 절이 끝난 신호는 [debugEngineEvent]로 준다. [waitForCancel]은 웹처럼 멈춘 신호를 기다리게 한다.
+  @visibleForTesting
+  factory AudioBible.forTest({
+    required Future<void> Function(String text) speak,
+    required Future<void> Function() stop,
+    bool waitForCancel = false,
+    DateTime Function()? now,
+  }) =>
+      AudioBible._(speak: speak, stop: stop, waitForCancel: waitForCancel, now: now);
+
+  final Future<void> Function(String text)? _testSpeak;
+  final Future<void> Function()? _testStop;
+  final DateTime Function() _now;
+
+  /// 웹 음성 엔진은 멈춘 신호(end/error)가 오기 전에 한 speak를 버린다 → 멈춘 뒤 그 신호를 기다렸다가 읽는다
+  final bool _waitCancel;
 
   static const rates = [0.7, 0.8, 0.9, 1.0, 1.2, 1.5, 1.75, 2.0];
 
@@ -71,12 +97,25 @@ class AudioBible extends ChangeNotifier {
       text.length > 8 && took < const Duration(milliseconds: 250);
 
   int _gen = 0; // 멈춤·건너뛰기마다 올려서 이전 완료 신호를 무시
+  int _uttGen = -1;       // 엔진에 넘긴 글을 읽기 시작할 때의 _gen (완료 신호는 이것과 견준다)
+  bool _uttering = false; // 엔진에 넘긴 글의 완료·오류 신호가 아직 안 옴
+  Completer<void>? _cancelWait;
+  bool _turning = false;  // 장 끝에서 다음 장으로 넘기는 중
 
   /// 장 끝에 닿으면 부른다. true를 돌려주면 다음 장으로 넘어간 것(호출한 쪽이 start를 다시 부름)
   Future<bool> Function(int chapter)? onChapterEnd;
 
   int get verseCount => _verses.length;
-  bool isEmptyVerse(int v) => v > _verses.length || _verses[v - 1].trim().isEmpty;
+  bool isEmptyVerse(int v) => v < 1 || v > _verses.length || _clean(_verses[v - 1]).isEmpty;
+
+  /// [from]부터(뒤로 가는 중이면 거꾸로) 읽을 글이 있는 첫 절. 없으면 null.
+  /// 빈 절(앞뒤 절에 합쳐진 절)은 읽지도 기다리지도 않는다.
+  int? _speakable(int from, {bool back = false}) {
+    for (var v = from; v >= 1 && v <= _verses.length; v += back ? -1 : 1) {
+      if (!isEmptyVerse(v)) return v;
+    }
+    return null;
+  }
 
   /// 듣기 전에 지난번에 고른 빠르기·목소리를 불러 둔다 (재생목록 아래 설정 줄)
   Future<void> prepare(String version) async {
@@ -86,6 +125,10 @@ class AudioBible extends ChangeNotifier {
   }
 
   Future<void> _init(String version) async {
+    if (_testSpeak != null) {
+      this.version = version;
+      return;
+    }
     final tts = _tts ??= FlutterTts();
     if (!_ready) {
       final prefs = await SharedPreferences.getInstance();
@@ -94,14 +137,69 @@ class AudioBible extends ChangeNotifier {
       if (!kIsWeb) {
         await tts.awaitSpeakCompletion(false);
       }
-      tts.setCompletionHandler(() => _onDone(_gen));
-      tts.setErrorHandler((_) => _onDone(_gen, failed: true));
+      tts.setCompletionHandler(() => _onEngineEvent());
+      tts.setErrorHandler((_) => _onEngineEvent(failed: true));
       _ready = true;
     }
     this.version = version;
     await tts.setLanguage(langOf(version));
     await _applyVoice();
     await _applyRate();
+  }
+
+  // ── 음성 엔진 ────────────────────────────────────
+
+  /// 엔진이 '다 읽음'(또는 오류)을 알려 옴. 그 글을 읽기 시작할 때의 세대로 견준다 —
+  /// 멈추거나 건너뛴 뒤에 늦게 온 신호가 지금 절의 완료로 잘못 읽히지 않게.
+  void _onEngineEvent({bool failed = false}) {
+    final g = _uttGen;
+    _uttGen = -1;
+    _uttering = false;
+    _cancelWait?.complete();
+    _cancelWait = null;
+    _onDone(g, failed: failed);
+  }
+
+  @visibleForTesting
+  void debugEngineEvent({bool failed = false}) => _onEngineEvent(failed: failed);
+
+  Future<void> _engineStop() async {
+    final t = _testStop;
+    if (t != null) {
+      await t();
+    } else {
+      await _tts?.stop();
+    }
+  }
+
+  /// 읽던 것을 멈춘다. 웹에서는 멈춘 신호가 올 때까지 잠깐 기다린다 (안 그러면 바로 다음 speak가 버려진다)
+  Future<void> _stopEngine() async {
+    await _engineStop();
+    if (!_waitCancel) {
+      _uttering = false;
+      return;
+    }
+    for (var i = 0; i < 3 && _uttering; i++) {
+      final c = _cancelWait ??= Completer<void>();
+      await c.future.timeout(const Duration(milliseconds: 350), onTimeout: () {});
+      if (_uttering) await _engineStop(); // 아직 읽기 시작 전이라 멈춤이 안 먹었을 수 있음
+    }
+    _uttering = false;
+    _cancelWait = null;
+  }
+
+  /// [text]를 읽게 한다. [g] = 이 글을 읽기 시작할 때의 세대 (-1이면 완료 신호를 쓰지 않음)
+  Future<void> _utter(String text, int g) async {
+    if (text.trim().isEmpty) return; // 빈 글은 엔진에 넘기지 않는다 (웹은 아무 신호도 안 줌)
+    _uttering = true;
+    _uttGen = g;
+    _spokeAt = _now();
+    final t = _testSpeak;
+    if (t != null) {
+      await t(text);
+    } else {
+      await _tts?.speak(text);
+    }
   }
 
   static String langOf(String version) => switch (version) {
@@ -204,12 +302,14 @@ class AudioBible extends ChangeNotifier {
     if (playing) {
       await _speakCurrent();
     } else {
-      _gen++;
-      await tts.stop();
+      final g = ++_gen;
+      await _stopEngine();
+      if (g != _gen) return;
       await tts.setLanguage(langOf(version));
       await tts.setVoice(v);
       await _applyRate();
-      await tts.speak(_samples[langOf(version)] ?? '');
+      if (g != _gen) return;
+      await _utter(_samples[langOf(version)] ?? '', -1);
     }
   }
 
@@ -238,15 +338,35 @@ class AudioBible extends ChangeNotifier {
     int fromVerse = 1,
     String? heading, // 처음에 읽을 제목 (없으면 '창세기 1장.')
   }) async {
-    await _init(version);
+    // 세대는 맨 먼저 잡는다 — 준비(_init)하는 사이에 stop()이 불리면 읽기를 시작하지 않게
     final g = ++_gen;
+    // 어느 장인지는 바로 적어 둔다 — 준비하는 사이에 '잠깐 멈춤'을 눌러도, 다시 재생하면 화면에 펼쳐진 이 장을 읽게
+    if (!usingRecorded) {
+      this.bookKey = bookKey;
+      this.chapter = chapter;
+      _bookName = bookName;
+      _verses = verses;
+      final first = fromVerse.clamp(1, verses.isEmpty ? 1 : verses.length);
+      verse = _speakable(first) ?? _speakable(first, back: true) ?? first;
+      _heading = '';
+    }
+    await _init(version);
+    if (g != _gen) return;
+    if (!playing && !_turning) _dropExpiredSleep();
+    // 기기 목소리가 읽던 절을 멈춘다 (녹음 목소리로 넘어갈 때 두 목소리가 겹치지 않게)
+    await _stopEngine();
+    if (g != _gen) return;
     await _stopRecorded();
+    if (g != _gen) return;
     this.bookKey = bookKey;
     this.chapter = chapter;
     _bookName = bookName;
     _verses = verses;
     if (await _tryRecorded(g, fromVerse)) return;
-    if (g != _gen) return;    verse = fromVerse.clamp(1, verses.isEmpty ? 1 : verses.length);
+    if (g != _gen) return;
+    final want = fromVerse.clamp(1, verses.isEmpty ? 1 : verses.length);
+    // 빈 절에서 시작하면 그 뒤(없으면 앞)의 글 있는 절부터
+    verse = _speakable(want) ?? _speakable(want, back: true) ?? want;
     _heading = fromVerse <= 1 ? (heading ?? '$bookName $chapter장.') : '';
     active = true;
     await _speakCurrent();
@@ -276,7 +396,8 @@ class AudioBible extends ChangeNotifier {
       verse = fromVerse.clamp(1, _verses.isEmpty ? 1 : _verses.length);
       _posSub = player.positionStream.listen(_onPosition);
       _stateSub = player.playerStateStream.listen((s) {
-        if (s.processingState == ProcessingState.completed) _onRecordedEnd(g);
+        // 끝까지 재생한 그 순간에만 (끝난 뒤 멈춤으로 돌려 둘 때 또 불리면 잠들기 타이머가 무시되고 다음 장으로 넘어간다)
+        if (s.playing && s.processingState == ProcessingState.completed) _onRecordedEnd(g);
         final p = s.playing && s.processingState != ProcessingState.completed;
         if (p != playing) {
           playing = p;
@@ -312,7 +433,7 @@ class AudioBible extends ChangeNotifier {
     }
     if (v != verse) {
       verse = v;
-      if (sleepAt != null && DateTime.now().isAfter(sleepAt!)) {
+      if (sleepAt != null && _now().isAfter(sleepAt!)) {
         _clearSleep();
         _player?.pause();
       }
@@ -323,13 +444,31 @@ class AudioBible extends ChangeNotifier {
   Future<void> _onRecordedEnd(int g) async {
     if (g != _gen || !usingRecorded) return;
     playing = false;
-    if (sleepAtChapterEnd || (sleepAt != null && DateTime.now().isAfter(sleepAt!))) {
+    if (sleepAtChapterEnd || (sleepAt != null && _now().isAfter(sleepAt!))) {
       _clearSleep();
+      await _parkRecorded(g);
       notifyListeners();
       return;
     }
-    final moved = await onChapterEnd?.call(chapter) ?? false;
-    if (!moved) notifyListeners();
+    var moved = false;
+    _turning = true;
+    try {
+      moved = await onChapterEnd?.call(chapter) ?? false;
+    } finally {
+      _turning = false;
+    }
+    if (!moved) {
+      await _parkRecorded(g);
+      notifyListeners();
+    }
+  }
+
+  /// 끝까지 재생한 플레이어는 '재생 중'으로 남아 있어 play()가 먹지 않는다 → 멈춤으로 돌려 둔다
+  Future<void> _parkRecorded(int g) async {
+    if (g != _gen || !usingRecorded) return;
+    try {
+      await _player?.pause();
+    } catch (_) {}
   }
 
   Future<void> _stopRecorded() async {
@@ -364,18 +503,25 @@ class AudioBible extends ChangeNotifier {
 
   // ── 기기 목소리(TTS) ─────────────────────────────
 
-  Future<void> _speakCurrent() async {    if (_verses.isEmpty || verse < 1 || verse > _verses.length) return;
+  Future<void> _speakCurrent() async {
+    if (usingRecorded || _verses.isEmpty || verse < 1 || verse > _verses.length) return;
     final g = ++_gen;
+    // 빈 절은 읽지 않고 다음 글 있는 절로. 끝까지 비었으면 장 끝으로 친다
+    final v = _speakable(verse);
+    if (v != null) verse = v;
     playing = true;
     voiceFailed = false;
     notifyListeners();
-    await _tts?.stop();
+    await _stopEngine();
     if (g != _gen) return;
+    if (v == null) {
+      await _chapterEnd();
+      return;
+    }
     final text = _clean(_verses[verse - 1]);
     final say = _heading.isEmpty ? text : '$_heading $text';
     _heading = '';
-    _spokeAt = DateTime.now();
-    await _tts?.speak(say);
+    await _utter(say, g);
   }
 
   static String _clean(String s) => s
@@ -385,9 +531,11 @@ class AudioBible extends ChangeNotifier {
       .trim();
 
   Future<void> _onDone(int g, {bool failed = false}) async {
-    if (g != _gen || !playing) return;
+    // 녹음으로 재생 중이면 기기 목소리의 완료 신호는 쓰지 않는다
+    if (g != _gen || !playing || usingRecorded) return;
+    if (verse < 1 || verse > _verses.length) return;
     // 소리가 안 나는데 절과 장이 계속 넘어가지 않게, 세 절 이어지면 멈춘다
-    if (failed || wasSilent(_verses[verse - 1], DateTime.now().difference(_spokeAt))) {
+    if (failed || wasSilent(_verses[verse - 1], _now().difference(_spokeAt))) {
       if (++_silent >= 3) {
         verse = (verse - 2).clamp(1, _verses.length);
         _silent = 0;
@@ -398,31 +546,49 @@ class AudioBible extends ChangeNotifier {
     } else {
       _silent = 0;
     }
-    if (sleepAt != null && DateTime.now().isAfter(sleepAt!)) {
+    if (sleepAt != null && _now().isAfter(sleepAt!)) {
       await pause();
       _clearSleep();
       return;
     }
-    if (verse < _verses.length) {
-      verse++;
+    // 다음 글 있는 절 (빈 절은 건너뜀)
+    final n = _speakable(verse + 1);
+    if (n != null) {
+      verse = n;
       await _speakCurrent();
       return;
     }
-    // 장 끝
+    await _chapterEnd();
+  }
+
+  Future<void> _chapterEnd() async {
     if (sleepAtChapterEnd) {
       _clearSleep();
       playing = false;
       notifyListeners();
       return;
     }
-    final moved = await onChapterEnd?.call(chapter) ?? false;
-    if (!moved) {
+    final g = _gen;
+    var moved = false;
+    _turning = true;
+    try {
+      moved = await onChapterEnd?.call(chapter) ?? false;
+    } finally {
+      _turning = false;
+    }
+    if (!moved && g == _gen) {
       playing = false;
       notifyListeners();
     }
   }
 
+  /// 멈춰 둔 사이에 잠들기 시간이 지났으면 타이머를 지운다 (다시 틀었을 때 한 절만 읽고 멈추지 않게)
+  void _dropExpiredSleep() {
+    if (sleepAt != null && _now().isAfter(sleepAt!)) _clearSleep();
+  }
+
   Future<void> pause() async {
+    _dropExpiredSleep();
     if (usingRecorded) {
       await _player?.pause();
       playing = false;
@@ -431,22 +597,31 @@ class AudioBible extends ChangeNotifier {
     }
     _gen++;
     playing = false;
-    await _tts?.stop();
+    await _engineStop();
     notifyListeners();
   }
 
   Future<void> resume() async {
     if (!active) return;
+    if (!playing) _dropExpiredSleep();
     if (usingRecorded) {
-      unawaited(_player?.play());
+      final p = _player;
+      // 끝까지 재생한 뒤에는 자리가 끝에 있다 → 지금 절로 되돌린 다음 재생
+      if (p != null && p.processingState == ProcessingState.completed) {
+        await p.pause();
+        await p.seek(_startOf(verse));
+      }
+      unawaited(p?.play());
       return;
     }
     await _speakCurrent();
   }
 
-  Future<void> jumpTo(int v) async {
+  /// [v]절로. 빈 절이면 그 뒤([back]이면 그 앞)의 글 있는 절로 간다
+  Future<void> jumpTo(int v, {bool back = false}) async {
     if (_verses.isEmpty) return;
-    verse = v.clamp(1, _verses.length);
+    final want = v.clamp(1, _verses.length);
+    verse = _speakable(want, back: back) ?? _speakable(want, back: !back) ?? want;
     if (usingRecorded) {
       await _player?.seek(_startOf(verse));
       notifyListeners();
@@ -459,8 +634,13 @@ class AudioBible extends ChangeNotifier {
     }
   }
 
-  Future<void> next() => jumpTo(verse + 1);
-  Future<void> previous() => jumpTo(verse - 1);
+  /// 이 장에 더 읽을 절이 남았는가 (남은 절이 모두 빈 절이면 없다)
+  bool get hasNextVerse => verse < _verses.length && _speakable(verse + 1) != null;
+
+  Future<void> next() async {
+    if (hasNextVerse) await jumpTo(verse + 1);
+  }
+  Future<void> previous() => jumpTo(verse - 1, back: true);
 
   Future<void> setRate(double r) async {
     rate = r;
@@ -482,7 +662,7 @@ class AudioBible extends ChangeNotifier {
       sleepAtChapterEnd = true;
     } else if (minutes != null) {
       sleepMinutes = minutes;
-      sleepAt = DateTime.now().add(Duration(minutes: minutes));
+      sleepAt = _now().add(Duration(minutes: minutes));
       // 남은 시간 글자를 바꿔 준다
       _sleepTimer = Timer.periodic(const Duration(seconds: 30), (_) => notifyListeners());
     }
@@ -506,7 +686,7 @@ class AudioBible extends ChangeNotifier {
     playing = false;
     active = false;
     verse = 0;
-    await _tts?.stop();
+    await _engineStop();
     notifyListeners();
   }
 }

@@ -61,12 +61,15 @@ class _SearchPageState extends State<SearchPage> {
 
   String _query = '';
   String _version = kDefaultVersion;
+  // 바로 가기 카드는 '펴기'로 열리는 번역본(읽던 번역본)으로 확인하고 보여 준다 — '말씀' 칸에서 고른 번역본과 다를 수 있다
+  String _readVersion = kDefaultVersion;
   int _scope = 0;
   _Tab _tab = _Tab.all;
   List<String> _recent = const [];
 
   SpokenRef? _ref;
-  String _refText = '';
+  // 바로 가기 카드에 보일 절 (절 번호, 본문 그대로)
+  List<(int, String)> _refText = const [];
   List<VerseHit>? _verses; // null = 찾는 중
   List<SearchHit>? _dict;
   List<SearchHit> _original = const [], _more = const [], _mine = const [];
@@ -96,6 +99,7 @@ class _SearchPageState extends State<SearchPage> {
     if (!mounted) return;
     setState(() {
       _version = resolveVersion(p.getString('last_version'));
+      _readVersion = _version;
       _recent = recent;
     });
     if (widget.initialQuery.isNotEmpty) {
@@ -144,21 +148,29 @@ class _SearchPageState extends State<SearchPage> {
       setState(() { _query = ''; _verses = _dict = null; });
       return;
     }
-    final ref = VerseSearch.parse(q);
     setState(() {
       if (q != _query) _tab = _Tab.all;
       _query = q;
-      _ref = ref;
-      _refText = '';
+      _ref = null;
+      _refText = const [];
       _verses = _dict = null;
       _original = _more = const [];
       _mine = _searchMine(q);
     });
-    if (ref != null) {
-      loadVerseText('${ref.bookKey}:${ref.chapter}:${ref.verse ?? 1}').then((s) {
-        if (mounted && t == _token) setState(() => _refText = s);
+    // 구절 이름이면 그 장을 읽어 정말 있는 절일 때만 바로 가기 카드를 보인다 ('요 3:99'는 없는 절)
+    VerseSearch.resolve(_readVersion, q).then((ref) async {
+      if (ref == null || !mounted || t != _token) return;
+      final ch = await VerseSearch.chapterText(_readVersion, ref.bookKey, ref.chapter);
+      if (!mounted || t != _token) return;
+      final from = ref.verse ?? 1;
+      setState(() {
+        _ref = ref;
+        _refText = [
+          for (var v = from; v <= (ref.endVerse ?? from) && v <= ch.length; v++)
+            if (ch[v - 1].trim().isNotEmpty) (v, ch[v - 1].trim()),
+        ];
       });
-    }
+    });
     final catalog = DictionaryCatalog(context);
     Future.wait([catalog.searchAll(q), _searchMore(q)]).then((r) {
       if (!mounted || t != _token) return;
@@ -222,7 +234,7 @@ class _SearchPageState extends State<SearchPage> {
     try {
       return [
         for (final m in MemoService.getAll())
-          if ('${m.previewTitle} ${m.previewContent} ${m.versesLabel}'.toLowerCase().contains(low))
+          if (m.searchText.contains(low))
             SearchHit(
               kind: '글 메모', title: m.previewTitle, subtitle: m.previewContent, detail: '', score: 2,
               onTap: () => Navigator.push(context,
@@ -282,6 +294,7 @@ class _SearchPageState extends State<SearchPage> {
                 tooltip: '지우기',
                 icon: Icon(Icons.close_rounded, size: 20, color: c.sub),
                 onPressed: () {
+                  _debounce?.cancel(); // 지운 말을 조금 뒤에 다시 찾던 것
                   _ctrl.clear();
                   _run('');
                   _focus.requestFocus();
@@ -462,14 +475,24 @@ class _SearchPageState extends State<SearchPage> {
   /// '요 3:16'으로 바로 가기
   Widget _refCard(StudyColors c, SpokenRef r) => _card(c, () => openRef(context, r.ref), [
         Row(children: [
-          Expanded(child: Text(refLabel(r.ref), style: c.serif(20, color: c.gold))),
+          Expanded(child: Text(
+              r.endVerse == null ? refLabel(r.ref) : '${refLabel(r.ref)}–${r.endVerse}',
+              style: c.serif(20, color: c.gold))),
           Text('펴기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.primary)),
           Icon(Icons.chevron_right_rounded, color: c.primary),
         ]),
         if (_refText.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(_refText,
-              maxLines: 3,
+          Text.rich(
+              TextSpan(children: [
+                for (final (v, text) in _refText) ...[
+                  // 여러 절이면 절 번호를 작게 붙인다 (본문은 그대로)
+                  if (_refText.length > 1)
+                    TextSpan(text: '$v ', style: TextStyle(fontSize: 12, color: c.gold)),
+                  TextSpan(text: '$text '),
+                ],
+              ]),
+              maxLines: _refText.length > 1 ? 6 : 3,
               overflow: TextOverflow.ellipsis,
               style: c.serif(16, height: 1.7).copyWith(fontWeight: FontWeight.w400)),
         ],

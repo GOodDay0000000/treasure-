@@ -147,7 +147,9 @@ class OpenBiblePage extends StatelessWidget {
                                         fontFamily: 'NanumMyeongjo',
                                         fontSize: 16, fontWeight: FontWeight.w700),
                                   ),
-                                  child: Text(verse > 1 ? '$verse절부터 이어서 읽기' : '이어서 읽기'),
+                                  // 이 장에 없는 절 번호는 적지 않는다
+                                  child: Text(verse > 1 && (verses.isEmpty || verse <= verses.length)
+                                      ? '$verse절부터 이어서 읽기' : '이어서 읽기'),
                                 ),
                               ),
                             ]),

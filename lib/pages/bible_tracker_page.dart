@@ -584,7 +584,8 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
   Widget _statsRow(bool isDark) {
     final s = _snap!;
     final now = DateTime.now();
-    final weekStart = dateOnly(now).subtract(Duration(days: now.weekday - 1));
+    // 이번 주 월요일 (달력 날짜로 뺀다)
+    final weekStart = DateTime(now.year, now.month, now.day - (now.weekday - 1));
     var week = 0;
     for (final e in _log.entries) {
       final d = DateTime.tryParse(e.key);
@@ -985,7 +986,7 @@ class _ScheduleSheet extends StatelessWidget {
                 final done = day.isNotEmpty && day.every(p.isDone);
                 final some = day.any(p.isDone);
                 final isToday = d == p.dayIndex;
-                final date = p.start.add(Duration(days: d));
+                final date = planDate(p.start, d);
                 return InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: day.isEmpty
