@@ -7,9 +7,11 @@ import 'dictionary_page.dart';
 import 'sheets/study_style.dart';
 
 const kTopicParts = [
-  ('복음의 중심', ['love', 'grace', 'salvation', 'faith', 'forgiveness', 'hope', 'death_resurrection', 'holy_spirit']),
-  ('하나님과 걷는 삶', ['prayer', 'praise', 'wisdom', 'discipleship', 'suffering', 'power', 'spiritual_warfare']),
-  ('이웃과 세상', ['family', 'service', 'justice', 'money', 'mission']),
+  ('복음의 중심', ['love', 'grace', 'salvation', 'faith', 'forgiveness', 'hope', 'death_resurrection', 'holy_spirit',
+      'cross', 'repentance', 'eternal_life', 'kingdom']),
+  ('하나님과 걷는 삶', ['prayer', 'praise', 'wisdom', 'discipleship', 'suffering', 'power', 'spiritual_warfare',
+      'word', 'obedience', 'thanksgiving', 'patience', 'peace']),
+  ('이웃과 세상', ['family', 'church', 'service', 'justice', 'money', 'mission']),
 ];
 
 class TopicListPage extends StatelessWidget {

@@ -9,6 +9,7 @@ import 'package:bible_app/pages/sheets/study_style.dart';
 import 'package:bible_app/pages/topic_page.dart';
 import 'package:bible_app/services/topic_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -205,14 +206,19 @@ void main() {
   });
 
   group('통계의 본문', () {
-    test('번역본을 주면 읽는 번역본과 상관없이 그 번역본의 글', () async {
+    // 앞의 화면 시험이 가짜 시계 안에서 읽다 만 장이 rootBundle에 남아 있으면 그 장을 다시 읽을 때 끝나지 않는다
+    setUp(rootBundle.clear);
+    // 화면 시험 뒤에 도는 시험이라 runAsync 안에서 읽는다 (그냥 test로 두면 앞 시험의 가짜 시계에 걸려 멈출 때가 있다)
+    testWidgets('번역본을 주면 읽는 번역본과 상관없이 그 번역본의 글', (t) async {
       SharedPreferences.setMockInitialValues({'last_version': 'kjv'});
       const ref = '1thessalonians:5:16';
       final korv = _verse('korv', '1thessalonians', 5, 16);
       final kjv = _verse('kjv', '1thessalonians', 5, 16);
       expect(korv, isNot(kjv));
-      expect(await loadVerseText(ref, version: 'korv'), korv);
-      expect(await loadVerseText(ref), kjv); // 주지 않으면 예전처럼 읽는 번역본
+      await t.runAsync(() async {
+        expect(await loadVerseText(ref, version: 'korv'), korv);
+        expect(await loadVerseText(ref), kjv); // 주지 않으면 예전처럼 읽는 번역본
+      });
     });
 
     testWidgets('KJV로 읽고 있어도 글자 수 옆에는 개역한글 본문', (t) async {

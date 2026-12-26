@@ -131,12 +131,68 @@ const _korv = <String, _Ch>{
   'romans:16': _Ch({24: null}, {24}), // The grace of our Lord Jesus Christ be with you all. Amen.
 };
 
-/// 和合本 (chiun) — 읽어서 확인한 두 곳만.
-/// 和合本 자료에는 글이 'a' 한 글자뿐인 절이 69곳 있다 (합쳐진 절 표시로 보임).
-/// 어느 절에 합쳐졌는지 확인하지 못해 여기 적지 않았다 → isBlankText가 걸러서 화면에 내지 않는다.
+/// 和合本 (chiun)
+/// 和合本은 여러 곳에서 두 절(시 8:6–8은 세 절)을 한 문장으로 이어 옮겼다. 이 자료는 그 문장을 앞 절에 싣고
+/// 뒤 절은 빈 절로 둔다 (예전에는 'a' 한 글자, 두 곳은 '併入上節'이었음 — tools/bible_check/fix_chiun_placeholders.py가 빈 절로 바꿈).
+/// 2026-12-26: 71곳 모두 앞뒤 절을 KJV·개역한글과 나란히 읽어, 뒤 절의 말씀이 앞 절에 들어 있음을 확인했다
+/// (자리마다의 근거 구절은 그 스크립트의 표에 있고, 스크립트가 본문에서 다시 찾아 검사한다).
+/// 뒤 절에 합쳐진 곳은 없었다. 아래 표는 그 스크립트의 표와 같은 자리다 (test/content_chiun_test.dart가 맞춰 봄).
 const _chiun = <String, _Ch>{
   '3john:1': _thirdJohn,
   '1john:5': _firstJohn5,
+
+  // ── 두 절을 앞 절에 합쳐 적은 곳 (뒤 절은 빈 절) — KJV 뒤 절 → 和合本 '앞 절–뒤 절' ──
+  '1chronicles:4': _Ch({18: VerseSpan(17, 18)}, {18}),
+  '1chronicles:16': _Ch({13: VerseSpan(12, 13), 40: VerseSpan(39, 40)}, {13, 40}),
+  '1samuel:25': _Ch({31: VerseSpan(30, 31)}, {31}),
+  '2chronicles:30': _Ch({19: VerseSpan(18, 19)}, {19}),
+  '2samuel:3': _Ch({10: VerseSpan(9, 10)}, {10}),
+  'acts:1': _Ch({25: VerseSpan(24, 25)}, {25}),
+  'acts:4': _Ch({30: VerseSpan(29, 30)}, {30}),
+  'colossians:2': _Ch({21: VerseSpan(20, 21)}, {21}),
+  'deuteronomy:4': _Ch({33: VerseSpan(32, 33)}, {33}),
+  'deuteronomy:13': _Ch({13: VerseSpan(12, 13), 18: VerseSpan(17, 18)}, {13, 18}),
+  'deuteronomy:15': _Ch({5: VerseSpan(4, 5)}, {5}),
+  'deuteronomy:28': _Ch({14: VerseSpan(13, 14), 59: VerseSpan(58, 59)}, {14, 59}),
+  'deuteronomy:29': _Ch({11: VerseSpan(10, 11)}, {11}),
+  'deuteronomy:30': _Ch({10: VerseSpan(9, 10)}, {10}),
+  'ecclesiastes:7': _Ch({28: VerseSpan(27, 28)}, {28}),
+  'ephesians:6': _Ch({3: VerseSpan(2, 3)}, {3}),
+  'esther:1': _Ch({14: VerseSpan(13, 14)}, {14}),
+  'esther:8': _Ch({12: VerseSpan(11, 12)}, {12}),
+  'exodus:38': _Ch({15: VerseSpan(14, 15)}, {15}),
+  'ezekiel:16': _Ch({57: VerseSpan(56, 57)}, {57}),
+  'ezekiel:18': _Ch({11: VerseSpan(10, 11)}, {11}),
+  'ezekiel:39': _Ch({27: VerseSpan(26, 27)}, {27}),
+  'genesis:24': _Ch({30: VerseSpan(29, 30)}, {30}),
+  'hosea:12': _Ch({5: VerseSpan(4, 5)}, {5}),
+  'isaiah:4': _Ch({4: VerseSpan(3, 4)}, {4}),
+  'isaiah:65': _Ch({7: VerseSpan(6, 7)}, {7}),
+  'jeremiah:34': _Ch({9: VerseSpan(8, 9), 19: VerseSpan(18, 19)}, {9, 19}),
+  'jeremiah:43': _Ch({6: VerseSpan(5, 6)}, {6}),
+  'job:10': _Ch({21: VerseSpan(20, 21)}, {21}),
+  'job:38': _Ch({38: VerseSpan(37, 38), 40: VerseSpan(39, 40)}, {38, 40}),
+  'joshua:3': _Ch({11: VerseSpan(10, 11)}, {11}),
+  'joshua:21': _Ch({10: VerseSpan(9, 10)}, {10}),
+  'judges:20': _Ch({28: VerseSpan(27, 28)}, {28}),
+  'leviticus:3': _Ch({15: VerseSpan(14, 15)}, {15}),
+  'luke:1': _Ch({2: VerseSpan(1, 2)}, {2}),
+  'luke:2': _Ch({35: VerseSpan(34, 35)}, {35}),
+  'luke:21': _Ch({30: VerseSpan(29, 30)}, {30}),
+  'nehemiah:12': _Ch({29: VerseSpan(28, 29)}, {29}),
+  'numbers:1': _Ch({21: VerseSpan(20, 21), 23: VerseSpan(22, 23), 25: VerseSpan(24, 25), 27: VerseSpan(26, 27), 29: VerseSpan(28, 29), 31: VerseSpan(30, 31), 33: VerseSpan(32, 33), 35: VerseSpan(34, 35), 37: VerseSpan(36, 37), 39: VerseSpan(38, 39), 41: VerseSpan(40, 41), 43: VerseSpan(42, 43), 46: VerseSpan(45, 46)}, {21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 46}),
+  'numbers:4': _Ch({40: VerseSpan(39, 40), 44: VerseSpan(43, 44), 48: VerseSpan(47, 48)}, {40, 44, 48}),
+  'proverbs:23': _Ch({32: VerseSpan(31, 32)}, {32}),
+  'proverbs:26': _Ch({19: VerseSpan(18, 19)}, {19}),
+  'psalms:8': _Ch({7: VerseSpan(6, 7), 8: VerseSpan(6, 8)}, {7, 8}),
+  'psalms:49': _Ch({9: VerseSpan(8, 9)}, {9}),
+  'psalms:63': _Ch({6: VerseSpan(5, 6)}, {6}),
+  'psalms:76': _Ch({9: VerseSpan(8, 9)}, {9}),
+  'psalms:92': _Ch({3: VerseSpan(2, 3)}, {3}),
+  'psalms:105': _Ch({6: VerseSpan(5, 6)}, {6}),
+  'psalms:116': _Ch({19: VerseSpan(18, 19)}, {19}),
+  'psalms:135': _Ch({2: VerseSpan(1, 2)}, {2}),
+  'zephaniah:2': _Ch({2: VerseSpan(1, 2)}, {2}),
 };
 
 class VerseNumbering {
@@ -200,7 +256,7 @@ class VerseNumbering {
   static Set<int> blankVerses(String version, String bookKey, int chapter) =>
       _ch(version, bookKey, chapter)?.blank ?? const <int>{};
 
-  /// 말씀으로 보여 줄 수 없는 글: 빈 절, 개역한글의 '(없음)', 和合本 자료의 'a' 한 글자.
+  /// 말씀으로 보여 줄 수 없는 글: 빈 절, 개역한글의 '(없음)', 예전 和合本 자료의 'a' 한 글자(지금은 빈 절).
   static bool isBlankText(String? text) {
     final t = (text ?? '').trim();
     return t.isEmpty || t == '(없음)' || t == 'a';

@@ -123,7 +123,7 @@ void main() {
         expect((c[1] as num).toDouble(), closeTo(p.lon, 0.3), reason: id);
       }
     }
-    expect(linked, 69);
+    expect(linked, 70); // 2026-12-26 숙곳(요단 동편, 창 33:17 기사)이 지도에 들어와 하나 늘었다
   });
 
   test('every place sits on the map and names a real verse that contains it', () {
@@ -345,26 +345,51 @@ void main() {
         (e as Map)['name'] as String
     };
     final routes = (jsonDecode(File('assets/data/map_routes.json').readAsStringSync()) as Map)['routes'] as List;
-    expect(routes.length, 5);
-    expect([for (final r in routes) (r as Map)['id']], ['paul1', 'paul2', 'paul3', 'rome', 'exodus']);
+    expect(routes.length, 9);
+    expect([for (final r in routes) (r as Map)['id']],
+        ['paul1', 'paul2', 'paul3', 'rome', 'exodus', 'abraham', 'jacob', 'elijah', 'john2']);
     // 본문에서 찾는 말 — 곳 이름이 본문 표기와 다른 곳만 (build_routes.py와 같다)
     const findAs = {'시내 산': '시내 광야', '가데스 바네아': '가데스', '비시디아 안디옥': '안디옥'};
-    const order = ['numbers', 'joshua', 'acts']; // 책 차례
+    const findAsElijah = {'시내 산': '호렙'}; // 왕상 19:8 '하나님의 산 호렙'
+    // 창 11:31에는 사람 이름 하란('하란의 아들')도 있어서 곳 이름은 '하란에 이르러'로 찾는다
+    const findAsAbraham = {'하란': '하란에 이르러'};
+    const order = ['genesis', 'numbers', 'joshua', '1kings', 'john', 'acts']; // 책 차례
+    // 2026-12-26에 더한 길: 근거 한 줄 · 책 (한 본문의 순서만 쓴다)
+    const added = {
+      'abraham': ('창세기 11–13장에 나오는 순서', 'genesis'),
+      'jacob': ('창세기 28–35장에 나오는 순서', 'genesis'),
+      'elijah': ('열왕기상 17–19장에 나오는 순서', '1kings'),
+      'john2': ('요한복음 2–4장에 나오는 순서', 'john'),
+    };
     for (final r in routes) {
       final stops = (r as Map)['stops'] as List;
       final exodus = r['id'] == 'exodus';
-      expect(stops.length, greaterThan(5), reason: r['name'] as String);
-      expect(r['basis'], exodus ? '민수기 33장에 나오는 순서' : '사도행전에 나오는 순서');
+      final more = added[r['id']];
+      if (more == null) {
+        expect(stops.length, greaterThan(5), reason: r['name'] as String);
+        expect(r['basis'], exodus ? '민수기 33장에 나오는 순서' : '사도행전에 나오는 순서');
+      } else {
+        expect(stops.length, greaterThanOrEqualTo(4), reason: r['name'] as String);
+        expect(r['basis'], more.$1);
+        expect(r['note'], isNotNull, reason: '${r['name']}: 무엇이 확실하지 않은지 알린다');
+      }
       var last = 0;
       for (final s in stops) {
         final place = (s as Map)['place'] as String;
         expect(places, contains(place));
         final x = (s['ref'] as String).split(':');
         expect(order, contains(x[0]), reason: '$place ${s['ref']}');
-        if (!exodus) expect(x[0], 'acts');
+        if (!exodus) expect(x[0], more?.$2 ?? 'acts', reason: '$place ${s['ref']}');
         final verses = jsonDecode(File('assets/bible/korv/${x[0]}/${x[1]}.json').readAsStringSync()) as List;
         final text = verses[int.parse(x[2]) - 1] as String;
-        expect(text, contains(findAs[place] ?? place), reason: '$place ${s['ref']}');
+        expect(text.trim(), isNotEmpty, reason: '$place ${s['ref']} 빈 절');
+        final word = (r['id'] == 'elijah'
+                ? findAsElijah[place]
+                : r['id'] == 'abraham'
+                    ? findAsAbraham[place]
+                    : findAs[place]) ??
+            place;
+        expect(text, contains(word), reason: '$place ${s['ref']}');
         // 본문 순서대로 (로마로 가는 길의 첫 곳만 앞 장에서 이름을 가져옴)
         final at = order.indexOf(x[0]) * 1000000 + int.parse(x[1]) * 1000 + int.parse(x[2]);
         expect(at, greaterThanOrEqualTo(last), reason: '$place ${s['ref']}');
@@ -377,7 +402,7 @@ void main() {
     expect(((rome['stops'] as List).first as Map)['ref'], 'acts:25:4');
 
     // 출애굽 길: 민수기 33장 차례대로, 마지막은 요단을 건넌 뒤 길갈 (수 4:19)
-    final ex = routes.last as Map;
+    final ex = routes.firstWhere((r) => (r as Map)['id'] == 'exodus') as Map;
     expect(ex['name'], '출애굽 길');
     expect(ex['range'], '민 33:3–49 · 수 4:19');
     expect(ex['note'], contains('견해가 갈려요'));
@@ -389,9 +414,152 @@ void main() {
       expect(s['ref'] as String, startsWith('numbers:33:'), reason: s['place'] as String);
     }
     // 진 친 곳이 아닌 이름과, 본문이 가리키는 곳이 확실하지 않은 곳은 잇지 않는다
-    for (final no in ['여리고', '에돔', '모압', '애굽', '고센', '헤스본', '느보 산']) {
+    for (final no in ['여리고', '에돔', '모압', '애굽', '고센', '헤스본', '느보 산', '숙곳']) {
       expect(stops.map((s) => s['place']), isNot(contains(no)));
     }
+
+    // ── 2026-12-26에 더한 네 길
+    Map route(String id) => routes.firstWhere((r) => (r as Map)['id'] == id) as Map;
+    List<String> placesOf(String id) => [for (final s in route(id)['stops'] as List) (s as Map)['place'] as String];
+    List<String> refsOf(String id) => [for (final s in route(id)['stops'] as List) (s as Map)['ref'] as String];
+    final all = (jsonDecode(File('assets/data/map_places.json').readAsStringSync()) as Map)['places'] as List;
+    Map placeOf(String name) => all.firstWhere((e) => (e as Map)['name'] == name) as Map;
+
+    // 아브라함: 창 11:31–13:18. 애굽은 넓은 땅 이름이고 어느 곳인지 본문에 없어 잇지 않는다
+    expect(route('abraham')['name'], '아브라함의 길');
+    expect(route('abraham')['range'], '창 11:31–13:18');
+    expect(placesOf('abraham'), ['우르', '하란', '세겜', '벧엘', '헤브론']);
+    expect(refsOf('abraham'),
+        ['genesis:11:31', 'genesis:11:31', 'genesis:12:6', 'genesis:12:8', 'genesis:13:18']);
+    expect(route('abraham')['note'], contains('갈대아 우르의 위치는 견해가 갈려요'));
+    expect(route('abraham')['note'], contains('애굽의 어느 곳인지 본문에 없어'));
+
+    // 야곱: 창 28–35장. 브엘세바(지도의 점과 같은 자리인지 확실하지 않음)·베들레헴(길에서 장사함)·미스바(다른 곳)는 잇지 않는다
+    expect(route('jacob')['name'], '야곱의 길');
+    expect(route('jacob')['range'], '창 28:10–35:27');
+    expect(placesOf('jacob'), ['벧엘', '하란', '마하나임', '브니엘', '숙곳', '세겜', '벧엘', '헤브론']);
+    expect(refsOf('jacob'), [
+      'genesis:28:19', 'genesis:29:4', 'genesis:32:2', 'genesis:32:30',
+      'genesis:33:17', 'genesis:33:18', 'genesis:35:6', 'genesis:35:27',
+    ]);
+    expect(route('jacob')['note'], contains('야곱이 하란에 이르렀다는 말은 본문에 없고'));
+    expect(route('jacob')['note'], contains('길르앗산(창 31:21–25)'));
+    expect(route('abraham')['note'], contains('벧엘 동편 산, 벧엘과 아이 사이'));
+    // 지도의 숙곳(요단 동편)에는 어느 길도 출애굽기·민수기 절로 잇지 않는다 (애굽의 숙곳은 다른 곳)
+    for (final r in routes) {
+      for (final s in (r as Map)['stops'] as List) {
+        if ((s as Map)['place'] != '숙곳') continue;
+        expect(s['ref'] as String, isNot(startsWith('exodus:')));
+        expect(s['ref'] as String, isNot(startsWith('numbers:')));
+      }
+    }
+    for (final no in ['브엘세바', '베들레헴', '미스바']) {
+      expect(placesOf('jacob'), isNot(contains(no)));
+    }
+    expect(route('jacob')['note'], contains('브엘세바(창 28:10)'));
+    // 지도의 브엘세바에는 창세기 절이 없다 (자료가 족장 시대의 브엘세바를 따로 꼽는다)
+    final chapters =
+        (jsonDecode(File('assets/data/map_chapters.json').readAsStringSync()) as Map)['chapters'] as Map;
+    bool has(String key, String name) =>
+        ((chapters[key] as List?) ?? const []).any((e) => (e as List)[0] == name);
+    expect(has('genesis:28', '브엘세바'), isFalse);
+    expect(has('1kings:19', '브엘세바'), isTrue);
+    // 길 때문에 더한 두 곳은 추정 위치이고, 숙곳은 같은 이름의 다른 곳을 알린다
+    for (final name in ['마하나임', '브니엘', '숙곳']) {
+      expect(placeOf(name)['guess'], isTrue, reason: name);
+      expect(route('jacob')['note'], contains(name));
+    }
+    expect(placeOf('브니엘')['refs'], ['genesis:32:30', 'genesis:32:31']);
+    expect(placeOf('숙곳')['note'], startsWith('요단 동편의 숙곳이에요.'));
+    expect(placeOf('숙곳')['note'], contains('출애굽기 12:37'));
+    expect(has('genesis:33', '숙곳'), isTrue);
+    expect(has('exodus:12', '숙곳'), isFalse);
+    expect(has('numbers:33', '숙곳'), isFalse);
+
+    // 엘리야: 왕상 17–19장. 그릿 시내는 자리를 몰라 빼고, 호렙은 시내 산 자리에 잇되 그렇게 본 것임을 알린다
+    expect(route('elijah')['name'], '엘리야의 길');
+    expect(route('elijah')['range'], '왕상 17:8–19:8');
+    expect(placesOf('elijah'), ['사르밧', '갈멜 산', '이스르엘', '브엘세바', '시내 산']);
+    expect(refsOf('elijah'), ['1kings:17:10', '1kings:18:42', '1kings:18:46', '1kings:19:3', '1kings:19:8']);
+    expect(route('elijah')['note'], contains('그릿 시내'));
+    expect(route('elijah')['note'], contains('기손 시내(왕상 18:40)는 지도에 없어'));
+    expect(route('elijah')['note'], contains('호렙(왕상 19:8)은 시내 산의 다른 이름으로 보아'));
+    expect(placeOf('시내 산')['guess'], isTrue);
+    for (final no in ['다메섹', '사마리아']) {
+      expect(placesOf('elijah'), isNot(contains(no)));
+    }
+
+    // 예수님: 요한복음 2–4장 한 본문만 (복음서를 서로 맞추지 않는다). 넓은 땅 이름은 잇지 않는다
+    expect(route('john2')['name'], '예수님의 길 · 요 2–4장');
+    expect(route('john2')['range'], '요 2:1–4:46');
+    expect(placesOf('john2'), ['가나', '가버나움', '예루살렘', '수가', '가나']);
+    expect(refsOf('john2'), ['john:2:1', 'john:2:12', 'john:2:13', 'john:4:5', 'john:4:46']);
+    expect(route('john2')['note'], contains('다른 복음서의 일과 순서를 맞추어 넣지 않았어요'));
+    expect(route('john2')['note'], contains('지나가신 사마리아(요 4:4), 다시 가신 갈릴리(요 4:3, 43)'));
+    for (final no in ['사마리아', '갈릴리', '나사렛', '베다니']) {
+      expect(placesOf('john2'), isNot(contains(no)));
+    }
+    for (final name in ['가나', '수가']) {
+      expect(placeOf(name)['guess'], isTrue, reason: name);
+    }
+    // 넓은 땅 이름표는 어느 길에도 잇지 않는다. 우르만 예외 — 자료가 '땅·성읍' 둘로 적어 지도에서는
+    // 이름표로 그리지만(전부터 그랬다) 본문은 떠난 곳으로 적는다 (창 11:31 '갈대아 우르에서 떠나')
+    for (final r in routes) {
+      for (final s in (r as Map)['stops'] as List) {
+        final name = (s as Map)['place'] as String;
+        if (name == '우르') continue;
+        expect(placeOf(name)['kind'], isNot('region'), reason: '${r['name']} $name');
+      }
+    }
+    expect(placeOf('우르')['kind'], 'region');
+  });
+
+  testWidgets("pick Elijah's route: Horeb is joined at Mount Sinai and the note says so", (t) async {
+    SharedPreferences.setMockInitialValues({});
+    rootBundle.clear();
+    await t.binding.setSurfaceSize(const Size(375, 812));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.runAsync(MapData.load);
+    await t.pumpWidget(MaterialApp(theme: _plain, home: const BibleMapPage()));
+    for (var i = 0; i < 40 && find.byKey(const ValueKey('map-viewer')).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('map-routes')));
+    await t.pumpAndSettle();
+    await _toEnd(t, const ValueKey('map-route-paul1'));
+    // 새 길 넷이 목록 끝에 있다
+    expect(find.text('창 11:31–13:18 · 들른 곳 5'), findsOneWidget);
+    expect(find.text('창 28:10–35:27 · 들른 곳 8'), findsOneWidget);
+    expect(find.text('왕상 17:8–19:8 · 들른 곳 5'), findsOneWidget);
+    expect(find.text('요 2:1–4:46 · 들른 곳 5'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('map-route-elijah')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('map-route-bar')), findsOneWidget);
+    expect(find.text('엘리야의 길'), findsOneWidget);
+    expect(find.textContaining('점선은 열왕기상 17–19장에 나오는 순서 · 실제 길 모양은 아니에요'), findsOneWidget);
+    expect(t.takeException(), isNull);
+
+    await t.tap(find.byKey(const ValueKey('map-route-stops')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('map-route-note')), findsOneWidget);
+    expect(find.textContaining('호렙(왕상 19:8)은 시내 산의 다른 이름으로 보아'), findsOneWidget);
+    expect(find.text('사르밧'), findsOneWidget);
+    // 왕상 17:10 본문 그대로
+    for (var i = 0; i < 40 && find.textContaining('사르밧으로 가서 성문에 이를 때에').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+      await t.pump();
+    }
+    expect(find.textContaining('사르밧으로 가서 성문에 이를 때에'), findsOneWidget);
+    await _toEnd(t, const ValueKey('map-route-sheet'));
+    expect(find.byKey(const ValueKey('map-stop-guess-4')), findsOneWidget); // 시내 산(호렙)은 추정 위치
+    for (var i = 0; i < 40 && find.textContaining('하나님의 산 호렙에 이르니라').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+      await t.pump();
+    }
+    expect(find.textContaining('하나님의 산 호렙에 이르니라'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('pick the Exodus route: its note and the guessed stops are marked', (t) async {

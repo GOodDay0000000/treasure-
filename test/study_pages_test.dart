@@ -45,7 +45,12 @@ void main() {
 
   test('주제의 구절은 모두 본문에 있다', () async {
     final topics = await Topic.loadAll();
-    expect(topics, hasLength(20));
+    expect(topics, hasLength(30));
+    // 2026-12-26 더한 열 주제
+    expect({for (final t in topics) t.id}, containsAll(const [
+      'thanksgiving', 'obedience', 'church', 'word', 'repentance',
+      'patience', 'peace', 'kingdom', 'eternal_life', 'cross',
+    ]));
     final ids = {for (final t in topics) t.id};
     expect({for (final p in kTopicParts) ...p.$2}, ids);
     for (final t in topics) {
@@ -58,6 +63,72 @@ void main() {
         expect('${l[int.parse(p[2]) - 1]}'.trim(), isNotEmpty, reason: r);
       }
       expect(t.related.every(ids.contains), isTrue, reason: t.id);
+      // 뜻풀이는 한 문장, 통째로 읽을 장은 셋, 낱말마다 음역과 풀이가 있다
+      expect(t.define.trim(), endsWith('.'), reason: t.id);
+      expect(t.intro.trim(), isNotEmpty, reason: t.id);
+      expect(t.groups, hasLength(3), reason: t.id);
+      expect(t.read, hasLength(3), reason: t.id);
+      expect(t.related, isNot(contains(t.id)), reason: t.id);
+      for (final w in t.words) {
+        expect(w.lemma.trim(), isNotEmpty, reason: '${t.id} ${w.code}');
+        expect(w.korean.trim(), isNotEmpty, reason: '${t.id} ${w.code}');
+        expect(w.desc.trim(), isNotEmpty, reason: '${t.id} ${w.code}');
+      }
+    }
+  });
+
+  test('새로 더한 열 주제: 한 문장 뜻풀이 · 통계 낱말 · 견해 문단 · 겹치는 구절', () async {
+    const added = [
+      'thanksgiving', 'obedience', 'church', 'word', 'repentance',
+      'patience', 'peace', 'kingdom', 'eternal_life', 'cross',
+    ];
+    // 교단마다 보는 눈이 다른 점을 적은 주제는 이 셋뿐 (더하려면 사람 감수 뒤에)
+    const withViews = {'church', 'word', 'kingdom'};
+    final by = {for (final t in await Topic.loadAll()) t.id: t};
+    List<String> refsOf(String id) =>
+        [for (final s in [...by[id]!.flow, ...by[id]!.groups]) ...s.refs];
+    for (final id in added) {
+      final t = by[id]!;
+      final d = t.define.trim();
+      expect('.'.allMatches(d).length, 1, reason: '$id 뜻풀이는 한 문장');
+      expect(d, endsWith('.'), reason: id);
+      expect(t.stat, isNotNull, reason: '$id 통계 낱말');
+      expect(t.views.trim().isNotEmpty, withViews.contains(id), reason: '$id 견해 문단');
+      final refs = refsOf(id);
+      expect(refs.toSet().length, refs.length, reason: '$id 같은 구절이 두 번');
+      // 낱말 풀이는 뜻 한마디로 끝나지 않고, 머리글을 되풀이하지도 않는다
+      for (final w in t.words) {
+        expect(w.desc.trim().length, greaterThan(6), reason: '$id ${w.code}');
+        expect(t.intro.replaceAll(' ', ''), isNot(contains(w.desc.split('. ').last.replaceAll(' ', '').replaceAll('이에요.', ''))), reason: '$id ${w.code}');
+      }
+    }
+    // 검토에서 뺀 구절 (2026-12-26): 본문이 잘린 절, 묶음 제목과 맞지 않는 절,
+    // 풀이 없이 홀로 두면 한쪽으로 읽히는 절 — 되돌리려면 사람 감수 뒤에
+    const removed = {
+      'eternal_life': ['psalms:16:11', 'psalms:23:6'],
+      'repentance': ['2chronicles:7:14'],
+      'patience': ['revelation:14:12', 'matthew:24:13'],
+      'kingdom': ['john:3:5'],
+      'cross': ['philippians:2:8'],
+      'church': ['acts:20:28'],
+      'peace': ['micah:5:5'],
+    };
+    removed.forEach((id, gone) {
+      for (final r in gone) {
+        expect(refsOf(id), isNot(contains(r)), reason: '$id $r');
+      }
+    });
+    // 서로 이어진 두 주제에 같은 묶음이 두 번 나오지 않는다
+    for (final a in added) {
+      for (final b in added) {
+        if (a.compareTo(b) >= 0) continue;
+        for (final ga in by[a]!.groups) {
+          for (final gb in by[b]!.groups) {
+            final same = ga.refs.toSet().intersection(gb.refs.toSet()).length;
+            expect(same, lessThan(3), reason: '$a "${ga.title}" · $b "${gb.title}"');
+          }
+        }
+      }
     }
   });
 

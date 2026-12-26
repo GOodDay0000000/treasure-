@@ -94,7 +94,7 @@ void main() {
         expect(VerseNumbering.toKjv('kjv', b, c, v), [v]);
       }
       expect(VerseNumbering.chaptersOf('kjv'), isEmpty);
-      expect(VerseNumbering.chaptersOf('chiun').toSet(), {'3john:1', '1john:5'});
+      expect(VerseNumbering.chaptersOf('chiun').toSet(), containsAll({'3john:1', '1john:5'}));
       expect(VerseNumbering.fromKjv('chiun', '2corinthians', 13, 14), const VerseSpan(14));
       expect(VerseNumbering.fromKjv('chiun', 'isaiah', 7, 9), const VerseSpan(9));
     });
@@ -258,8 +258,8 @@ void main() {
       final lev = await svc.getCards('korv', 'leviticus', 9, 22);
       final bless = lev.firstWhere((c) => c.ref.key == '2corinthians:13:13');
       expect(bless.text, _text('korv', '2corinthians', 13)[12]);
-      // 和合本: 'a'뿐인 절(시 105:6)을 가리키는 카드는 내지 않는다
-      expect(_text('chiun', 'psalms', 105)[5], 'a');
+      // 和合本: 빈 절(시 105:6)을 가리키는 카드는 내지 않는다
+      expect(_text('chiun', 'psalms', 105)[5], '');
       final zh = await svc.getCards('chiun', 'genesis', 28, 4);
       expect(zh.any((c) => c.ref.bookKey == 'psalms' && c.ref.chapter == 105 && c.ref.verse == 6), isFalse);
       expect(zh.every((c) => c.text != 'a'), isTrue);

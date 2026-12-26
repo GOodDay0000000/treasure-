@@ -22,14 +22,81 @@ void main() {
 
   test('every daily verse exists and each one comes up once per round', () {
     final list = jsonDecode(File('assets/data/daily_verses.json').readAsStringSync()) as List;
-    expect(list.length, greaterThan(150));
-    for (final r in list) {
-      final verses = jsonDecode(
-          File('assets/bible/korv/${r['book']}/${r['ch']}.json').readAsStringSync()) as List;
-      for (var v = r['v1'] as int; v <= (r['v2'] as int); v++) {
-        expect(verses[v - 1].toString().trim(), isNotEmpty, reason: '$r');
+    expect(list.length, 365); // 하루에 하나씩 한 해
+    // 처음 174절은 제자리에 (차례가 바뀌면 날마다 나오는 절이 뒤섞인다)
+    expect('${list.first}', '{book: genesis, ch: 1, v1: 1, v2: 1}');
+    expect('${list[173]}', '{book: revelation, ch: 22, v1: 20, v2: 20}');
+    // 가운데 것들도 그대로인지: 174절을 차례대로 이은 글 (하나라도 바뀌거나 자리를 옮기면 달라진다)
+    final first = [
+      for (final r in list.take(174)) '${r['book']} ${r['ch']}:${r['v1']}-${r['v2']}'
+    ].join('|');
+    var sum = 0x811c9dc5; // FNV-1a 32비트
+    for (final c in first.codeUnits) {
+      sum = ((sum ^ c) * 0x01000193) & 0xffffffff;
+    }
+    expect(first.length, 2732);
+    expect(sum, 4074943656);
+    const spots = {27: 'psalms 34:18-18', 60: 'proverbs 22:6-6', 99: 'john 1:1-1', 139: 'ephesians 2:8-9'};
+    for (final at in spots.entries) {
+      expect(first.split('|')[at.key], at.value);
+    }
+    List chapter(String version, r) =>
+        jsonDecode(File('assets/bible/$version/${r['book']}/${r['ch']}.json').readAsStringSync()) as List;
+    bool blank(v) => v.toString().trim().length < 2; // '' 또는 和合本의 'a' = 합쳐진 절
+    var mismatched = 0;
+    for (var i = 0; i < list.length; i++) {
+      final r = list[i];
+      final verses = chapter('korv', r);
+      final v1 = r['v1'] as int, v2 = r['v2'] as int;
+      expect(v2 - v1, inInclusiveRange(0, 2), reason: '$r'); // 세 절까지
+      final parts = [for (var v = v1; v <= v2; v++) verses[v - 1].toString().trim()];
+      for (final t in parts) {
+        expect(t, isNotEmpty, reason: '$r');
+      }
+      // 처음 174절은 230자, 새로 넣은 절은 200자까지
+      expect(parts.join(' ').length, lessThanOrEqualTo(i < 174 ? 230 : 200), reason: '$r');
+      // 앱은 읽는 번역본에서 같은 번호의 절을 꺼낸다 → 세 번역본에서 같은 말씀이어야 한다
+      // (고후 13:13: 개역한글은 축도, KJV·和合本은 문안 인사 — 넣으면 안 됨)
+      final kjv = chapter('kjv', r), chiun = chapter('chiun', r);
+      for (final other in [verses, kjv, chiun]) {
+        for (var v = v1 - 1; v <= v2 + 1; v++) {
+          if (v < 1 || v > other.length) {
+            expect(v < v1 || v > v2, isTrue, reason: '$r: 없는 절');
+            continue;
+          }
+          expect(blank(other[v - 1]), isFalse, reason: '$r: $v절(고른 절이나 바로 옆 절)이 빈 절');
+        }
+      }
+      if (verses.length != kjv.length || verses.length != chiun.length) {
+        mismatched++;
+        // 절 수가 다른 장은 읽어서 확인한 이 한 곳뿐 (KJV 요삼은 14절까지, 11절은 같은 말씀)
+        expect('${r['book']} ${r['ch']}:$v1-$v2', '3john 1:11-11');
+        expect(kjv[10].toString(), startsWith('Beloved, follow not that which is evil'));
       }
     }
+    expect(mismatched, lessThanOrEqualTo(1));
+    expect(
+        list.any((r) => r['book'] == '2corinthians' && r['ch'] == 13 && (r['v2'] as int) >= 12), isFalse);
+    // 같은 절이 두 번 나오거나 범위가 겹치지 않는다
+    for (var i = 0; i < list.length; i++) {
+      for (var j = i + 1; j < list.length; j++) {
+        final a = list[i], b = list[j];
+        if (a['book'] != b['book'] || a['ch'] != b['ch']) continue;
+        expect((a['v1'] as int) <= (b['v2'] as int) && (b['v1'] as int) <= (a['v2'] as int), isFalse,
+            reason: '$a / $b');
+      }
+    }
+    // 성경 전체에 고르게: 구약·신약이 반반쯤, 시편이 다섯에 하나를 넘지 않는다
+    expect({for (final r in list) r['book']}.length, greaterThanOrEqualTo(60));
+    const nt = {
+      'matthew', 'mark', 'luke', 'john', 'acts', 'romans', '1corinthians', '2corinthians', 'galatians',
+      'ephesians', 'philippians', 'colossians', '1thessalonians', '2thessalonians', '1timothy', '2timothy',
+      'titus', 'philemon', 'hebrews', 'james', '1peter', '2peter', '1john', '2john', '3john', 'jude',
+      'revelation'
+    };
+    final ntCount = list.where((r) => nt.contains(r['book'])).length;
+    expect(ntCount, inInclusiveRange(165, 200)); // 365의 45~55%
+    expect(list.where((r) => r['book'] == 'psalms').length, lessThan(list.length ~/ 5));
     final start = DateTime(2026, 12, 18);
     final seen = {
       for (var d = 0; d < list.length; d++) DailyVerse.indexFor(start.add(Duration(days: d)), list.length)
