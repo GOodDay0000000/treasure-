@@ -6,7 +6,9 @@ R = pathlib.Path(__file__).resolve().parents[2]
 src = (R / "lib/pages/book_select_page.dart").read_text(encoding="utf-8")
 AB = {a: k for k, a in re.findall(r"\{'key':'(\w+)',\s*'name':'[^']+',\s*'abbr':'([^']+)'", src)}
 L = lambda p: json.loads((R / p).read_text(encoding="utf-8"))
-D = {"H": {x["id"]: x for x in L("assets/data/hebrew_dict.json")}, "G": {x["id"]: x for x in L("assets/data/greek_dict.json")}}
+D = {"H": {x["id"]: x for x in L("assets/data/hebrew_dict.json")}, "G": {}}
+for x in L("assets/data/greek_dict.json"):  # 같은 번호가 둘이면(32a·32b) 헬라어 글자가 있는 쪽
+    if x["id"] not in D["G"] or x.get("greek"): D["G"][x["id"]] = x
 stats = {w["w"] for w in L("assets/data/bible_stats.json")["words"]}
 cache, err = {}, []
 def text(k, c):
@@ -29,7 +31,8 @@ for t in T:
     for n, lemma, kr, desc in t["words"]:
         e = D[n[0]].get(int(n[1:]))
         if not e and not lemma: err.append(f"{w}: 원어 없음 {n}")
-        words.append({"n": n, "lemma": lemma or e.get("hebrew") or e.get("greek"), "kr": kr, "desc": desc, "inDict": bool(e)})
+        if not (lemma or (e or {}).get("hebrew") or (e or {}).get("greek")): err.append(f"{w}: 원어 글자 없음 {n}")
+        words.append({"n": n, "lemma": lemma or (e or {}).get("hebrew") or (e or {}).get("greek"), "kr": kr, "desc": desc, "inDict": bool(e)})
     g = [{"t": a, "refs": refs(b, w)} for a, b in t["groups"]]
     f = [{"t": a, "text": b, "refs": refs(c, w)} for a, b, c in t["flow"]]
     rd = t["read"].split(); read = [f"{AB[rd[i]]}:{rd[i+1]}" for i in range(0, len(rd), 2)]

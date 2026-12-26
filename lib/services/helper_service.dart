@@ -312,7 +312,7 @@ class HelperService {
 
   /// 그 장(또는 그 절)의 주석. 한글 요약을 그대로 끊어 보여 주고, 편집 주가 있으면 붙인다.
   Future<List<HelperExtra>> _commentary(String book, int ch, {int? verse, int max = 1, int clip = 420}) async {
-    final c = await CommentaryService().getChapter(book, ch);
+    final c = await CommentaryService().getChapter(book, ch, version: version);
     if (c == null) return const [];
     var entries = c.sortedEntries();
     if (verse != null) entries = entries.where((e) => ChapterCommentary.keyCovers(e.key, verse)).toList();
@@ -743,6 +743,25 @@ class HelperService {
     }
     final ref = VerseSearch.parse(refText.replaceAll(RegExp(r'\s+'), ' ').trim());
     if (ref != null && (RegExp(r'\d').hasMatch(q) || !hasDefCue)) {
+      // 그 장에 없는 절(요 3:99, 몬 30, 요 3:16-99)은 본문이든 주석이든 찬송이든 먼저 없다고 말한다.
+      // parse는 장만 보므로 여기서 장을 읽어 절 수를 본다. 이어 묻기의 자리(prev)는 그대로 둔다 —
+      // 없는 절이 자리로 남으면 '앞 절'·'다음 절'이 엉뚱한 절을 '바로 앞 절'이라며 보여 준다.
+      final v1 = ref.verse;
+      if (v1 != null) {
+        final count = (await _chapter(ref.bookKey, ref.chapter)).length;
+        final last = ref.lastVerse ?? ref.endVerse ?? v1;
+        if (count > 0 && (v1 > count || last > count)) {
+          final name = _name(ref.bookKey);
+          final unit = _unit(ref.bookKey);
+          return HelperAnswer(
+            kind: 'none',
+            text: '$name ${ref.chapter}$unit은 $count절까지 있어요. '
+                '${v1 > count ? '$v1절' : '$last절'}은 없는 절이에요. 장과 절을 다시 확인해 주세요.',
+            context: prev,
+            followUps: ['$name ${ref.chapter}$unit 보여 줘'],
+          );
+        }
+      }
       if (wantsCommentary) return _commentaryAnswer(ref.bookKey, ref.chapter, ref.verse, ref.endVerse ?? ref.verse);
       if (wantsHymn) return _hymnAnswer(ref.bookKey, ref.chapter, v1: ref.verse);
       if (ref.verse != null) return _refAnswer(ref.bookKey, ref.chapter, ref.verse!, ref.endVerse ?? ref.verse!); // '요 3:16-18'은 세 절 모두

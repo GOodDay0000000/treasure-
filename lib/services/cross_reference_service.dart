@@ -8,6 +8,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'verse_numbering.dart';
 
 /// compute()에서 호출되므로 top-level.
 Map<String, List<String>> _parseIndex(String raw) {
@@ -22,11 +23,15 @@ class CrossRef {
   final int chapter;
   final int verse;
 
+  /// 범위의 끝 절 (한 절이면 verse와 같다). 번역본에 따라 KJV 한 절이 두 절에 걸칠 때.
+  final int verseEnd;
+
   const CrossRef({
     required this.bookKey,
     required this.chapter,
     required this.verse,
-  });
+    int? verseEnd,
+  }) : verseEnd = verseEnd ?? verse;
 
   /// "matthew:1:1" → CrossRef
   static CrossRef? parse(String raw) {
@@ -40,6 +45,20 @@ class CrossRef {
 
   String get key => '$bookKey:$chapter:$verse';
   String get label => '$bookKey $chapter:$verse';
+
+  /// '13' 또는 '14–15'
+  String get verseLabel => verse == verseEnd ? '$verse' : '$verse–$verseEnd';
+}
+
+/// 화면에 보일 참조 한 장: 참조 + 그 번역본의 본문.
+class CrossRefCard {
+  final CrossRef ref;
+
+  /// 저장된 본문 그대로. 장을 불러오지 못했으면 null ([failed]가 true).
+  final String? text;
+  final bool failed;
+
+  const CrossRefCard(this.ref, this.text, {this.failed = false});
 }
 
 class CrossReferenceService {
@@ -74,11 +93,92 @@ class CrossReferenceService {
   }
 
   /// 특정 구절의 교차참조. 없으면 빈 리스트.
-  Future<List<CrossRef>> getReferences(
-      String bookKey, int chapter, int verse) async {
+  ///
+  /// 자료는 KJV 절 번호다. [version]을 주면 그 번역본의 절 번호로 맞춘다 (verse_numbering.dart):
+  /// 고른 절에 든 KJV 절들의 참조를 모으고, 가리키는 절도 그 번역본 번호로 바꾸며,
+  /// 그 번역본 본문에 없는 절을 가리키는 참조는 뺀다. [version]이 없으면 자료 그대로.
+  Future<List<CrossRef>> getReferences(String bookKey, int chapter, int verse,
+      {String? version}) async {
     await _ensureLoaded();
-    final key = '$bookKey:$chapter:$verse';
-    final raw = _index?[key] ?? const [];
-    return raw.map(CrossRef.parse).whereType<CrossRef>().toList();
+    final sources = version == null
+        ? [verse]
+        : VerseNumbering.toKjv(version, bookKey, chapter, verse);
+    final out = <CrossRef>[];
+    final seen = <String>{};
+    for (final v in sources) {
+      for (final raw in _index?['$bookKey:$chapter:$v'] ?? const <String>[]) {
+        var r = CrossRef.parse(raw);
+        if (r == null) continue;
+        if (version != null) {
+          final span =
+              VerseNumbering.fromKjv(version, r.bookKey, r.chapter, r.verse);
+          if (span == null) continue; // 이 번역본 본문에 없는 절
+          r = CrossRef(
+              bookKey: r.bookKey,
+              chapter: r.chapter,
+              verse: span.lo,
+              verseEnd: span.hi);
+          // 합쳐진 절끼리의 참조는 자기 자신을 가리키게 된다
+          if (r.bookKey == bookKey && r.chapter == chapter && span.covers(verse)) {
+            continue;
+          }
+        }
+        if (seen.add('${r.key}-${r.verseEnd}')) out.add(r);
+      }
+    }
+    return out;
+  }
+
+  /// 참조마다 [version] 본문을 붙여 돌려준다.
+  /// 보여 줄 말씀이 없는 참조(빈 절 · 없는 절)는 빈 카드로 두지 않고 뺀다.
+  /// 장을 불러오지 못한 참조는 failed로 남긴다 (화면에서 '불러올 수 없어요').
+  /// [loadChapter]는 검사용 — 없으면 앱에 든 본문을 읽는다.
+  Future<List<CrossRefCard>> getCards(
+      String version, String bookKey, int chapter, int verse,
+      {Future<List<String>?> Function(String bookKey, int chapter)?
+          loadChapter}) async {
+    final refs =
+        await getReferences(bookKey, chapter, verse, version: version);
+    return attachTexts(refs,
+        loadChapter ?? (b, c) => _loadChapterText(version, b, c));
+  }
+
+  /// [refs]에 본문을 붙인다. [loadChapter]가 null을 주면 그 장은 불러오지 못한 것.
+  static Future<List<CrossRefCard>> attachTexts(List<CrossRef> refs,
+      Future<List<String>?> Function(String bookKey, int chapter)
+          loadChapter) async {
+    final chapters = <String, Future<List<String>?>>{};
+    Future<List<String>?> chapterOf(CrossRef r) =>
+        chapters['${r.bookKey}:${r.chapter}'] ??=
+            loadChapter(r.bookKey, r.chapter).catchError((_) => null);
+    await Future.wait(refs.map(chapterOf));
+    final out = <CrossRefCard>[];
+    for (final r in refs) {
+      final list = await chapterOf(r);
+      if (list == null) {
+        out.add(CrossRefCard(r, null, failed: true));
+        continue;
+      }
+      // 범위 안에서 글이 있는 절만 — 저장된 글 그대로, 순서대로
+      final parts = <String>[
+        for (var v = r.verse; v <= r.verseEnd; v++)
+          if (v >= 1 && v <= list.length && !VerseNumbering.isBlankText(list[v - 1]))
+            list[v - 1],
+      ];
+      if (parts.isEmpty) continue; // 보여 줄 말씀이 없음 → 카드를 내지 않는다
+      out.add(CrossRefCard(r, parts.join(' ')));
+    }
+    return out;
+  }
+
+  static Future<List<String>?> _loadChapterText(
+      String version, String bookKey, int chapter) async {
+    try {
+      final raw = await rootBundle
+          .loadString('assets/bible/$version/$bookKey/$chapter.json');
+      return [for (final v in jsonDecode(raw) as List) v.toString()];
+    } catch (_) {
+      return null;
+    }
   }
 }

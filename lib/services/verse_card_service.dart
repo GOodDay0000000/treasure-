@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/verse_ref.dart';
+
 class VerseCardSpec {
   final String book;
   final int chapter, v1, v2;
@@ -45,13 +47,24 @@ class VerseCardSpec {
         'bg': bg, 'tall': tall, 'serif': serif, 'scale': scale, 'at': created,
       };
 
-  factory VerseCardSpec.fromJson(Map<String, dynamic> j) => VerseCardSpec(
-        book: j['book'] as String, chapter: j['ch'] as int,
-        v1: j['v1'] as int, v2: j['v2'] as int, text: j['text'] as String,
-        bg: j['bg'] as String? ?? 'paper', tall: j['tall'] as bool? ?? false,
-        serif: j['serif'] as bool? ?? true,
-        scale: (j['scale'] as num?)?.toDouble() ?? 1, created: j['at'] as int? ?? 0,
-      );
+  /// 말씀 카드는 옛 안내 글(빈 절 자리에 들어가던 앱 글)을 걷어 내고 읽는다.
+  /// 안내 글뿐이던 카드는 말씀이 없으므로 FormatException — 목록에는 안 나오고 저장값은 그대로 남는다 (VerseCards._read의 kept).
+  /// '내 글' 카드는 내가 적은 그대로 둔다.
+  factory VerseCardSpec.fromJson(Map<String, dynamic> j) {
+    final book = j['book'] as String;
+    var text = j['text'] as String;
+    if (book.isNotEmpty) {
+      text = stripVerseNotice(text);
+      if (text.trim().isEmpty) throw const FormatException('말씀이 없는 카드');
+    }
+    return VerseCardSpec(
+      book: book, chapter: j['ch'] as int,
+      v1: j['v1'] as int, v2: j['v2'] as int, text: text,
+      bg: j['bg'] as String? ?? 'paper', tall: j['tall'] as bool? ?? false,
+      serif: j['serif'] as bool? ?? true,
+      scale: (j['scale'] as num?)?.toDouble() ?? 1, created: j['at'] as int? ?? 0,
+    );
+  }
 }
 
 class VerseCards {

@@ -6,6 +6,9 @@
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/verse_ref.dart';
+import 'verse_numbering.dart';
 
 class ChapterCommentary {
   final String book;
@@ -19,6 +22,8 @@ class ChapterCommentary {
   final Map<String, String> attributions;
   // 동일 key → 편집 주 (사실 오류·정통 교회와 다른 견해 안내)
   final Map<String, String> notes;
+  // 이 번역본에서 글이 빈 절 (합쳐진 절·없는 절) — 주석 표시를 달지 않는다
+  final Set<int> blankVerses;
 
   const ChapterCommentary({
     required this.book,
@@ -28,7 +33,70 @@ class ChapterCommentary {
     this.koreanVerses = const {},
     this.attributions = const {},
     this.notes = const {},
+    this.blankVerses = const {},
   });
+
+  /// 주석 자료의 절 번호는 영어 원전(KJV) 것이다. [version]의 절 번호로 바꾼 사본을 준다
+  /// (verse_numbering.dart에 읽어서 확인해 둔 자리만).
+  ///  - 번호가 다른 절: 고후 13장 '14' → 개역한글 '13'
+  ///  - 앞 절에 합쳐진 절: 사 7장 '9' → '8-9' (말씀은 8절에 있고 9절은 빈 절)
+  ///  - 그 번역본 본문에 없는 절만 다루는 항목(행 28:29 등)은 뺀다 — 읽는 이가 볼 수 없는 말씀이라
+  ///    엉뚱한 절에 붙어 보이게 됨. 범위 항목('25-26')은 그대로 둔다.
+  ///  - 옮긴 번호가 다른 항목과 겹치면 옮긴 쪽을 뺀다 (잘못 붙이느니 안 보임. 지금 자료엔 없음 — test/review3_refs_test.dart)
+  ChapterCommentary forVersion(String version, String bookKey) {
+    if (!VerseNumbering.hasTable(version, bookKey, chapter)) return this;
+    VerseSpan? at(int v) =>
+        VerseNumbering.fromKjv(version, bookKey, chapter, v);
+    // 옛 key → 새 key (null = 뺌)
+    String? mapKey(String k) {
+      final dash = k.indexOf('-');
+      final lo = int.tryParse(dash < 0 ? k : k.substring(0, dash));
+      final hi = dash < 0 ? lo : int.tryParse(k.substring(dash + 1));
+      if (lo == null || hi == null) return k;
+      final a = at(lo), b = at(hi);
+      if (dash < 0) {
+        if (a == null) return null;
+        return a.lo == a.hi ? '${a.lo}' : '${a.lo}-${a.hi}';
+      }
+      if (a == null || b == null) return k; // 범위의 끝이 없는 절 → 그대로
+      return a.lo == b.hi ? '${a.lo}' : '${a.lo}-${b.hi}';
+    }
+
+    final keys = {
+      ...verses.keys, ...koreanVerses.keys, ...attributions.keys, ...notes.keys,
+    };
+    final moved = <String, String?>{for (final k in keys) k: mapKey(k)};
+    final stay = {
+      for (final e in moved.entries)
+        if (e.value == e.key) e.key,
+    };
+    final count = <String, int>{};
+    for (final e in moved.entries) {
+      final n = e.value;
+      if (n != null && n != e.key) count[n] = (count[n] ?? 0) + 1;
+    }
+    String? finalKey(String k) {
+      final n = moved[k];
+      if (n == null || n == k) return n;
+      if (stay.contains(n) || (count[n] ?? 0) > 1) return null; // 겹침
+      return n;
+    }
+
+    Map<String, String> remap(Map<String, String> m) => {
+          for (final e in m.entries)
+            if (finalKey(e.key) != null) finalKey(e.key)!: e.value,
+        };
+    return ChapterCommentary(
+      book: book,
+      chapter: chapter,
+      source: source,
+      verses: remap(verses),
+      koreanVerses: remap(koreanVerses),
+      attributions: remap(attributions),
+      notes: remap(notes),
+      blankVerses: VerseNumbering.blankVerses(version, bookKey, chapter),
+    );
+  }
 
   factory ChapterCommentary.fromJson(Map<String, dynamic> m) =>
       ChapterCommentary(
@@ -76,7 +144,7 @@ class ChapterCommentary {
       final hi = dash < 0 ? lo : int.tryParse(k.substring(dash + 1));
       if (lo == null || hi == null) continue;
       for (var v = lo; v <= hi; v++) {
-        out.add(v);
+        if (!blankVerses.contains(v)) out.add(v);
       }
     }
     return out;
@@ -155,8 +223,35 @@ class CommentaryService {
 
   String _cacheKey(String bookKey, int chapter) => '$bookKey:$chapter';
 
+  /// 지금 읽는 번역본 (본문 화면이 'last_version'에 적어 둔다).
+  Future<String> _readingVersion() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return resolveVersion(prefs.getString('last_version'));
+    } catch (_) {
+      return kDefaultVersion;
+    }
+  }
+
   /// 장 전체 주석 로드. 없으면 null.
-  Future<ChapterCommentary?> getChapter(String bookKey, int chapter) async {
+  /// 절 번호는 [version](없으면 지금 읽는 번역본)의 것으로 맞춰서 준다 — ChapterCommentary.forVersion.
+  Future<ChapterCommentary?> getChapter(String bookKey, int chapter,
+      {String? version}) async {
+    // 번호가 다른 장은 몇 안 된다 — 그런 장에서만 번역본을 따진다
+    if (VerseNumbering.chapterDiffers(bookKey, chapter)) {
+      final v = version ?? await _readingVersion();
+      if (VerseNumbering.hasTable(v, bookKey, chapter)) {
+        final key = '$v:${_cacheKey(bookKey, chapter)}';
+        if (_cache.containsKey(key)) return _cache[key];
+        final raw = await _loadRaw(bookKey, chapter);
+        return _cache[key] = raw?.forVersion(v, bookKey);
+      }
+    }
+    return _loadRaw(bookKey, chapter);
+  }
+
+  /// 자료 그대로 (KJV 절 번호).
+  Future<ChapterCommentary?> _loadRaw(String bookKey, int chapter) async {
     final key = _cacheKey(bookKey, chapter);
     if (_cache.containsKey(key)) return _cache[key];
     try {

@@ -63,7 +63,8 @@ Future<void> _open(
   // 첫 실행 안내(스낵바)는 끈다
   SharedPreferences.setMockInitialValues({'reading_chrome_hint': true, ...prefs});
   await t.pumpWidget(MaterialApp(
-    theme: ThemeData(brightness: brightness),
+    // 이 PC의 시험 환경에서는 물결 효과 셰이더(ink_sparkle)를 읽지 못해 처음 누를 때 시험이 깨진다 → 물결 없이
+    theme: ThemeData(brightness: brightness, splashFactory: NoSplash.splashFactory),
     home: BibleReadPage(
       version: 'korv',
       bookKey: book,

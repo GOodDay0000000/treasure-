@@ -297,6 +297,47 @@ void main() {
     expect(a.text, contains('36절까지'));
   });
 
+  // 3차 검토: 없는 절의 주석·찬송을 물어도 있는 절처럼 답하지 않고, 이어 묻기의 자리도 바꾸지 않는다
+  test('a verse beyond the chapter is refused for text, commentary and hymns alike, and the place is kept', () async {
+    final john316 = (await helper.answer('요 3:16')).context!;
+    for (final (q, count) in [
+      ('요 3:99 보여 줘', '36절까지'),
+      ('요 3:99 주석', '36절까지'),
+      ('요 3:99 찬송', '36절까지'),
+      ('요 3:16-99', '36절까지'),
+      ('요 3:16-99 주석', '36절까지'),
+      ('몬 30 찬송', '25절까지'),
+      ('몬 30 주석', '25절까지'),
+      ('몬 30', '25절까지'),
+    ]) {
+      final a = await helper.answer(q, prev: john316);
+      expect(a.kind, 'none', reason: q);
+      expect(a.text, contains(count), reason: q);
+      expect(a.text, contains('없는 절'), reason: q);
+      expect(a.verses, isEmpty, reason: q);
+      expect(a.extras, isEmpty, reason: q);
+      // 자리는 앞 답 그대로 (요 3:16)
+      expect(a.context, same(john316), reason: q);
+    }
+    // 앞 답이 없었으면 자리도 생기지 않는다
+    expect((await helper.answer('요 3:99 주석')).context, isNull);
+    // 없는 절을 물은 뒤의 '앞 절'·'다음 절'은 여전히 요 3:16 기준
+    var a = await helper.answer('요 3:99 주석', prev: john316);
+    a = await helper.answer('앞 절', prev: a.context);
+    expect(a.verses.single.label, contains('3:15'));
+    a = await helper.answer('요 3:16-99 주석', prev: john316);
+    a = await helper.answer('다음 절', prev: a.context);
+    expect(a.verses.single.label, contains('3:17'));
+    // 있는 절은 그대로 답한다 (장의 끝 절까지)
+    a = await helper.answer('요 3:36 주석');
+    expect(a.context!.v1, 36);
+    a = await helper.answer('요 3:16-18');
+    expect(a.kind, 'ref');
+    expect(a.context!.v2, 18);
+    a = await helper.answer('몬 25');
+    expect(a.kind, 'ref');
+  });
+
   test('map answers only when the place itself is asked about', () async {
     for (final q in ['베들레헴이 어디예요?', '에베소 지도', '아이 성은 어디에 있어요?', '가사가 어디예요?', '로마 위치']) {
       expect((await helper.answer(q)).kind, 'place', reason: q);

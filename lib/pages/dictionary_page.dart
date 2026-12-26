@@ -82,9 +82,14 @@ class _DictService {
     final q = query.trim();
     if (q.isEmpty) return [];
 
-    final numQuery = int.tryParse(q);
+    // 카드에 적힌 꼴 그대로 넣어도 찾는다: 'H430' · 'g26' · 'H 430' · 'H0430' · '32b'
+    final numQuery = strongNumberOf(lang, q);
     if (numQuery != null) {
-      return entries.where((e) => e.id == numQuery).toList();
+      final sub = RegExp(r'[a-c]$').firstMatch(q.toLowerCase())?.group(0);
+      final same = entries.where((e) => e.id == numQuery).toList();
+      // '32b'처럼 꼬리 글자까지 적었고 그런 항목이 있으면 그것만
+      final exact = sub == null ? same : same.where((e) => e.sub == sub).toList();
+      return exact.isEmpty ? same : exact;
     }
     final qLower = q.toLowerCase();
     return entries.where((e) {
@@ -96,6 +101,17 @@ class _DictService {
       return false;
     }).take(80).toList();
   }
+}
+
+/// 적은 말이 Strong's 번호이면 그 번호. 앞의 H/G는 지금 보는 사전([lang])과 맞을 때만 받는다
+/// (헬라어 칸에 'H430'을 넣었는데 G430이 나오면 틀린 답이 된다).
+int? strongNumberOf(String lang, String query) {
+  final m = RegExp(r'^([hg])?\s*0*(\d{1,5})([a-c])?$', caseSensitive: false)
+      .firstMatch(query.trim());
+  if (m == null) return null;
+  final prefix = m.group(1)?.toLowerCase();
+  if (prefix != null && prefix != (lang == 'hebrew' ? 'h' : 'g')) return null;
+  return int.parse(m.group(2)!);
 }
 
 /// 사전 탭 통합 검색 등 페이지 밖에서 원어 사전을 검색할 때 사용.
@@ -355,7 +371,7 @@ class _DictionaryPageState extends State<DictionaryPage>
           ),
           const SizedBox(height: 8),
           Text(
-            isHebrew ? '총 8,274 단어' : '총 5,689 단어',
+            isHebrew ? '총 8,270 단어' : '총 5,689 단어',
             style: TextStyle(color: subColor, fontSize: 14),
           ),
           const SizedBox(height: 6),

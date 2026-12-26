@@ -20,6 +20,8 @@ class CommentarySheet extends StatelessWidget {
   final String bookKey;
   final int chapter;
   final int? highlightVerse;
+  /// 읽는 번역본 — 주석의 절 번호를 이 번역본에 맞춘다. 없으면 지금 읽는 번역본('last_version').
+  final String? version;
   /// 주석이 없는 장일 때 가까운 '주석 있는 장'으로 이동.
   final ValueChanged<int>? onOpenChapter;
 
@@ -31,6 +33,7 @@ class CommentarySheet extends StatelessWidget {
     required this.bookKey,
     required this.chapter,
     this.highlightVerse,
+    this.version,
     this.onOpenChapter,
     this.side = false,
   });
@@ -104,7 +107,7 @@ class CommentarySheet extends StatelessWidget {
                             color: text)),
                     const SizedBox(height: 2),
                     FutureBuilder<ChapterCommentary?>(
-                      future: CommentaryService().getChapter(bookKey, chapter),
+                      future: CommentaryService().getChapter(bookKey, chapter, version: version),
                       builder: (_, snap) => Text(
                           _sourceLabel(snap.data),
                           style: TextStyle(fontSize: 11, color: sub)),
@@ -124,7 +127,7 @@ class CommentarySheet extends StatelessWidget {
             // 본문
             Expanded(
               child: FutureBuilder<ChapterCommentary?>(
-                future: CommentaryService().getChapter(bookKey, chapter),
+                future: CommentaryService().getChapter(bookKey, chapter, version: version),
                 builder: (_, snap) {
                   if (snap.connectionState != ConnectionState.done) {
                     return const Center(
@@ -256,6 +259,7 @@ Future<void> showCommentaryPanel(
   required String bookKey,
   required int chapter,
   int? highlightVerse,
+  String? version,
   ValueChanged<int>? onOpenChapter,
 }) {
   return showGeneralDialog<void>(
@@ -280,6 +284,7 @@ Future<void> showCommentaryPanel(
               bookKey: bookKey,
               chapter: chapter,
               highlightVerse: highlightVerse,
+              version: version,
               onOpenChapter: onOpenChapter,
               side: true,
             ),

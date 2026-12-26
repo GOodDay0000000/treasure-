@@ -5,6 +5,7 @@
 // 말씀 카드 만들기(verse_card_page.dart)로 들어가는 길. 내 기록은 '마이' 탭(profile_page.dart)으로 옮김.
 // 초대받은 사람끼리 나누는 '우리 방'은 로그인·서버를 정한 뒤에 넣는다 (시안 design/share_drafts.html).
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +42,7 @@ class _SharePageState extends State<SharePage> with WidgetsBindingObserver, Fres
   DateTime get _today => today;
 
   String? _verseDay; // _verse가 어느 날 것인지
+  String? _verseVersion; // _verse를 어느 번역본으로 읽었는지 (다 읽은 뒤에 채워짐)
   late Future<DailyVerse?> _verse;
 
   /// 날이 바뀌었으면 오늘의 말씀을 다시 고른다
@@ -48,14 +50,71 @@ class _SharePageState extends State<SharePage> with WidgetsBindingObserver, Fres
     final day = _today, key = DailyNotes.keyOf(day);
     if (key == _verseDay) return;
     _verseDay = key;
+    _verseVersion = null;
     _verse = () async {
       final version =
           (await SharedPreferences.getInstance()).getString('last_version') ?? kDefaultVersion;
-      return await DailyVerse.forDay(day, version) ?? await DailyVerse.forDay(day, kDefaultVersion);
+      final v = await DailyVerse.forDay(day, version) ?? await DailyVerse.forDay(day, kDefaultVersion);
+      if (key == _verseDay) _verseVersion = version;
+      return v;
     }();
   }
-  late final Future<List<NewsItem>> _news = NewsService().items();
-  late final Future<List<CcmSong>> _songs = CcmService().latest(3);
+
+  /// 읽는 번역본이 바뀌었으면 오늘의 말씀을 그 번역본으로 다시 읽는다.
+  /// (설정·홈·본문에서 번역본을 바꾸고 돌아와도 예전 번역본 글이 남아, '본문 펴기'와 카드·복사의 글이 서로 달랐다)
+  Future<void> _recheckVersion() async {
+    final now = (await SharedPreferences.getInstance()).getString('last_version') ?? kDefaultVersion;
+    if (!mounted || _verseVersion == null || _verseVersion == now) return;
+    setState(() => _verseDay = null); // 다음 그리기에서 _ensureVerse가 다시 읽는다
+  }
+
+  // 소식·새 찬양. 탭이 살아 있는 내내 처음 받은 것을 붙들지 않는다 → 탭이 다시 보일 때·앱으로 돌아올 때
+  // 받은 지 오래되었으면(NewsService.stale) 다시 받고, 당겨서 새로 고칠 수도 있다.
+  late Future<List<NewsItem>> _news = NewsService().items();
+  late Future<List<CcmSong>> _songs = CcmService().latest(3);
+  bool _refreshing = false;
+
+  Future<void> _refreshFeeds({bool force = false}) async {
+    final news = NewsService(), ccm = CcmService();
+    if (_refreshing || (!force && !news.stale && !ccm.stale)) return;
+    _refreshing = true;
+    try {
+      // 여기서는 새로 받은 것을 기다려 한 번에 바꿔 끼운다
+      final n = news.items(refresh: true), s = ccm.latest(3, refresh: true);
+      final items = await n, songs = await s;
+      if (!mounted) return;
+      // 다 받은 뒤에 한 번에 바꿔 끼운다 (받는 동안 '불러오고 있어요'로 깜빡이지 않게)
+      setState(() {
+        _news = SynchronousFuture(items);
+        _songs = SynchronousFuture(songs);
+      });
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  // 이 탭이 다시 보일 때 (IndexedStack이 가려 둔 탭은 Visibility.of가 false)
+  bool _shown = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = Visibility.of(context);
+    if (shown && !_shown) {
+      _recheckVersion();
+      _refreshFeeds();
+    }
+    _shown = shown;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      _recheckVersion();
+      _refreshFeeds();
+    }
+  }
 
   String _bookName(String key) => BibleBookNames.get(key, AppLocale.current);
 
@@ -74,7 +133,7 @@ class _SharePageState extends State<SharePage> with WidgetsBindingObserver, Fres
                     chapter: chapter,
                     totalChapters: b['chapters'] as int,
                     highlightVerse: verse,
-                  )));
+                  ))).then((_) => _recheckVersion()); // 본문에서 번역본을 바꾸고 돌아왔을 수 있다
     });
   }
 
@@ -137,7 +196,15 @@ class _SharePageState extends State<SharePage> with WidgetsBindingObserver, Fres
         actions: [
         ],
       ),
-      body: ListView(
+      body: RefreshIndicator(
+        key: const ValueKey('share-refresh'),
+        onRefresh: () async {
+          refreshToday();
+          await _recheckVersion();
+          await _refreshFeeds(force: true);
+        },
+        child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
           // ── 바로 가기 (동그란 단추 한 줄) ──
@@ -306,6 +373,7 @@ class _SharePageState extends State<SharePage> with WidgetsBindingObserver, Fres
           ),
 
         ],
+      ),
       ),
     );
   }

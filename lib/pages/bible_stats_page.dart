@@ -218,7 +218,8 @@ class _BibleStatsPageState extends State<BibleStatsPage> {
       const SizedBox(height: 20),
       Text('절', style: c.serif(17)),
       for (final r in (_short ? s.shortVerses : s.longVerses).take(3))
-        VerseQuote(r.ref, trailing: '${r.n}자'),
+        // 글자 수는 개역한글에서 센 것 → 읽는 번역본이 달라도 개역한글 글을 보여 준다
+        VerseQuote(r.ref, trailing: '${r.n}자', version: 'korv'),
     ];
   }
 
@@ -236,7 +237,8 @@ class _BibleStatsPageState extends State<BibleStatsPage> {
       row('신약 → 신약', s.linkGrid[1][1]),
       const SizedBox(height: 22),
       Text('가장 많이 이어진 절', style: c.serif(17)),
-      for (final r in s.linked.take(5)) VerseQuote(r.ref, trailing: '${r.n}곳'),
+      for (final r in s.linked.take(5))
+        VerseQuote(r.ref, trailing: '${r.n}곳', version: 'korv'),
     ];
   }
 }

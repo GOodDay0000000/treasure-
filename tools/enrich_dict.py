@@ -93,4 +93,10 @@ def enrich(lang):
 
 enrich('hebrew')
 enrich('greek')
+
+# 번호만 보고 붙이면 한 번호의 a/b 항목이 같은 헬라어·영어 뜻을 갖게 되고(앙고스가 ἄγγελος 아래에),
+# 뜻에 붙어 들어간 뒤 항목도 그대로 남는다 → 사람이 확인한 표로 바로잡는다 (tools/dict/fix_dict.py)
+sys.path.insert(0, str(ROOT / 'tools' / 'dict'))
+import fix_dict
+fix_dict.main()
 print('✓ done')

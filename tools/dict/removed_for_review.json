@@ -1,0 +1,4647 @@
+{
+ "note": "원어 사전에서 잘못 붙어 있던 것을 떼어 낸 목록 (tools/dict/fix_dict.py). 사람이 보고 진짜 번호·낱말을 확인하면 다시 넣을 수 있어요. 손으로 고치지 말 것.",
+ "greek_fields_removed": {
+  "G19a": {
+   "pronunciation": "아가두르게오",
+   "meaning": "선을 행하다",
+   "was_shown_as": {
+    "greek": "ἀγαθωσύνη",
+    "transliteration": "agathōsýnē",
+    "strongsDef": "goodness, i.e. virtue or beneficence",
+    "kjvDef": "goodness"
+   },
+   "real_entry": "G19b 아가도쉬네"
+  },
+  "G31b": {
+   "pronunciation": "앙겔로",
+   "meaning": "선포, 알리다, 말하다",
+   "was_shown_as": {
+    "greek": "ἀγγελία",
+    "transliteration": "angelía",
+    "strongsDef": "an announcement, i.e. (by implication) precept",
+    "kjvDef": "message"
+   },
+   "real_entry": "G31a 앙겔리아"
+  },
+  "G32b": {
+   "pronunciation": "앙고스",
+   "meaning": "용기, 그릇",
+   "was_shown_as": {
+    "greek": "ἄγγελος",
+    "transliteration": "ángelos",
+    "strongsDef": "compare G34 (ἀγέλη)) (to bring tidings); a messenger; especially an \"angel\"; by implication, a pastor",
+    "kjvDef": "angel, messenger"
+   },
+   "real_entry": "G32a 앙겔로스"
+  },
+  "G96a": {
+   "pronunciation": "아드민",
+   "meaning": "이스라엘 인, 아드민",
+   "was_shown_as": {
+    "greek": "ἀδόκιμος",
+    "transliteration": "adókimos",
+    "strongsDef": "unapproved, i.e. rejected; by implication, worthless (literally or morally)",
+    "kjvDef": "castaway, rejected, reprobate"
+   },
+   "real_entry": "G96b 아도키모스"
+  },
+  "G120a": {
+   "pronunciation": "아드로이조",
+   "meaning": "집회, 소집, 소환,",
+   "was_shown_as": {
+    "greek": "ἀθυμέω",
+    "transliteration": "athyméō",
+    "strongsDef": "to be spiritless, i.e. disheartened",
+    "kjvDef": "be dismayed"
+   },
+   "real_entry": "G120b 아뒤메오"
+  },
+  "G159b": {
+   "pronunciation": "아이티오마",
+   "meaning": "의무,책무,고소,고발,비난",
+   "was_shown_as": {
+    "greek": "αἴτιος",
+    "transliteration": "aítios",
+    "strongsDef": "causative, i.e. (concretely) a causer",
+    "kjvDef": "author"
+   },
+   "real_entry": "G159a 아이티오스"
+  },
+  "G198a": {
+   "pronunciation": "아크리베스",
+   "meaning": "정확한,틀림없는,주위하는",
+   "was_shown_as": {
+    "greek": "ἀκριβόω",
+    "transliteration": "akribóō",
+    "strongsDef": "to be exact, i.e. ascertain",
+    "kjvDef": "enquire diligently"
+   },
+   "real_entry": "G198b 아크리보오"
+  },
+  "G218a": {
+   "pronunciation": "할레유스",
+   "meaning": "231의 다른 표기",
+   "was_shown_as": {
+    "greek": "ἀλείφω",
+    "transliteration": "aleíphō",
+    "strongsDef": "to oil (with perfume)",
+    "kjvDef": "anoint"
+   },
+   "real_entry": "G218b 알레입호"
+  },
+  "G237b": {
+   "pronunciation": "알라쿠",
+   "meaning": "어떤 다른 곳에",
+   "was_shown_as": {
+    "greek": "ἀλλαχόθεν",
+    "transliteration": "allachóthen",
+    "strongsDef": "from elsewhere",
+    "kjvDef": "some other way"
+   },
+   "real_entry": "G237a 알라코덴"
+  },
+  "G256a": {
+   "pronunciation": "알파",
+   "meaning": "헬라어 알파벳의 첫 글자",
+   "was_shown_as": {
+    "greek": "Ἀλφαῖος",
+    "transliteration": "Alphaîos",
+    "strongsDef": "Alphæus, an Israelite",
+    "kjvDef": "Alpheus"
+   },
+   "real_entry": "G256b 알파하이오스"
+  },
+  "G292b": {
+   "pronunciation": "암피아조",
+   "meaning": "옷을 입히다, 싸다, 덮다",
+   "was_shown_as": {
+    "greek": "ἀμύνομαι",
+    "transliteration": "amýnomai",
+    "strongsDef": "to ward off (for oneself), i.e. protect",
+    "kjvDef": "defend"
+   },
+   "real_entry": "G292a 아뮈노"
+  },
+  "G293a": {
+   "pronunciation": "암피발로",
+   "meaning": "던지다, 던져 둘러싸다",
+   "was_shown_as": {
+    "greek": "ἀμφίβληστρον",
+    "transliteration": "amphíblēstron",
+    "strongsDef": "a (fishing) net (as thrown about the fish)",
+    "kjvDef": "net"
+   },
+   "real_entry": "G293b 암프히블레스트론"
+  },
+  "G299a": {
+   "pronunciation": "아모몬",
+   "meaning": "향나무, 향료",
+   "was_shown_as": {
+    "greek": "ἄμωμος",
+    "transliteration": "ámōmos",
+    "strongsDef": "unblemished (literally or figuratively)",
+    "kjvDef": "without blame (blemish, fault, spot), faultless, unblamable"
+   },
+   "real_entry": "G299b 아모모스"
+  },
+  "G311b": {
+   "pronunciation": "아나가이온",
+   "meaning": "이층 마루방, 다락방",
+   "was_shown_as": {
+    "greek": "ἀναβολή",
+    "transliteration": "anabolḗ",
+    "strongsDef": "a putting off",
+    "kjvDef": "delay"
+   },
+   "real_entry": "G311a 아나볼레"
+  },
+  "G352a": {
+   "pronunciation": "아나퀼리오",
+   "meaning": "굴려버리다, 되돌리다,",
+   "was_shown_as": {
+    "greek": "ἀνακύπτω",
+    "transliteration": "anakýptō",
+    "strongsDef": "to unbend, i.e. rise; figuratively, be elated",
+    "kjvDef": "lift up, look up"
+   },
+   "real_entry": "G352b 아나큅토"
+  },
+  "G415b": {
+   "pronunciation": "아넬레오스",
+   "meaning": "사정없는, 무자비한",
+   "was_shown_as": {
+    "greek": "ἀνελεήμων",
+    "transliteration": "aneleḗmōn",
+    "strongsDef": "merciless",
+    "kjvDef": "unmerciful"
+   },
+   "real_entry": "G415a 아넬레에몬"
+  },
+  "G537b": {
+   "pronunciation": "하파스파조마이",
+   "meaning": "작별의 인사를함",
+   "was_shown_as": {
+    "greek": "ἅπας",
+    "transliteration": "hápas",
+    "strongsDef": "absolutely all or (singular) every one",
+    "kjvDef": "all (things), every (one), whole"
+   },
+   "real_entry": "G537a 하파스"
+  },
+  "G586a": {
+   "pronunciation": "아포데카튜오",
+   "meaning": "십분 일을 드리다",
+   "was_shown_as": {
+    "greek": "ἀποδεκατόω",
+    "transliteration": "apodekatóō",
+    "strongsDef": "to tithe (as debtor or creditor)",
+    "kjvDef": "(give, pay, take) tithe"
+   },
+   "real_entry": "G586b 아포데카토오"
+  },
+  "G690a": {
+   "pronunciation": "아라프스",
+   "meaning": "꿰메지 않은, 솔기 없는",
+   "was_shown_as": {
+    "greek": "Ἄραψ",
+    "transliteration": "Áraps",
+    "strongsDef": "an Arab or native of Arabia",
+    "kjvDef": "Arabian"
+   },
+   "real_entry": "G690b 아랍스"
+  },
+  "G721a": {
+   "pronunciation": "아르니",
+   "meaning": "689의 다른 표기",
+   "was_shown_as": {
+    "greek": "ἀρνίον",
+    "transliteration": "arníon",
+    "strongsDef": "a lambkin",
+    "kjvDef": "lamb"
+   },
+   "real_entry": "G721b 알니온"
+  },
+  "G733b": {
+   "pronunciation": "아르센",
+   "meaning": "남성의, 남자의, 강한",
+   "was_shown_as": {
+    "greek": "ἀρσενοκοίτης",
+    "transliteration": "arsenokoítēs",
+    "strongsDef": "a sodomite",
+    "kjvDef": "abuser of (that defile) self with mankind"
+   },
+   "real_entry": "G733a 알세노코이테스"
+  },
+  "G849a": {
+   "pronunciation": "아우토포로스",
+   "meaning": "현장의,간음중에잡다",
+   "was_shown_as": {
+    "greek": "αὐτόχειρ",
+    "transliteration": "autócheir",
+    "strongsDef": "self-handed, i.e. doing personally",
+    "kjvDef": "with … own hands"
+   },
+   "real_entry": "G849b 아우토케일"
+  },
+  "G850a": {
+   "pronunciation": "아우케오",
+   "meaning": "욕을듣다, 거만떨다, 자랑하다",
+   "was_shown_as": {
+    "greek": "αὐχμηρός",
+    "transliteration": "auchmērós",
+    "strongsDef": "properly, dirty, i.e. (by implication) obscure",
+    "kjvDef": "dark"
+   },
+   "real_entry": "G850b 아우크메로스"
+  },
+  "G862b": {
+   "pronunciation": "압도리아",
+   "meaning": "깨끗함, 완전정직, 성실",
+   "was_shown_as": {
+    "greek": "ἄφθαρτος",
+    "transliteration": "áphthartos",
+    "strongsDef": "undecaying (in essence or continuance)",
+    "kjvDef": "not (in-, un-)corruptible, immortal"
+   },
+   "real_entry": "G862a 압달토스"
+  },
+  "G879b": {
+   "pronunciation": "압프스테레오",
+   "meaning": "뒤떨어지다, 속이다",
+   "was_shown_as": {
+    "greek": "ἀφυπνόω",
+    "transliteration": "aphypnóō",
+    "strongsDef": "properly, to become awake, i.e. (by implication) to drop (off) in slumber",
+    "kjvDef": "fall asleep"
+   },
+   "real_entry": "G879a 압휩노오"
+  },
+  "G956a": {
+   "pronunciation": "벨로네",
+   "meaning": "바늘, 창끝,",
+   "was_shown_as": {
+    "greek": "βέλος",
+    "transliteration": "bélos",
+    "strongsDef": "a missile, i.e. spear or arrow",
+    "kjvDef": "dart"
+   },
+   "real_entry": "G956b 벨로스"
+  },
+  "G961b": {
+   "pronunciation": "베오르",
+   "meaning": "발람의 아버지, 브올",
+   "was_shown_as": {
+    "greek": "Βεροιαῖος",
+    "transliteration": "Beroiaîos",
+    "strongsDef": "a Berœoean or native of Berœa",
+    "kjvDef": "of Berea"
+   },
+   "real_entry": "G961a 베로이아이오스"
+  },
+  "G1061a": {
+   "pronunciation": "가미조",
+   "meaning": "결혼하는 것을 허용하다",
+   "was_shown_as": {
+    "greek": "γαμίσκω",
+    "transliteration": "gamískō",
+    "strongsDef": "to espouse (a daughter to a husband)",
+    "kjvDef": "give in marriage"
+   },
+   "real_entry": "G1061b 가미스코"
+  },
+  "G1079b": {
+   "pronunciation": "게네마",
+   "meaning": "소산, 열매, 생산, 농산물",
+   "was_shown_as": {
+    "greek": "γενετή",
+    "transliteration": "genetḗ",
+    "strongsDef": "birth",
+    "kjvDef": "birth"
+   },
+   "real_entry": "G1079a 게네테"
+  },
+  "G1160b": {
+   "pronunciation": "다윗",
+   "meaning": "이스라엘 왕, 다윗",
+   "was_shown_as": {
+    "greek": "δαπάνη",
+    "transliteration": "dapánē",
+    "strongsDef": "expense (as consuming)",
+    "kjvDef": "cost"
+   },
+   "real_entry": "G1160a 다파네"
+  },
+  "G1175b": {
+   "pronunciation": "데이시다이몬",
+   "meaning": "종교적인, 경건한",
+   "was_shown_as": {
+    "greek": "δεισιδαιμονία",
+    "transliteration": "deisidaimonía",
+    "strongsDef": "religion",
+    "kjvDef": "superstition"
+   },
+   "real_entry": "G1175a 데이시다이모니아"
+  },
+  "G1178a": {
+   "pronunciation": "데카옥토",
+   "meaning": "열여덟, 십팔",
+   "was_shown_as": {
+    "greek": "δεκαπέντε",
+    "transliteration": "dekapénte",
+    "strongsDef": "ten and five, i.e. fifteen",
+    "kjvDef": "fifteen"
+   },
+   "real_entry": "G1178b 데카펜테"
+  },
+  "G1189b": {
+   "pronunciation": "데온",
+   "meaning": "필요한, 합당한, 옳은, 마땅한",
+   "was_shown_as": {
+    "greek": "δέομαι",
+    "transliteration": "déomai",
+    "strongsDef": "to beg (as binding oneself), i.e. petition",
+    "kjvDef": "beseech, pray (to), make request"
+   },
+   "real_entry": "G1189a 데오마이"
+  },
+  "G1190a": {
+   "pronunciation": "데오스",
+   "meaning": "두려움, 숭배, 경외함, 존경심",
+   "was_shown_as": {
+    "greek": "Δερβαῖος",
+    "transliteration": "Derbaîos",
+    "strongsDef": "a Derbæan or inhabitant of Derbe",
+    "kjvDef": "of Derbe"
+   },
+   "real_entry": "G1190b 데르바이오스"
+  },
+  "G1245a": {
+   "pronunciation": "디아카다이로",
+   "meaning": "아주 깨끗이 하다",
+   "was_shown_as": {
+    "greek": "διακαθαρίζω",
+    "transliteration": "diakatharízō",
+    "strongsDef": "to cleanse perfectly, i.e. (specially) winnow",
+    "kjvDef": "thoroughly purge"
+   },
+   "real_entry": "G1245b 디아카다리조"
+  },
+  "G1306b": {
+   "pronunciation": "디아우게스",
+   "meaning": "밝음, 투명, 명료함, 맑음",
+   "was_shown_as": {
+    "greek": "διαυγάζω",
+    "transliteration": "diaugázō",
+    "strongsDef": "to glimmer through, i.e. break (as day)",
+    "kjvDef": "dawn"
+   },
+   "real_entry": "G1306a 디아우가조"
+  },
+  "G1315b": {
+   "pronunciation": "디아케클류아조",
+   "meaning": "조롱하다, 비웃다",
+   "was_shown_as": {
+    "greek": "διαχειρίζομαι",
+    "transliteration": "diacheirízomai",
+    "strongsDef": "to handle thoroughly, i.e. lay violent hands upon",
+    "kjvDef": "kill, slay"
+   },
+   "real_entry": "G1315a 디아케이리조"
+  },
+  "G1327a": {
+   "pronunciation": "디엔뒤메오마이",
+   "meaning": "생각, 반성, 숙고",
+   "was_shown_as": {
+    "greek": "διέξοδος",
+    "transliteration": "diéxodos",
+    "strongsDef": "an outlet through, i.e. probably an open square (from which roads diverge)",
+    "kjvDef": "highway"
+   },
+   "real_entry": "G1327b 디엑소도스"
+  },
+  "G1357a": {
+   "pronunciation": "디오르도마",
+   "meaning": "수정, 교정, 개혁",
+   "was_shown_as": {
+    "greek": "διόρθωσις",
+    "transliteration": "diórthōsis",
+    "strongsDef": "rectification, i.e. (specially) the Messianic restauration",
+    "kjvDef": "reformation"
+   },
+   "real_entry": "G1357b 디올도시스"
+  },
+  "G1365a": {
+   "pronunciation": "디스뮈리아스",
+   "meaning": "이만",
+   "was_shown_as": {
+    "greek": "διστάζω",
+    "transliteration": "distázō",
+    "strongsDef": "properly, to duplicate, i.e. (mentally) to waver (in opinion)",
+    "kjvDef": "doubt"
+   },
+   "real_entry": "G1365b 디스타조"
+  },
+  "G1381b": {
+   "pronunciation": "도키마시아",
+   "meaning": "증거, 입증, 시험, 시련",
+   "was_shown_as": {
+    "greek": "δοκιμάζω",
+    "transliteration": "dokimázō",
+    "strongsDef": "to test (literally or figuratively); by implication, to approve",
+    "kjvDef": "allow, discern, examine, X like, (ap-)prove, try"
+   },
+   "real_entry": "G1381a 도키마조"
+  },
+  "G1422a": {
+   "pronunciation": "뒤시스",
+   "meaning": "가라앉음, 일몰, 서쪽, 침몰",
+   "was_shown_as": {
+    "greek": "δύσκολος",
+    "transliteration": "dýskolos",
+    "strongsDef": "properly, fastidious about eating (peevish), i.e. (genitive case) impracticable",
+    "kjvDef": "hard"
+   },
+   "real_entry": "G1422b 뒤스콜로스"
+  },
+  "G1426a": {
+   "pronunciation": "뒤습헤메오",
+   "meaning": "나뿐 말을 쓰다, 욕함",
+   "was_shown_as": {
+    "greek": "δυσφημία",
+    "transliteration": "dysphēmía",
+    "strongsDef": "defamation",
+    "kjvDef": "evil report"
+   },
+   "real_entry": "G1426b 뒤습헤미아"
+  },
+  "G1457b": {
+   "pronunciation": "앵카케오",
+   "meaning": "낙담, 실망, 무력, 지치다",
+   "was_shown_as": {
+    "greek": "ἐγκαινίζω",
+    "transliteration": "enkainízō",
+    "strongsDef": "to renew, i.e. inaugurate",
+    "kjvDef": "consecrate, dedicate"
+   },
+   "real_entry": "G1457a 앵카이니조"
+  },
+  "G1461a": {
+   "pronunciation": "앵카우카오마이",
+   "meaning": "자랑하다, 자만",
+   "was_shown_as": {
+    "greek": "ἐγκεντρίζω",
+    "transliteration": "enkentrízō",
+    "strongsDef": "to prick in, i.e. ingraft",
+    "kjvDef": "graff in(-to)"
+   },
+   "real_entry": "G1461b 앵켄트리조"
+  },
+  "G1490a": {
+   "pronunciation": "에이데아",
+   "meaning": "모양, 모습, 형상, 외관, 출현",
+   "was_shown_as": {
+    "greek": "εἰ δὲ μή(γε)",
+    "transliteration": "ei dè mḗ(ge)",
+    "strongsDef": "but if not",
+    "kjvDef": "(or) else, if (not, otherwise), otherwise"
+   },
+   "real_entry": "G1490b 에이 데 메"
+  },
+  "G1491a": {
+   "pronunciation": "에이돈",
+   "meaning": "보다",
+   "was_shown_as": {
+    "greek": "εἶδος",
+    "transliteration": "eîdos",
+    "strongsDef": "a view, i.e. form (literally or figuratively)",
+    "kjvDef": "appearance, fashion, shape, sight"
+   },
+   "real_entry": "G1491b 에이도스"
+  },
+  "G1513a": {
+   "pronunciation": "아이폰",
+   "meaning": "여하간 -이라면, 말하는 것",
+   "was_shown_as": {
+    "greek": "εἴ πως",
+    "transliteration": "eí pōs",
+    "strongsDef": "if somehow",
+    "kjvDef": "if by any means"
+   },
+   "real_entry": "G1513b 에이포스"
+  },
+  "G1535b": {
+   "pronunciation": "에이텐",
+   "meaning": "그리고 나서",
+   "was_shown_as": {
+    "greek": "εἴτε",
+    "transliteration": "eíte",
+    "strongsDef": "if too",
+    "kjvDef": "if, or, whether"
+   },
+   "real_entry": "G1535a 에이테"
+  },
+  "G1544a": {
+   "pronunciation": "엑바이노",
+   "meaning": "나가다, 나오다",
+   "was_shown_as": {
+    "greek": "ἐκβάλλω",
+    "transliteration": "ekbállō",
+    "strongsDef": "to eject (literally or figuratively)",
+    "kjvDef": "bring forth, cast (forth, out), drive (out), expel, leave, pluck (pull, take, thrust) out, put forth (out), send away (forth, out)"
+   },
+   "real_entry": "G1544b 에크발로"
+  },
+  "G1567b": {
+   "pronunciation": "엑제테시스",
+   "meaning": "쓸데없는 사색",
+   "was_shown_as": {
+    "greek": "ἐκζητέω",
+    "transliteration": "ekzētéō",
+    "strongsDef": "to search out, i.e. (figuratively)investigate, crave, demand, (by Hebraism) worship",
+    "kjvDef": "en- (re-)quire, seek after (carefully, diligently)"
+   },
+   "real_entry": "G1567a 에크제테오"
+  },
+  "G1569b": {
+   "pronunciation": "에다우마조",
+   "meaning": "이상히여기는, 기이히",
+   "was_shown_as": {
+    "greek": "ἔκθαμβος",
+    "transliteration": "ékthambos",
+    "strongsDef": "utterly astounded",
+    "kjvDef": "greatly wondering"
+   },
+   "real_entry": "G1569a 에크담보스"
+  },
+  "G1600a": {
+   "pronunciation": "엑페릿소스",
+   "meaning": "과함, 극도로, 힘있게",
+   "was_shown_as": {
+    "greek": "ἐκπετάννυμι",
+    "transliteration": "ekpetánnymi",
+    "strongsDef": "to fly out, i.e. (by analogy) to extend",
+    "kjvDef": "stretch forth"
+   },
+   "real_entry": "G1600b 에크페탄뉘미"
+  },
+  "G1601a": {
+   "pronunciation": "엑페다오",
+   "meaning": "뛰어가다, 돌진하다",
+   "was_shown_as": {
+    "greek": "ἐκπίπτω",
+    "transliteration": "ekpíptō",
+    "strongsDef": "to drop away; specially, be driven out of one's course; figuratively, to lose, become inefficient",
+    "kjvDef": "be cast, fail, fall (away, off), take none effect"
+   },
+   "real_entry": "G1601b 에크핍토"
+  },
+  "G1632b": {
+   "pronunciation": "엑퀴노",
+   "meaning": "붓다, 쏟아내다, 솟아 나오다",
+   "was_shown_as": {
+    "greek": "ἐκχέω",
+    "transliteration": "ekchéō",
+    "strongsDef": "to pour forth; figuratively, to bestow",
+    "kjvDef": "gush (pour) out, run greedily (out), shed (abroad, forth), spill"
+   },
+   "real_entry": "G1632a 엑케오"
+  },
+  "G1648b": {
+   "pronunciation": "엘르아오",
+   "meaning": "측은히 여기다",
+   "was_shown_as": {
+    "greek": "Ἐλεάζαρ",
+    "transliteration": "Eleázar",
+    "strongsDef": "Eleazar, an Israelite",
+    "kjvDef": "Eleazar"
+   },
+   "real_entry": "G1648a 엘르아자르"
+  },
+  "G1649a": {
+   "pronunciation": "엘레그모스",
+   "meaning": "바로잡다, 질책, 징계",
+   "was_shown_as": {
+    "greek": "ἔλεγξις",
+    "transliteration": "élenxis",
+    "strongsDef": "refutation, i.e. reproof",
+    "kjvDef": "rebuke"
+   },
+   "real_entry": "G1649b 엘렝크시스"
+  },
+  "G1701a": {
+   "pronunciation": "엠파이그모네",
+   "meaning": "조소, 비웃음",
+   "was_shown_as": {
+    "greek": "ἐμπαιγμός",
+    "transliteration": "empaigmós",
+    "strongsDef": "derision",
+    "kjvDef": "mocking"
+   },
+   "real_entry": "G1701b 엡파이그모스"
+  },
+  "G1705b": {
+   "pronunciation": "엠피프레미",
+   "meaning": "불태우다, 불지르다",
+   "was_shown_as": {
+    "greek": "ἐμπίπλημι",
+    "transliteration": "empíplēmi",
+    "strongsDef": "to fill in (up), i.e. (by implication) to satisfy (literally or figuratively)",
+    "kjvDef": "fill"
+   },
+   "real_entry": "G1705a 엠피플레미"
+  },
+  "G1729a": {
+   "pronunciation": "에나토스",
+   "meaning": "아홉 번째, 아홉",
+   "was_shown_as": {
+    "greek": "ἐνδεής",
+    "transliteration": "endeḗs",
+    "strongsDef": "deficient in",
+    "kjvDef": "lacking"
+   },
+   "real_entry": "G1729b 엔데에스"
+  },
+  "G1746b": {
+   "pronunciation": "엔도메시스",
+   "meaning": "축조, 구성, 재료, 기초",
+   "was_shown_as": {
+    "greek": "ἐνδύω",
+    "transliteration": "endýō",
+    "strongsDef": "to invest with clothing (literally or figuratively)",
+    "kjvDef": "array, clothe (with), endue, have (put) on"
+   },
+   "real_entry": "G1746a 엔뒤오"
+  },
+  "G1752b": {
+   "pronunciation": "에네네콘타",
+   "meaning": "구십, 아흔",
+   "was_shown_as": {
+    "greek": "ἕνεκα",
+    "transliteration": "héneka",
+    "strongsDef": "on account of",
+    "kjvDef": "because, for (cause, sake), (where-)fore, by reason of, that"
+   },
+   "real_entry": "G1752a 헤네카"
+  },
+  "G1753a": {
+   "pronunciation": "에네오스",
+   "meaning": "말이없는, 벙어리",
+   "was_shown_as": {
+    "greek": "ἐνέργεια",
+    "transliteration": "enérgeia",
+    "strongsDef": "efficiency (\"energy\")",
+    "kjvDef": "operation, strong, (effectual) working"
+   },
+   "real_entry": "G1753b 에넬게이아"
+  },
+  "G1759b": {
+   "pronunciation": "엔덴",
+   "meaning": "여기부터, 그러므로, 이때부터",
+   "was_shown_as": {
+    "greek": "ἐνθάδε",
+    "transliteration": "entháde",
+    "strongsDef": "properly, within, i.e. (of place) here, hither",
+    "kjvDef": "(t-)here, hither"
+   },
+   "real_entry": "G1759a 엔다데"
+  },
+  "G1775a": {
+   "pronunciation": "에노르키조",
+   "meaning": "간청, 탄원, 간원, 엄명",
+   "was_shown_as": {
+    "greek": "ἑνότης",
+    "transliteration": "henótēs",
+    "strongsDef": "oneness, i.e. (figuratively) unanimity",
+    "kjvDef": "unity"
+   },
+   "real_entry": "G1775b 헤노테스"
+  },
+  "G1858a": {
+   "pronunciation": "에오이카",
+   "meaning": "같다, 비슷하다, 같이 되다",
+   "was_shown_as": {
+    "greek": "ἑορτάζω",
+    "transliteration": "heortázō",
+    "strongsDef": "to observe a festival",
+    "kjvDef": "keep the feast"
+   },
+   "real_entry": "G1858b 헤올타조"
+  },
+  "G1884a": {
+   "pronunciation": "에파라토스",
+   "meaning": "저주, 불행한",
+   "was_shown_as": {
+    "greek": "ἐπαρκέω",
+    "transliteration": "eparkéō",
+    "strongsDef": "to avail for, i.e. help",
+    "kjvDef": "relieve"
+   },
+   "real_entry": "G1884b 에팔케오"
+  },
+  "G1885b": {
+   "pronunciation": "에파르케이오스",
+   "meaning": "도지사에 속한 도",
+   "was_shown_as": {
+    "greek": "ἐπαρχία",
+    "transliteration": "eparchía",
+    "strongsDef": "a special region of government, i.e. a Roman præfecture",
+    "kjvDef": "province"
+   },
+   "real_entry": "G1885a 에팔키아"
+  },
+  "G1897a": {
+   "pronunciation": "에페이미",
+   "meaning": "만나다, 오다, 다가오다, 엄습",
+   "was_shown_as": {
+    "greek": "ἐπείπερ",
+    "transliteration": "epeíper",
+    "strongsDef": "since indeed (of cause)",
+    "kjvDef": "seeing"
+   },
+   "real_entry": "G1897b 에페이펠"
+  },
+  "G1898b": {
+   "pronunciation": "에페이세르코마이",
+   "meaning": "침입, 습격",
+   "was_shown_as": {
+    "greek": "ἐπεισαγωγή",
+    "transliteration": "epeisagōgḗ",
+    "strongsDef": "a superintroduction",
+    "kjvDef": "bringing in"
+   },
+   "real_entry": "G1898a 에페이사고게"
+  },
+  "G1946a": {
+   "pronunciation": "에피켈로",
+   "meaning": "배를 대다, 좌초되다",
+   "was_shown_as": {
+    "greek": "Ἐπικούρειος",
+    "transliteration": "Epikoúreios",
+    "strongsDef": "an Epicurean or follower of Epicurus",
+    "kjvDef": "Epicurean"
+   },
+   "real_entry": "G1946b 에피쿠레이오스"
+  },
+  "G1952b": {
+   "pronunciation": "에필레이코",
+   "meaning": "핥다",
+   "was_shown_as": {
+    "greek": "ἐπιλείπω",
+    "transliteration": "epileípō",
+    "strongsDef": "to leave upon, i.e. (figuratively) to be insufficient for",
+    "kjvDef": "fail"
+   },
+   "real_entry": "G1952a 에필레이포"
+  },
+  "G1980b": {
+   "pronunciation": "에피스큐아조",
+   "meaning": "마련, 갖추다, 준비",
+   "was_shown_as": {
+    "greek": "ἐπισκέπτομαι",
+    "transliteration": "episképtomai",
+    "strongsDef": "to inspect, i.e. (by implication) to select; by extension, to go to see, relieve",
+    "kjvDef": "look out, visit"
+   },
+   "real_entry": "G1980a 에프스켑토마이"
+  },
+  "G1986b": {
+   "pronunciation": "에피스페이로",
+   "meaning": "덧뿌리다, 씨를뿌림",
+   "was_shown_as": {
+    "greek": "ἐπισπάομαι",
+    "transliteration": "epispáomai",
+    "strongsDef": "to draw over, i.e. (with G203 (ἀκροβυστία) implied) efface the mark of circumcision (by recovering with the foreskin)",
+    "kjvDef": "become uncircumcised"
+   },
+   "real_entry": "G1986a 에피스파오마이"
+  },
+  "G1988a": {
+   "pronunciation": "에피스타시스",
+   "meaning": "임명된자, 감독, 공격",
+   "was_shown_as": {
+    "greek": "ἐπιστάτης",
+    "transliteration": "epistátēs",
+    "strongsDef": "an appointee over, i.e. commander (teacher)",
+    "kjvDef": "master"
+   },
+   "real_entry": "G1988b 에피스타테스"
+  },
+  "G2104a": {
+   "pronunciation": "유게",
+   "meaning": "칭찬할 때 사용, 참 잘하였 도다",
+   "was_shown_as": {
+    "greek": "εὐγενής",
+    "transliteration": "eugenḗs",
+    "strongsDef": "well born, i.e. (literally) high in rank, or (figuratively) generous",
+    "kjvDef": "more noble, nobleman"
+   },
+   "real_entry": "G2104b 유게네스"
+  },
+  "G2115b": {
+   "pronunciation": "유뒤모스",
+   "meaning": "기분 좋게, 즐겁게, 기쁘게",
+   "was_shown_as": {
+    "greek": "εὔθυμος",
+    "transliteration": "eúthymos",
+    "strongsDef": "in fine spirits, i.e. cheerful",
+    "kjvDef": "of good cheer, the more cheerfully"
+   },
+   "real_entry": "G2115a 유뒤모스"
+  },
+  "G2138a": {
+   "pronunciation": "유파레드로스",
+   "meaning": "부단한, 변치 않는",
+   "was_shown_as": {
+    "greek": "εὐπειθής",
+    "transliteration": "eupeithḗs",
+    "strongsDef": "good for persuasion, i.e. (intransitively) complaint",
+    "kjvDef": "easy to be intreated"
+   },
+   "real_entry": "G2138b 유페이데스"
+  },
+  "G2146b": {
+   "pronunciation": "유라퀼론",
+   "meaning": "유라굴로, 북동풍",
+   "was_shown_as": {
+    "greek": "εὐπροσωπέω",
+    "transliteration": "euprosōpéō",
+    "strongsDef": "to be of good countenance, i.e. (figuratively) to make a display",
+    "kjvDef": "make a fair show"
+   },
+   "real_entry": "G2146a 유프로소페오"
+  },
+  "G2189a": {
+   "pronunciation": "엑데스",
+   "meaning": "어제",
+   "was_shown_as": {
+    "greek": "ἔχθρα",
+    "transliteration": "échthra",
+    "strongsDef": "hostility; by implication, a reason for opposition",
+    "kjvDef": "enmity, hatred"
+   },
+   "real_entry": "G2189b 엑드라"
+  },
+  "G2205a": {
+   "pronunciation": "젤류오",
+   "meaning": "열정을 가지다, 질투, 시기하다",
+   "was_shown_as": {
+    "greek": "ζῆλος",
+    "transliteration": "zēlos",
+    "strongsDef": "properly, heat, i.e. (figuratively) \"zeal\" (in a favorable sense, ardor; in an unfavorable one, jealousy, as of a husband (figuratively, of God), or an enemy, malice)",
+    "kjvDef": "emulation, envy(-ing), fervent mind, indignation, jealousy, zeal"
+   },
+   "real_entry": "G2205b 젤로스"
+  },
+  "G2269b": {
+   "pronunciation": "헷손",
+   "meaning": "열등한, 보다 못한, 보다 낮은",
+   "was_shown_as": {
+    "greek": "Ἠσαῦ",
+    "transliteration": "Ēsaû",
+    "strongsDef": "Esau, an Edomite",
+    "kjvDef": "Esau"
+   },
+   "real_entry": "G2269a 에사우"
+  },
+  "G2280a": {
+   "pronunciation": "다",
+   "meaning": "주님이 임하신다",
+   "was_shown_as": {
+    "greek": "Θαδδαῖος",
+    "transliteration": "Thaddaîos",
+    "strongsDef": "Thaddæus, one of the Apostles",
+    "kjvDef": "Thaddæus"
+   },
+   "real_entry": "G2280b 닷다이오스"
+  },
+  "G2312b": {
+   "pronunciation": "데올로고스",
+   "meaning": "하나님의 사신, 신학자",
+   "was_shown_as": {
+    "greek": "θεοδίδακτος",
+    "transliteration": "theodídaktos",
+    "strongsDef": "divinely instructed",
+    "kjvDef": "taught of God"
+   },
+   "real_entry": "G2312a 데오디닥토스"
+  },
+  "G2350a": {
+   "pronunciation": "도뤼바조",
+   "meaning": "교란하다, 고생, 괴로와함",
+   "was_shown_as": {
+    "greek": "θορυβέω",
+    "transliteration": "thorybéō",
+    "strongsDef": "to be in tumult, i.e. disturb, clamor",
+    "kjvDef": "make ado (a noise), trouble self, set on an uproar"
+   },
+   "real_entry": "G2350b 도뤼베오"
+  },
+  "G2410b": {
+   "pronunciation": "히에로뒤토스",
+   "meaning": "제물로 바친, 제물",
+   "was_shown_as": {
+    "greek": "Ἱεριχώ",
+    "transliteration": "Hierichṓ",
+    "strongsDef": "Jericho, a place in Palestine",
+    "kjvDef": "Jericho"
+   },
+   "real_entry": "G2410a 히에리코"
+  },
+  "G2475b": {
+   "pronunciation": "잇사카르",
+   "meaning": "잇사갈",
+   "was_shown_as": {
+    "greek": "Ἰσραηλίτης",
+    "transliteration": "Israēlítēs",
+    "strongsDef": "an \"Israelite\", i.e. descendant of Israel (literally or figuratively)",
+    "kjvDef": "Israelite"
+   },
+   "real_entry": "G2475a 이스라엘레테스"
+  },
+  "G2489a": {
+   "pronunciation": "이오아난",
+   "meaning": "요아난",
+   "was_shown_as": {
+    "greek": "Ἰωάννα",
+    "transliteration": "Iōánna",
+    "strongsDef": "Joanna, a Christian",
+    "kjvDef": "Joanna"
+   },
+   "real_entry": "G2489b 이오안나"
+  },
+  "G2492b": {
+   "pronunciation": "요베드",
+   "meaning": "오벳, 다윗 왕의 할아버지",
+   "was_shown_as": {
+    "greek": "Ἰώβ",
+    "transliteration": "Iṓb",
+    "strongsDef": "Job (i.e. Ijob), a patriarch",
+    "kjvDef": "Job"
+   },
+   "real_entry": "G2492a 이욥"
+  },
+  "G2493a": {
+   "pronunciation": "요다",
+   "meaning": "요다, 이스라엘인",
+   "was_shown_as": {
+    "greek": "Ἰωήλ",
+    "transliteration": "Iōḗl",
+    "strongsDef": "Joel, an Israelite",
+    "kjvDef": "Joel"
+   },
+   "real_entry": "G2493b 요엘"
+  },
+  "G2502a": {
+   "pronunciation": "이오섹",
+   "meaning": "요섹, 이스라인",
+   "was_shown_as": {
+    "greek": "Ἰωσίας",
+    "transliteration": "Iōsías",
+    "strongsDef": "Josias (i.e. Joshiah), an Israelite",
+    "kjvDef": "Josias"
+   },
+   "real_entry": "G2502b 이오시아스"
+  },
+  "G2526b": {
+   "pronunciation": "카돌리코스",
+   "meaning": "일반적인, 보편적인",
+   "was_shown_as": {
+    "greek": "καθό",
+    "transliteration": "kathó",
+    "strongsDef": "according to which thing, i.e. precisely as, in proportion as",
+    "kjvDef": "according to that, (inasmuch) as"
+   },
+   "real_entry": "G2526a 카도"
+  },
+  "G2531b": {
+   "pronunciation": "카도스페르",
+   "meaning": "～을 따라서, ...와같이",
+   "was_shown_as": {
+    "greek": "καθώς",
+    "transliteration": "kathṓs",
+    "strongsDef": "just (or inasmuch) as, that",
+    "kjvDef": "according to, (according, even) as, how, when"
+   },
+   "real_entry": "G2531a 카도스"
+  },
+  "G2599b": {
+   "pronunciation": "카타바뤼노",
+   "meaning": "압박하다, 짐을지우다",
+   "was_shown_as": {
+    "greek": "καταβαρέω",
+    "transliteration": "katabaréō",
+    "strongsDef": "to impose upon",
+    "kjvDef": "burden"
+   },
+   "real_entry": "G2599a 카타바레오"
+  },
+  "G2608b": {
+   "pronunciation": "카타그라포",
+   "meaning": "자국을더듬다, 그리다",
+   "was_shown_as": {
+    "greek": "κατάγνυμι",
+    "transliteration": "katágnymi",
+    "strongsDef": "to rend in pieces, i.e. crack apart",
+    "kjvDef": "break"
+   },
+   "real_entry": "G2608a 카타그뉘미"
+  },
+  "G2613b": {
+   "pronunciation": "카타디케",
+   "meaning": "정죄, 형벌, 판결, 선고",
+   "was_shown_as": {
+    "greek": "καταδικάζω",
+    "transliteration": "katadikázō",
+    "strongsDef": "to adjudge against, i.e. pronounce guilty",
+    "kjvDef": "condemn"
+   },
+   "real_entry": "G2613a 카타디카조"
+  },
+  "G2616b": {
+   "pronunciation": "카타데마",
+   "meaning": "지저주, 악담, 저주받은 것",
+   "was_shown_as": {
+    "greek": "καταδυναστεύω",
+    "transliteration": "katadynasteúō",
+    "strongsDef": "to exercise dominion against, i.e. oppress",
+    "kjvDef": "oppress"
+   },
+   "real_entry": "G2616a 카타뒤나스튀오"
+  },
+  "G2617a": {
+   "pronunciation": "카타데마티조",
+   "meaning": "맹렬히 저주하다",
+   "was_shown_as": {
+    "greek": "καταισχύνω",
+    "transliteration": "kataischýnō",
+    "strongsDef": "to shame down, i.e. disgrace or (by implication) put to the blush",
+    "kjvDef": "confound, dishonour, (be a-, make a-)shame(-d)"
+   },
+   "real_entry": "G2617b 카타이스퀴노"
+  },
+  "G2634a": {
+   "pronunciation": "카타큅토",
+   "meaning": "몸을 구부리다, 숙이다",
+   "was_shown_as": {
+    "greek": "κατακυριεύω",
+    "transliteration": "katakyrieúō",
+    "strongsDef": "to lord against, i.e. control, subjugate",
+    "kjvDef": "exercise dominion over (lordship), be lord over, overcome"
+   },
+   "real_entry": "G2634b 카타퀴리유오"
+  },
+  "G2721a": {
+   "pronunciation": "카튤로게오",
+   "meaning": "축복하다, 열렬히찬양",
+   "was_shown_as": {
+    "greek": "κατεφίστημι",
+    "transliteration": "katephístēmi",
+    "strongsDef": "to stand over against, i.e. rush upon (assault)",
+    "kjvDef": "make insurrection against"
+   },
+   "real_entry": "G2721b 카텝히스테미"
+  },
+  "G2725b": {
+   "pronunciation": "카테고르",
+   "meaning": "고소, 원고",
+   "was_shown_as": {
+    "greek": "κατήγορος",
+    "transliteration": "katḗgoros",
+    "strongsDef": "against one in the assembly, i.e. a complainant at law; specially, Satan",
+    "kjvDef": "accuser"
+   },
+   "real_entry": "G2725a 카테고로스"
+  },
+  "G2733b": {
+   "pronunciation": "카토이키조",
+   "meaning": "살게하다, 거처를 주다",
+   "was_shown_as": {
+    "greek": "κατοικία",
+    "transliteration": "katoikía",
+    "strongsDef": "residence (properly, the condition; but by implication, the abode itself)",
+    "kjvDef": "habitation"
+   },
+   "real_entry": "G2733a 카토이키아"
+  },
+  "G2746b": {
+   "pronunciation": "캅하르나움",
+   "meaning": "가버나움",
+   "was_shown_as": {
+    "greek": "καύχησις",
+    "transliteration": "kaúchēsis",
+    "strongsDef": "boasting (properly, the act; by implication, the object), in a good or a bad sense",
+    "kjvDef": "boasting, whereof I may glory, glorying, rejoicing"
+   },
+   "real_entry": "G2746a 카우케시스"
+  },
+  "G2778a": {
+   "pronunciation": "케모오",
+   "meaning": "재갈을 물리다, 망을 쒸우다",
+   "was_shown_as": {
+    "greek": "κῆνσος",
+    "transliteration": "kēnsos",
+    "strongsDef": "properly, an enrollment (\"census\"), i.e. (by implication) a tax",
+    "kjvDef": "tribute"
+   },
+   "real_entry": "G2778b 켄소스"
+  },
+  "G2796b": {
+   "pronunciation": "킨나모몬",
+   "meaning": "계피",
+   "was_shown_as": {
+    "greek": "κίνησις",
+    "transliteration": "kínēsis",
+    "strongsDef": "a stirring",
+    "kjvDef": "moving"
+   },
+   "real_entry": "G2796a 키네시스"
+  },
+  "G2855b": {
+   "pronunciation": "콜뤼리온",
+   "meaning": "작은 로올빵(안약)",
+   "was_shown_as": {
+    "greek": "κολλυβιστής",
+    "transliteration": "kollybistḗs",
+    "strongsDef": "probably akin to G2854 (κολλούριον)); a coin-dealer",
+    "kjvDef": "(money-)changer"
+   },
+   "real_entry": "G2855a 콜뤼비스테스"
+  },
+  "G2874b": {
+   "pronunciation": "코프리온",
+   "meaning": "거름, 똥",
+   "was_shown_as": {
+    "greek": "κοπρία",
+    "transliteration": "kopría",
+    "strongsDef": "perhaps akin to G2875 (κόπτω)); manure",
+    "kjvDef": "dung(-hill)"
+   },
+   "real_entry": "G2874a 코프리아"
+  },
+  "G2878b": {
+   "pronunciation": "코르바타스",
+   "meaning": "보물, 금고, 보고",
+   "was_shown_as": {
+    "greek": "κορβᾶν",
+    "transliteration": "korbân",
+    "strongsDef": "a votive offering and the offering; a consecrated present (to the Temple fund); by extension (the latter term) the Treasury itself, i.e. the room where the contribution boxes stood",
+    "kjvDef": "Corban, treasury"
+   },
+   "real_entry": "G2878a 코르반"
+  },
+  "G2931a": {
+   "pronunciation": "크륍하이오스",
+   "meaning": "숨은, 감추인, 비밀의",
+   "was_shown_as": {
+    "greek": "κρυφῆ",
+    "transliteration": "kryphē",
+    "strongsDef": "privately",
+    "kjvDef": "in secret"
+   },
+   "real_entry": "G2931b 크륍헤"
+  },
+  "G2943a": {
+   "pronunciation": "퀴클류오",
+   "meaning": "에워싸다, 둘러싸다",
+   "was_shown_as": {
+    "greek": "κυκλόθεν",
+    "transliteration": "kyklóthen",
+    "strongsDef": "from the circle, i.e. all around",
+    "kjvDef": "(round) about"
+   },
+   "real_entry": "G2943b 퀴클로덴"
+  },
+  "G2979a": {
+   "pronunciation": "라카오",
+   "meaning": "터지다",
+   "was_shown_as": {
+    "greek": "λακτίζω",
+    "transliteration": "laktízō",
+    "strongsDef": "to recalcitrate",
+    "kjvDef": "kick"
+   },
+   "real_entry": "G2979b 락티조"
+  },
+  "G3025a": {
+   "pronunciation": "렘프시스",
+   "meaning": "받는 일, 받음",
+   "was_shown_as": {
+    "greek": "ληνός",
+    "transliteration": "lēnós",
+    "strongsDef": "a trough, i.e. wine-vat",
+    "kjvDef": "winepress"
+   },
+   "real_entry": "G3025b 레노스"
+  },
+  "G3102b": {
+   "pronunciation": "맛다이오스",
+   "meaning": "열두제자 중 하나, 마태",
+   "was_shown_as": {
+    "greek": "μαθήτρια",
+    "transliteration": "mathḗtria",
+    "strongsDef": "a female pupil",
+    "kjvDef": "disciple"
+   },
+   "real_entry": "G3102a 마데트리아"
+  },
+  "G3102c": {
+   "pronunciation": "맛단",
+   "meaning": "이스라엘인",
+   "was_shown_as": {
+    "greek": "μαθήτρια",
+    "transliteration": "mathḗtria",
+    "strongsDef": "a female pupil",
+    "kjvDef": "disciple"
+   },
+   "real_entry": "G3102a 마데트리아"
+  },
+  "G3103a": {
+   "pronunciation": "맛다트",
+   "meaning": "이스라엘인, 맛닷",
+   "was_shown_as": {
+    "greek": "Μαθουσάλα",
+    "transliteration": "Mathousála",
+    "strongsDef": "Mathusala (i.e. Methushelach), an antediluvian",
+    "kjvDef": "Mathusala"
+   },
+   "real_entry": "G3103c 마두살라"
+  },
+  "G3103b": {
+   "pronunciation": "맛디아스",
+   "meaning": "이스라엘인, 맛디아",
+   "was_shown_as": {
+    "greek": "Μαθουσάλα",
+    "transliteration": "Mathousála",
+    "strongsDef": "Mathusala (i.e. Methushelach), an antediluvian",
+    "kjvDef": "Mathusala"
+   },
+   "real_entry": "G3103c 마두살라"
+  },
+  "G3303b": {
+   "pronunciation": "멘나",
+   "meaning": "이스라엘인",
+   "was_shown_as": {
+    "greek": "μέν",
+    "transliteration": "mén",
+    "strongsDef": "properly, indicative of affirmation or concession (in fact); usually followed by a contrasted clause with G1161 (δέ) (this one, the former, etc.)",
+    "kjvDef": "even, indeed, so, some, truly, verily"
+   },
+   "real_entry": "G3303a 멘"
+  },
+  "G3346b": {
+   "pronunciation": "메타트레포",
+   "meaning": "돌아서다, 변하다",
+   "was_shown_as": {
+    "greek": "μετατίθημι",
+    "transliteration": "metatíthēmi",
+    "strongsDef": "to transfer, i.e. (literally) transport, (by implication) exchange, (reflexively) change sides, or (figuratively) pervert",
+    "kjvDef": "carry over, change, remove, translate, turn"
+   },
+   "real_entry": "G3346a 메타티데미"
+  },
+  "G3380a": {
+   "pronunciation": "메푸",
+   "meaning": "어디서든지, ..하지나 않을지",
+   "was_shown_as": {
+    "greek": "μήπω",
+    "transliteration": "mḗpō",
+    "strongsDef": "not yet",
+    "kjvDef": "not yet"
+   },
+   "real_entry": "G3380b 메포"
+  },
+  "G3457b": {
+   "pronunciation": "뮐리노스",
+   "meaning": "맷돌의, 연자의",
+   "was_shown_as": {
+    "greek": "μυλικός",
+    "transliteration": "mylikós",
+    "strongsDef": "belonging to a mill",
+    "kjvDef": "mill(-stone)"
+   },
+   "real_entry": "G3457a 뮐리코스"
+  },
+  "G3483b": {
+   "pronunciation": "나이만",
+   "meaning": "수리아인, 나아만",
+   "was_shown_as": {
+    "greek": "ναί",
+    "transliteration": "naí",
+    "strongsDef": "yes",
+    "kjvDef": "even so, surely, truth, verily, yea, yes"
+   },
+   "real_entry": "G3483a 나이"
+  },
+  "G3501a": {
+   "pronunciation": "네오메니아",
+   "meaning": "초승달, 월삭, 달",
+   "was_shown_as": {
+    "greek": "νέος",
+    "transliteration": "néos",
+    "strongsDef": "\"new\", i.e. (of persons) youthful, or (of things) fresh; figuratively, regenerate",
+    "kjvDef": "new, young"
+   },
+   "real_entry": "G3501b 네오스"
+  },
+  "G3556b": {
+   "pronunciation": "놋소스",
+   "meaning": "어린 새",
+   "was_shown_as": {
+    "greek": "νοσσίον",
+    "transliteration": "nossíon",
+    "strongsDef": "a birdling",
+    "kjvDef": "chicken"
+   },
+   "real_entry": "G3556a 놋시온"
+  },
+  "G3587b": {
+   "pronunciation": "크쉬레오",
+   "meaning": "밀다, 면도하다",
+   "was_shown_as": {
+    "greek": "ξυράω",
+    "transliteration": "xyráō",
+    "strongsDef": "to shave or \"shear\" the hair",
+    "kjvDef": "shave"
+   },
+   "real_entry": "G3587a 크쉬라오"
+  },
+  "G3609a": {
+   "pronunciation": "오이다",
+   "meaning": "보았다, 깨달았다, 방법을 알다",
+   "was_shown_as": {
+    "greek": "οἰκεῖος",
+    "transliteration": "oikeîos",
+    "strongsDef": "domestic, i.e. (as noun), a relative, adherent",
+    "kjvDef": "(those) of the (his own) house(-hold)"
+   },
+   "real_entry": "G3609b 오이케오스"
+  },
+  "G3610a": {
+   "pronunciation": "오이케테이아",
+   "meaning": "집안 식구, 한 집안",
+   "was_shown_as": {
+    "greek": "οἰκέτης",
+    "transliteration": "oikétēs",
+    "strongsDef": "a fellow resident, i.e. menial domestic",
+    "kjvDef": "(household) servant"
+   },
+   "real_entry": "G3610b 오이케데스"
+  },
+  "G3620b": {
+   "pronunciation": "오이코도모스",
+   "meaning": "건축자, 건설자",
+   "was_shown_as": {
+    "greek": "οἰκοδομία",
+    "transliteration": "oikodomía",
+    "strongsDef": "confirmation",
+    "kjvDef": "edifying"
+   },
+   "real_entry": "G3620a 오이코도미아"
+  },
+  "G3639a": {
+   "pronunciation": "올레드류오",
+   "meaning": "파괴하다, 멸망시키다",
+   "was_shown_as": {
+    "greek": "ὄλεθρος",
+    "transliteration": "ólethros",
+    "strongsDef": "a prolonged form); ruin, i.e. death, punishment",
+    "kjvDef": "destruction"
+   },
+   "real_entry": "G3639b 올레드로스"
+  },
+  "G3640a": {
+   "pronunciation": "올리고피스티아",
+   "meaning": "적음 믿음",
+   "was_shown_as": {
+    "greek": "ὀλιγόπιστος",
+    "transliteration": "oligópistos",
+    "strongsDef": "incredulous, i.e. lacking confidence (in Christ)",
+    "kjvDef": "of little faith"
+   },
+   "real_entry": "G3640b 올리고피스토스"
+  },
+  "G3643b": {
+   "pronunciation": "올리고스",
+   "meaning": "작게, 조금, 대부분, 간신히",
+   "was_shown_as": {
+    "greek": "ὀλιγωρέω",
+    "transliteration": "oligōréō",
+    "strongsDef": "to have little regard for, i.e. to disesteem",
+    "kjvDef": "despise"
+   },
+   "real_entry": "G3643a 올리고레오"
+  },
+  "G3655b": {
+   "pronunciation": "호메이로마이",
+   "meaning": "진지하게 열망하다",
+   "was_shown_as": {
+    "greek": "ὄμβρος",
+    "transliteration": "ómbros",
+    "strongsDef": "a thunder storm",
+    "kjvDef": "shower"
+   },
+   "real_entry": "G3655a 옴브로스"
+  },
+  "G3658b": {
+   "pronunciation": "호미클레",
+   "meaning": "안개, 구름",
+   "was_shown_as": {
+    "greek": "ὅμιλος",
+    "transliteration": "hómilos",
+    "strongsDef": "association together, i.e. a multitude",
+    "kjvDef": "company"
+   },
+   "real_entry": "G3658a 호밀로스"
+  },
+  "G3836a": {
+   "pronunciation": "판타케",
+   "meaning": "어디서나, 각처에, 도처에",
+   "was_shown_as": {
+    "greek": "πανταχόθεν",
+    "transliteration": "pantachóthen",
+    "strongsDef": "from all directions",
+    "kjvDef": "from every quarter"
+   },
+   "real_entry": "G3836b 판타코덴"
+  },
+  "G3850a": {
+   "pronunciation": "파라볼류오마이",
+   "meaning": "목숨을 걸다",
+   "was_shown_as": {
+    "greek": "παραβολή",
+    "transliteration": "parabolḗ",
+    "strongsDef": "a similitude (\"parable\"), i.e. (symbolic) fictitious narrative (of common life conveying a moral), apothegm or adage",
+    "kjvDef": "comparison, figure, parable, proverb"
+   },
+   "real_entry": "G3850b 파라볼레"
+  },
+  "G3869a": {
+   "pronunciation": "파라카데조마이",
+   "meaning": "참석하다",
+   "was_shown_as": {
+    "greek": "παρακαθίζω",
+    "transliteration": "parakathízō",
+    "strongsDef": "to sit down near",
+    "kjvDef": "sit"
+   },
+   "real_entry": "G3869b 파라카디조"
+  },
+  "G3918a": {
+   "pronunciation": "파레드류오",
+   "meaning": "옆에 있다, 참석하다",
+   "was_shown_as": {
+    "greek": "πάρειμι",
+    "transliteration": "páreimi",
+    "strongsDef": "to be near, i.e. at hand; neuter present participle (singular) time being, or (plural) property",
+    "kjvDef": "come, X have, be here, + lack, (be here) present"
+   },
+   "real_entry": "G3918b 파레이미"
+  },
+  "G3925a": {
+   "pronunciation": "파렘발로",
+   "meaning": "옆에 놓다, 정비하다",
+   "was_shown_as": {
+    "greek": "παρεμβολή",
+    "transliteration": "parembolḗ",
+    "strongsDef": "a throwing in beside (juxtaposition), i.e. (specially), battle-array, encampment or barracks (tower Antonia)",
+    "kjvDef": "army, camp, castle"
+   },
+   "real_entry": "G3925b 파렘볼레"
+  },
+  "G3970a": {
+   "pronunciation": "파트롤로아스",
+   "meaning": "아버지를 때리는 자",
+   "was_shown_as": {
+    "greek": "πατροπαράδοτος",
+    "transliteration": "patroparádotos",
+    "strongsDef": "traditionary",
+    "kjvDef": "received by tradition from fathers"
+   },
+   "real_entry": "G3970b 파트로파라도토스"
+  },
+  "G4007b": {
+   "pronunciation": "페라이테로",
+   "meaning": "더 먼, 더 이상, 게다가",
+   "was_shown_as": {
+    "greek": "περ",
+    "transliteration": "per",
+    "strongsDef": "an enclitic particle significant of abundance (thoroughness), i.e. emphasis; much, very or ever",
+    "kjvDef": "(whom-)soever"
+   },
+   "real_entry": "G4007a 펠"
+  },
+  "G4015a": {
+   "pronunciation": "페리압토",
+   "meaning": "주위를 묶다, 불을 비추다",
+   "was_shown_as": {
+    "greek": "περιαστράπτω",
+    "transliteration": "periastráptō",
+    "strongsDef": "to flash all around, i.e. envelop in light",
+    "kjvDef": "shine round (about)"
+   },
+   "real_entry": "G4015b 페리아스트랍토"
+  },
+  "G4092a": {
+   "pronunciation": "핌플레미",
+   "meaning": "채우다, 성취하다",
+   "was_shown_as": {
+    "greek": "πίμπρημι",
+    "transliteration": "pímprēmi",
+    "strongsDef": "to fire, i.e. burn (figuratively and passively, become inflamed with fever)",
+    "kjvDef": "be (X should have) swollen"
+   },
+   "real_entry": "G4092b 핌프레미"
+  },
+  "G4239a": {
+   "pronunciation": "프라우파디아",
+   "meaning": "온유함, 얌전, 온순,",
+   "was_shown_as": {
+    "greek": "πραΰς",
+    "transliteration": "praÿs",
+    "strongsDef": "mild, i.e. (by implication) humble",
+    "kjvDef": "meek"
+   },
+   "real_entry": "G4239b 프라우스"
+  },
+  "G4263a": {
+   "pronunciation": "프로바티온",
+   "meaning": "어린양",
+   "was_shown_as": {
+    "greek": "πρόβατον",
+    "transliteration": "próbaton",
+    "strongsDef": "something that walks forward (a quadruped), i.e. (specially), a sheep (literally or figuratively)",
+    "kjvDef": "sheep(-fold)"
+   },
+   "real_entry": "G4263b 프로바톤"
+  },
+  "G4275b": {
+   "pronunciation": "프로에이폰",
+   "meaning": "미리 말하다",
+   "was_shown_as": {
+    "greek": "προείδω",
+    "transliteration": "proeídō",
+    "strongsDef": "foresee",
+    "kjvDef": "foresee, saw before"
+   },
+   "real_entry": "G4275a 프로에이도"
+  },
+  "G4291a": {
+   "pronunciation": "프로이모스",
+   "meaning": "이른, 이른 비",
+   "was_shown_as": {
+    "greek": "προΐστημι",
+    "transliteration": "proḯstēmi",
+    "strongsDef": "to stand before, i.e. (in rank) to preside, or (by implication) to practise",
+    "kjvDef": "maintain, be over, rule"
+   },
+   "real_entry": "G4291b 프로이스테미"
+  },
+  "G4310b": {
+   "pronunciation": "프로파톨",
+   "meaning": "할아버지, 조상, 선조",
+   "was_shown_as": {
+    "greek": "προπάσχω",
+    "transliteration": "propáschō",
+    "strongsDef": "to undergo hardship previously",
+    "kjvDef": "suffer before"
+   },
+   "real_entry": "G4310a 프로파스코"
+  },
+  "G4319b": {
+   "pronunciation": "프로사이테스",
+   "meaning": "거지",
+   "was_shown_as": {
+    "greek": "προσαιτέω",
+    "transliteration": "prosaitéō",
+    "strongsDef": "to ask repeatedly (importune), i.e. solicit",
+    "kjvDef": "beg"
+   },
+   "real_entry": "G4319a 프로사이테오"
+  },
+  "G4346a": {
+   "pronunciation": "프로스클리노",
+   "meaning": "기댐, 편애, 따름",
+   "was_shown_as": {
+    "greek": "πρόσκλισις",
+    "transliteration": "prósklisis",
+    "strongsDef": "a leaning towards, i.e. (figuratively) proclivity (favoritism)",
+    "kjvDef": "partiality"
+   },
+   "real_entry": "G4346b 프로스클리시스"
+  },
+  "G4407b": {
+   "pronunciation": "프로이오스",
+   "meaning": "이른 아침의",
+   "was_shown_as": {
+    "greek": "πρωϊνός",
+    "transliteration": "prōïnós",
+    "strongsDef": "pertaining to the dawn, i.e. matutinal",
+    "kjvDef": "morning"
+   },
+   "real_entry": "G4407a 프로이노스"
+  },
+  "G4416b": {
+   "pronunciation": "프로토스",
+   "meaning": "처음으로, 먼저, 첫째로",
+   "was_shown_as": {
+    "greek": "πρωτότοκος",
+    "transliteration": "prōtótokos",
+    "strongsDef": "first-born (usually as noun, literally or figuratively)",
+    "kjvDef": "firstbegotten(-born)"
+   },
+   "real_entry": "G4416a 프로토토코스"
+  },
+  "G4501a": {
+   "pronunciation": "흐롬프하",
+   "meaning": "레판, 이집트 신의 이름",
+   "was_shown_as": {
+    "greek": "ῥομφαία",
+    "transliteration": "rhomphaía",
+    "strongsDef": "a sabre, i.e. a long and broad cutlass (any weapon of the kind, literally or figuratively)",
+    "kjvDef": "sword"
+   },
+   "real_entry": "G4501b 흐롬프하이아"
+  },
+  "G4507a": {
+   "pronunciation": "흐뤼파이노",
+   "meaning": "더럽히다, 모독하다",
+   "was_shown_as": {
+    "greek": "ῥυπαρία",
+    "transliteration": "rhyparía",
+    "strongsDef": "dirtiness (morally)",
+    "kjvDef": "turpitude"
+   },
+   "real_entry": "G4507b 흐뤼파리아"
+  },
+  "G4588b": {
+   "pronunciation": "세루크",
+   "meaning": "스룩, 그리스도계보의 한 조상",
+   "was_shown_as": {
+    "greek": "Σέργιος",
+    "transliteration": "Sérgios",
+    "strongsDef": "Sergius, a Roman",
+    "kjvDef": "Sergius"
+   },
+   "real_entry": "G4588a 셀기오스"
+  },
+  "G4618a": {
+   "pronunciation": "시로스",
+   "meaning": "구덩이, 구멍",
+   "was_shown_as": {
+    "greek": "σιτευτός",
+    "transliteration": "siteutós",
+    "strongsDef": "grain-fed, i.e. fattened",
+    "kjvDef": "fatted"
+   },
+   "real_entry": "G4618b 시튜토스"
+  },
+  "G4619a": {
+   "pronunciation": "시티온",
+   "meaning": "곡식, 곡물, 곡류, 식량준비",
+   "was_shown_as": {
+    "greek": "σιτιστός",
+    "transliteration": "sitistós",
+    "strongsDef": "grained, i.e. fatted",
+    "kjvDef": "fatling"
+   },
+   "real_entry": "G4619b 시티스토스"
+  },
+  "G4714a": {
+   "pronunciation": "스타시아스테스",
+   "meaning": "반역자, 모반자",
+   "was_shown_as": {
+    "greek": "στάσις",
+    "transliteration": "stásis",
+    "strongsDef": "a standing (properly, the act), i.e. (by analogy) position (existence); by implication, a popular uprising; figuratively, controversy",
+    "kjvDef": "dissension, insurrection, X standing, uproar"
+   },
+   "real_entry": "G4714b 스타시스"
+  },
+  "G4742a": {
+   "pronunciation": "스티바스",
+   "meaning": "나뭇잎,무성한 가지,풀 침대",
+   "was_shown_as": {
+    "greek": "στίγμα",
+    "transliteration": "stígma",
+    "strongsDef": "a mark incised or punched (for recognition of ownership), i.e. (figuratively) scar of service",
+    "kjvDef": "mark"
+   },
+   "real_entry": "G4742b 스티그마"
+  },
+  "G4773b": {
+   "pronunciation": "슁게니스",
+   "meaning": "여자 친척",
+   "was_shown_as": {
+    "greek": "συγγενής",
+    "transliteration": "syngenḗs",
+    "strongsDef": "a relative (by blood); by extension, a fellow countryman",
+    "kjvDef": "cousin, kin(-sfolk, -sman)"
+   },
+   "real_entry": "G4773a 슁게네스"
+  },
+  "G4832a": {
+   "pronunciation": "쉼모롭히조",
+   "meaning": "일치하게 하다",
+   "was_shown_as": {
+    "greek": "σύμμορφος",
+    "transliteration": "sýmmorphos",
+    "strongsDef": "jointly formed, i.e. (figuratively) similar",
+    "kjvDef": "conformed to, fashioned like unto"
+   },
+   "real_entry": "G4832b 쉼모롭호스"
+  },
+  "G4844b": {
+   "pronunciation": "쉼핍토",
+   "meaning": "함께 마시다, 마시다",
+   "was_shown_as": {
+    "greek": "συμπίνω",
+    "transliteration": "sympínō",
+    "strongsDef": "to partake a beverage in company",
+    "kjvDef": "drink with"
+   },
+   "real_entry": "G4844a 쉼피노"
+  },
+  "G4851b": {
+   "pronunciation": "쉼프호로스",
+   "meaning": "적당한, 유익한, 편리한",
+   "was_shown_as": {
+    "greek": "συμφέρω",
+    "transliteration": "symphérō",
+    "strongsDef": "to bear together (contribute), i.e. (literally) to collect, or (figuratively) to conduce; especially (neuter participle as a noun) advantage",
+    "kjvDef": "be better for, bring together, be expedient (for), be good, (be) profit(-able for)"
+   },
+   "real_entry": "G4851a 쉼프헤로"
+  },
+  "G4871b": {
+   "pronunciation": "쉬날랏소",
+   "meaning": "거래하다, 화해시키다",
+   "was_shown_as": {
+    "greek": "συναλίζω",
+    "transliteration": "synalízō",
+    "strongsDef": "to accumulate, i.e. convene",
+    "kjvDef": "assemble together"
+   },
+   "real_entry": "G4871a 쉬날리조"
+  },
+  "G4902a": {
+   "pronunciation": "쉬네피티데미",
+   "meaning": "입는 것을 돕다",
+   "was_shown_as": {
+    "greek": "συνέπομαι",
+    "transliteration": "synépomai",
+    "strongsDef": "to attend (travel) in company with",
+    "kjvDef": "accompany"
+   },
+   "real_entry": "G4902b 쉬네포마이"
+  },
+  "G4924a": {
+   "pronunciation": "쉬노이다",
+   "meaning": "함께알다,깨끗한양심을지님",
+   "was_shown_as": {
+    "greek": "συνοικέω",
+    "transliteration": "synoikéō",
+    "strongsDef": "to reside together (as a family)",
+    "kjvDef": "dwell together"
+   },
+   "real_entry": "G4924b 쉬노이케오"
+  },
+  "G5012b": {
+   "pronunciation": "타페이놉흐론",
+   "meaning": "겸손한 마음, 겸비",
+   "was_shown_as": {
+    "greek": "ταπεινοφροσύνη",
+    "transliteration": "tapeinophrosýnē",
+    "strongsDef": "humiliation of mind, i.e. modesty",
+    "kjvDef": "humbleness of mind, humility (of mind, loneliness (of mind)"
+   },
+   "real_entry": "G5012a 타페이놉흐로쉬네"
+  },
+  "G5065b": {
+   "pronunciation": "텟세라콘타",
+   "meaning": "40, 마흔",
+   "was_shown_as": {
+    "greek": "τεσσαρεσκαιδέκατος",
+    "transliteration": "tessareskaidékatos",
+    "strongsDef": "fourteenth",
+    "kjvDef": "fourteenth"
+   },
+   "real_entry": "G5065a 텟사레스카이데카토스"
+  },
+  "G5066a": {
+   "pronunciation": "텟세라콘타에테스",
+   "meaning": "40년의",
+   "was_shown_as": {
+    "greek": "τεταρταῖος",
+    "transliteration": "tetartaîos",
+    "strongsDef": "pertaining to the fourth day",
+    "kjvDef": "four days"
+   },
+   "real_entry": "G5066b 테탈타이오스"
+  },
+  "G5067b": {
+   "pronunciation": "테트라아르케오",
+   "meaning": "분봉 왕이 되다",
+   "was_shown_as": {
+    "greek": "τέταρτος",
+    "transliteration": "tétartos",
+    "strongsDef": "fourth",
+    "kjvDef": "four(-th)"
+   },
+   "real_entry": "G5067a 테탈토스"
+  },
+  "G5068a": {
+   "pronunciation": "테트라아르케스",
+   "meaning": "분봉 왕",
+   "was_shown_as": {
+    "greek": "τετράγωνος",
+    "transliteration": "tetrágōnos",
+    "strongsDef": "four-cornered, i.e. square",
+    "kjvDef": "foursquare"
+   },
+   "real_entry": "G5068b 테트라고노스"
+  },
+  "G5102a": {
+   "pronunciation": "티티오스",
+   "meaning": "칭그리스도인, 디도",
+   "was_shown_as": {
+    "greek": "τίτλος",
+    "transliteration": "títlos",
+    "strongsDef": "a titulus or \"title\" (placard)",
+    "kjvDef": "title"
+   },
+   "real_entry": "G5102b 티틀로스"
+  },
+  "G5144a": {
+   "pronunciation": "트레마",
+   "meaning": "구멍, 바늘귀,",
+   "was_shown_as": {
+    "greek": "τριάκοντα",
+    "transliteration": "triákonta",
+    "strongsDef": "thirty",
+    "kjvDef": "thirty"
+   },
+   "real_entry": "G5144b 트리아콘타"
+  },
+  "G5179a": {
+   "pronunciation": "튀피코스",
+   "meaning": "전형적으로, 본보기로",
+   "was_shown_as": {
+    "greek": "τύπος",
+    "transliteration": "týpos",
+    "strongsDef": "a die (as struck), i.e. (by implication) a stamp or scar; by analogy, a shape, i.e. a statue, (figuratively) style or resemblance; specially, a sampler (\"type\"), i.e. a model (for imitation) or instance (for warning)",
+    "kjvDef": "en-(ex-)ample, fashion, figure, form, manner, pattern, print"
+   },
+   "real_entry": "G5179b 튀포스"
+  },
+  "G5238b": {
+   "pronunciation": "휘페렉페릿수",
+   "meaning": "과다하게",
+   "was_shown_as": {
+    "greek": "ὑπερέκεινα",
+    "transliteration": "hyperékeina",
+    "strongsDef": "above those parts, i.e. still farther",
+    "kjvDef": "beyond"
+   },
+   "real_entry": "G5238a 휘페레케이나"
+  },
+  "G5239a": {
+   "pronunciation": "휘페렉페릿소스",
+   "meaning": "엄청나게",
+   "was_shown_as": {
+    "greek": "ὑπερεκτείνω",
+    "transliteration": "hyperekteínō",
+    "strongsDef": "to extend inordinately",
+    "kjvDef": "stretch beyond"
+   },
+   "real_entry": "G5239b 휘페렉테이노"
+  },
+  "G5244b": {
+   "pronunciation": "휘페를리안",
+   "meaning": "대단히,지극히,현저하게",
+   "was_shown_as": {
+    "greek": "ὑπερήφανος",
+    "transliteration": "hyperḗphanos",
+    "strongsDef": "appearing above others (conspicuous), i.e. (figuratively) haughty",
+    "kjvDef": "proud"
+   },
+   "real_entry": "G5244a 휘페렙하노스"
+  },
+  "G5275a": {
+   "pronunciation": "휘폴레임마",
+   "meaning": "남어지, 찌꺼기",
+   "was_shown_as": {
+    "greek": "ὑπολείπω",
+    "transliteration": "hypoleípō",
+    "strongsDef": "to leave under (behind), i.e. (passively) to remain (survive)",
+    "kjvDef": "be left"
+   },
+   "real_entry": "G5275b 휘폴레이포"
+  },
+  "G5307a": {
+   "pronunciation": "휩하이노",
+   "meaning": "엮은, 짜다, 천을 짜다",
+   "was_shown_as": {
+    "greek": "ὑφαντός",
+    "transliteration": "hyphantós",
+    "strongsDef": "woven, i.e. (perhaps) knitted",
+    "kjvDef": "woven"
+   },
+   "real_entry": "G5307b 휩한토스"
+  },
+  "G5315b": {
+   "pronunciation": "화일로네스",
+   "meaning": "외투",
+   "was_shown_as": {
+    "greek": "φάγω",
+    "transliteration": "phágō",
+    "strongsDef": "to eat (literally or figuratively)",
+    "kjvDef": "eat, meat"
+   },
+   "real_entry": "G5315a 화고"
+  },
+  "G5529b": {
+   "pronunciation": "쿠스",
+   "meaning": "땅, 토양, 흙, 먼지",
+   "was_shown_as": {
+    "greek": "Χουζᾶς",
+    "transliteration": "Chouzâs",
+    "strongsDef": "Chuzas, an officer of Herod",
+    "kjvDef": "Chuza"
+   },
+   "real_entry": "G5529a 쿠자스"
+  },
+  "G5577b": {
+   "pronunciation": "푸슈도말튀스",
+   "meaning": "거짓 증거",
+   "was_shown_as": {
+    "greek": "ψευδομαρτυρία",
+    "transliteration": "pseudomartyría",
+    "strongsDef": "untrue testimony",
+    "kjvDef": "false witness"
+   },
+   "real_entry": "G5577a 푸슈도말튀리아"
+  },
+  "G5621a": {
+   "pronunciation": "오타리온",
+   "meaning": "귀",
+   "was_shown_as": {
+    "greek": "ὠτίον",
+    "transliteration": "ōtíon",
+    "strongsDef": "an earlet, i.e. one of the ears, or perhaps the lobe of the ear",
+    "kjvDef": "ear"
+   },
+   "real_entry": "G5621b 오티온"
+  }
+ },
+ "greek_text_repaired": {
+  "G1490b": {
+   "before": {
+    "pronunciation": "dej",
+    "meaning": "mhv 에이 데 메 그렇게 하면, 그리하지"
+   },
+   "after": {
+    "pronunciation": "에이 데 메",
+    "meaning": "그렇게 하면, 그리하지"
+   }
+  },
+  "G1946b": {
+   "before": {
+    "pronunciation": "에피쿠레이오스에비구레오파사람",
+    "meaning": ""
+   },
+   "after": {
+    "pronunciation": "에피쿠레이오스",
+    "meaning": "에비구레오파사람"
+   }
+  },
+  "G3836a": {
+   "before": {
+    "pronunciation": "판타케어디서나,",
+    "meaning": "각처에, 도처에"
+   },
+   "after": {
+    "pronunciation": "판타케",
+    "meaning": "어디서나, 각처에, 도처에"
+   }
+  },
+  "G3836b": {
+   "before": {
+    "pronunciation": "나판타코덴",
+    "meaning": "사방에서"
+   },
+   "after": {
+    "pronunciation": "판타코덴",
+    "meaning": "사방에서"
+   }
+  },
+  "G4346b": {
+   "before": {
+    "pronunciation": "",
+    "meaning": "프로스클리시스 경향, 편벽된"
+   },
+   "after": {
+    "pronunciation": "프로스클리시스",
+    "meaning": "경향, 편벽된"
+   }
+  }
+ },
+ "hebrew_fused_text_removed": {
+  "H389": {
+   "kept": "오직, 또한, 아무래도, 적어도, 그러나",
+   "removed": "{390} dK'a' 앜카드 요새",
+   "swallowed_numbers": [
+    390
+   ]
+  },
+  "H402": {
+   "kept": "소비하다, 삼키다, 먹다, 음식",
+   "removed": "{403} @kea; 아켄 확고하게, 확실히, 또한, 그러나",
+   "swallowed_numbers": [
+    403
+   ]
+  },
+  "H504": {
+   "kept": "가죽, 멍에를 메우다, 길들이다",
+   "removed": "{505} #l,a, 엘레프 일천, 천",
+   "swallowed_numbers": [
+    505
+   ]
+  },
+  "H529": {
+   "kept": "확립된, 믿음직한, 신뢰성, 믿음",
+   "removed": "{530} hn:Wma? 에무-나 확고함, 안전, 신실성, 믿음",
+   "swallowed_numbers": [
+    530
+   ]
+  },
+  "H816": {
+   "kept": "죄있는, 벌받다, 멸망하다, 분명히",
+   "removed": "{817} !v;a: 아솸 죄과, 과오, 속죄제, 유죄, 범과하다",
+   "swallowed_numbers": [
+    817
+   ]
+  },
+  "H910": {
+   "kept": "따로따로, 혼자서, 황폐한, 오직",
+   "removed": "{911} dd\"\"B] 베다드 분리",
+   "swallowed_numbers": [
+    911
+   ]
+  },
+  "H953": {
+   "kept": "구멍, 우물, 감옥, 저수지, 지하감옥",
+   "removed": "{954} vWB 부쉬 창백하다, 부끄러워하다, 실망하다",
+   "swallowed_numbers": [
+    954
+   ]
+  },
+  "H996": {
+   "kept": "구별, -사이에, 나, 가운데, 제각기",
+   "removed": "{997} @yBe 벤 가운데, 사이",
+   "swallowed_numbers": [
+    997
+   ]
+  },
+  "H1004": {
+   "kept": "집, 뜰, 딸, 문, 지하감옥, 가족",
+   "removed": "{1005} tyIB' 바이트 집",
+   "swallowed_numbers": [
+    1005
+   ]
+  },
+  "H1104": {
+   "kept": "없애다, 파괴하다, 덮다, 삼키다",
+   "removed": "{1105} [l'B, 벨라 삼킴, 파괴, 그가 삼켜 버린 것",
+   "swallowed_numbers": [
+    1105
+   ]
+  },
+  "H1505": {
+   "kept": "쪼아내다, 측정하다, 잘라내다",
+   "removed": "{1506} rz,G, 게제르 잘라낸, 몫, 부분, 조각",
+   "swallowed_numbers": [
+    1506
+   ]
+  },
+  "H1518": {
+   "kept": "내뿜다, 흐르다, 해산의 수고",
+   "removed": "{1519} h'yGi 기아흐 창일하다, 싸우다",
+   "swallowed_numbers": [
+    1519
+   ]
+  },
+  "H1524": {
+   "kept": "시간의, 시대의, 순환, 기쁨, 즐거움",
+   "removed": "{1525} hl;yGI 길라 기쁨, 즐거워함",
+   "swallowed_numbers": [
+    1525
+   ]
+  },
+  "H1534": {
+   "kept": "수레바퀴, 회오리바람, 먼지, 하늘",
+   "removed": "{1535} lG'l]G' 갈갈 수레바퀴",
+   "swallowed_numbers": [
+    1535
+   ]
+  },
+  "H1556": {
+   "kept": "굴르다, 위탁하다, 옮기다, 굴러가다",
+   "removed": "{1557} ll;G; 갈랄 거름, 분토",
+   "swallowed_numbers": [
+    1557
+   ]
+  },
+  "H1624": {
+   "kept": "거슬리다, 노하다, 싸우다, 간섭하다",
+   "removed": "{1625} hr;Ge 게라 새김질함. 새김질",
+   "swallowed_numbers": [
+    1625
+   ]
+  },
+  "H1700": {
+   "kept": "이유, 소송, 형식, 끝, 평가,질서",
+   "removed": "{1701} hr;b]Do 디브라 의도, 이유",
+   "swallowed_numbers": [
+    1701
+   ]
+  },
+  "H1765": {
+   "kept": "강권하다, 재촉하다, 서두르다",
+   "removed": "{1766} qj''D; 다하크 압박하다, 억압하다, 떠밀다",
+   "swallowed_numbers": [
+    1766
+   ]
+  },
+  "H1847": {
+   "kept": "지식, 기교있는, 무식하게, 알다",
+   "removed": "{1848} y󰘳󰕌: 도피 거침돌, 가장 중상 잘하는",
+   "swallowed_numbers": [
+    1848
+   ]
+  },
+  "H1851": {
+   "kept": "으스러진, 작은, 가느다란, 난장이",
+   "removed": "{1852} qDo 도크 부서진 것, 고운, 얇은 천, 차일, 장",
+   "swallowed_numbers": [
+    1852
+   ]
+  },
+  "H1878": {
+   "kept": "살지다, 살지게 하다, 기름붓다",
+   "removed": "{1879} @veD; 다쉔 지방, 부유한, 기름진",
+   "swallowed_numbers": [
+    1879
+   ]
+  },
+  "H1921": {
+   "kept": "부어 오르다, 호의를  보이다",
+   "removed": "{1922} rD'h} 하다르 확대하다, 영광돌리다, 공경하다",
+   "swallowed_numbers": [
+    1922
+   ]
+  },
+  "H1926": {
+   "kept": "화려함, 장식, 위엄, 아름다움",
+   "removed": "{1927} hr;d;h} 하다라 장식, 아름다운 영광",
+   "swallowed_numbers": [
+    1927
+   ]
+  },
+  "H1931": {
+   "kept": "그남자, 자신, 바로 그것, 이것, 저것",
+   "removed": "{1932} aWh 후 -이다, 그것, 이것",
+   "swallowed_numbers": [
+    1932
+   ]
+  },
+  "H1942": {
+   "kept": "갈망하다, 패망, 재난, 죄악, 재해",
+   "removed": "{1943} h/:h 호바 파멸, 재해",
+   "swallowed_numbers": [
+    1943
+   ]
+  },
+  "H1961": {
+   "kept": "존재하다, 이다, 되다, 발생하다",
+   "removed": "{1962} hY:h' 하야 폐허, 재앙",
+   "swallowed_numbers": [
+    1962
+   ]
+  },
+  "H1992": {
+   "kept": "그들, 그것, 같이, 몇개,  그렇게 많은",
+   "removed": "{1993} hm;h; 하마 큰소리로 말하다, 동요, 노하다",
+   "swallowed_numbers": [
+    1993
+   ]
+  },
+  "H2100": {
+   "kept": "하혈하다, 싸버리다, 넘치다, 흐르다",
+   "removed": "{2101} b/z 조브 정액의, 흐름, 유출병",
+   "swallowed_numbers": [
+    2101
+   ]
+  },
+  "H2102": {
+   "kept": "끓어오르다, 오만하다, 거만하다",
+   "removed": "{2103} DWz 주드 거만하다, 교만하게",
+   "swallowed_numbers": [
+    2103
+   ]
+  },
+  "H2107": {
+   "kept": "흘다, 가볍게 취급하다, 낭비하다",
+   "removed": "{2108} hl;Wz 줄라 헤침, 제거, 제외하고, 그러나",
+   "swallowed_numbers": [
+    2108
+   ]
+  },
+  "H2131": {
+   "kept": "튀어 오르는 것, 섬광, 화살, 결속",
+   "removed": "{2132} tyIz\" 자이트 감람나무, 나무, 가지, 장과",
+   "swallowed_numbers": [
+    2132
+   ]
+  },
+  "H2142": {
+   "kept": "표하다, 기억하다, 언급하다",
+   "removed": "{2143} rk,zE 제케르 기념물, 회상, 축하, 기념, 기억 {2144} rk,z, 제케르 세겔",
+   "swallowed_numbers": [
+    2143,
+    2144
+   ]
+  },
+  "H2148": {
+   "kept": "여호와께서 기억하셨다",
+   "removed": "{2149} tWLzU 줄루트 혼돔, 큰 폭풍우, 매우 지독한",
+   "swallowed_numbers": [
+    2149
+   ]
+  },
+  "H2151": {
+   "kept": "흔들다, 진동하다, 해이해지다",
+   "removed": "{2152} hp;[;l]z\" 잘아파 맹렬함, 기근, 소모됨",
+   "swallowed_numbers": [
+    2152
+   ]
+  },
+  "H2154": {
+   "kept": "계획, 가중한 죄, 음탕, 실수, 목적",
+   "removed": "{2155} hM;zI 짐마 심마",
+   "swallowed_numbers": [
+    2155
+   ]
+  },
+  "H2156": {
+   "kept": "나무가지, 포도나무, 가지",
+   "removed": "{2157} m/m]z\" 잠좀 음모를 꾸밈, 삼숨밈 사람",
+   "swallowed_numbers": [
+    2157
+   ]
+  },
+  "H2194": {
+   "kept": "거품이 일다, 화내다, 혐오하다",
+   "removed": "{2195} !['z\" 자암 가뿜을 내뿜다, 격분, 분노",
+   "swallowed_numbers": [
+    2195
+   ]
+  },
+  "H2212": {
+   "kept": "당기다, 추출하다, 깨끗하게 하다",
+   "removed": "{2213} rze 제르 화관, 주형, 관",
+   "swallowed_numbers": [
+    2213
+   ]
+  },
+  "H2228": {
+   "kept": "여호와께서 일어나셨다",
+   "removed": "{2229} !r'z: 자람 홍수로 쏟아버리다, 부어버리다",
+   "swallowed_numbers": [
+    2229
+   ]
+  },
+  "H2236": {
+   "kept": "뿌리다, 여기저기 있다, 흐트리다",
+   "removed": "{2237} rr'z: 자라르 흐트러뜨리다, 격동시키다",
+   "swallowed_numbers": [
+    2237
+   ]
+  },
+  "H2280": {
+   "kept": "감싸다, 그치다, 졸라매다, 띠",
+   "removed": "{2281} tbej; 하베트 튀긴, 과자, 남비, 번철",
+   "swallowed_numbers": [
+    2281
+   ]
+  },
+  "H2287": {
+   "kept": "돌다, 행진하다, 지키다, 어지럽다",
+   "removed": "{2288} wg;j} 하가브 갈라진 틈",
+   "swallowed_numbers": [
+    2288
+   ]
+  },
+  "H2296": {
+   "kept": "띠다, 입을 수 있다, 두려워하다",
+   "removed": "{2297} dj' 하드 하나",
+   "swallowed_numbers": [
+    2297
+   ]
+  },
+  "H2302": {
+   "kept": "즐거워하다, 기쁘게 하다, 가입되다",
+   "removed": "{2303} dWDj' 핫두드 뾰족한 글, 날카로운",
+   "swallowed_numbers": [
+    2303
+   ]
+  },
+  "H2308": {
+   "kept": "무기력하다, 그만두다, 부족하다",
+   "removed": "{2309} ld,j, 헤델 쉬다, 죽음의 상태, 세계",
+   "swallowed_numbers": [
+    2309
+   ]
+  },
+  "H2310": {
+   "kept": "빈, 그침, 없는, 금하는 자, 연약한",
+   "removed": "{2311} yl'd]j' 하드라이 게으른",
+   "swallowed_numbers": [
+    2311
+   ]
+  },
+  "H2312": {
+   "kept": "찌르다, 가시가 많은, 가시",
+   "removed": "{2313} lq,D,ji 힛데켈 힛데겔",
+   "swallowed_numbers": [
+    2313
+   ]
+  },
+  "H2363": {
+   "kept": "서두르다, 열망하다, 급히 하다",
+   "removed": "{2364} hv;Wj 후솨 서두르다",
+   "swallowed_numbers": [
+    2364
+   ]
+  },
+  "H2372": {
+   "kept": "주시하다, 감지하다, 숙고하다",
+   "removed": "{2373} hz<j; 하제 가슴",
+   "swallowed_numbers": [
+    2373
+   ]
+  },
+  "H2380": {
+   "kept": "주시, 모습, 계시, 계약, 합의",
+   "removed": "{2381} laeyzIh} 하지엘 하나님의 보심",
+   "swallowed_numbers": [
+    2381
+   ]
+  },
+  "H2388": {
+   "kept": "달라붙다, 잡다, 강하다, 능력",
+   "removed": "{2389} qzej; 하자크 강한, 완고한, 대담한, 맹렬한 {2390} qzej; 하제크 힘있는, 점점 강하여 지다",
+   "swallowed_numbers": [
+    2389,
+    2390
+   ]
+  },
+  "H2403": {
+   "kept": "범법, 형벌, 경우, 제사, 범법자",
+   "removed": "{2404} bf'j; 하타브 썰다, 새기다, 벌목하다, 닦다",
+   "swallowed_numbers": [
+    2404
+   ]
+  },
+  "H2416": {
+   "kept": "산, 샘, 힘센, 생명, 나이, 식욕, 야수",
+   "removed": "{2417} yj' 하이 산, 생명, 산것의",
+   "swallowed_numbers": [
+    2417
+   ]
+  },
+  "H2428": {
+   "kept": "군대, 부, 덕, 용기, 힘, 무리, 동료",
+   "removed": "{2429} lyIj\" 하일 군대, 힘, 큰 소리로, 군사",
+   "swallowed_numbers": [
+    2429
+   ]
+  },
+  "H2435": {
+   "kept": "벽, 외부, 세속적인, 밖, 바깥",
+   "removed": "{2436} qyje 헤크 가슴, 품, 바닥, 중간, 안에",
+   "swallowed_numbers": [
+    2436
+   ]
+  },
+  "H2470": {
+   "kept": "지워지다, 닳아빠지다, 병들다",
+   "removed": "{2471} hL;j' 할라 과자, 떡",
+   "swallowed_numbers": [
+    2471
+   ]
+  },
+  "H2498": {
+   "kept": "미끄러지다, 서둘러 가버리다",
+   "removed": "{2499} #l'j} 할라프 지나다",
+   "swallowed_numbers": [
+    2499
+   ]
+  },
+  "H2506": {
+   "kept": "미끄러운, 할당, 호리는 말, 상속",
+   "removed": "{2507} ql,je 헬레크 분깃",
+   "swallowed_numbers": [
+    2507
+   ]
+  },
+  "H2522": {
+   "kept": "쓰러뜨리다, 뒤엎다, 쇠하다",
+   "removed": "{2523} vL;j' 하라쉬 연약한, 약한",
+   "swallowed_numbers": [
+    2523
+   ]
+  },
+  "H2530": {
+   "kept": "아름다움, 심히 사랑 받는자",
+   "removed": "{2531} dm,j, 헤메드 기쁨, 바람직한, 순수한",
+   "swallowed_numbers": [
+    2531
+   ]
+  },
+  "H2532": {
+   "kept": "기쁨, 사모하다, 준수한, 아름다움",
+   "removed": "{2533} @D;m]j< 헴단 유쾌한",
+   "swallowed_numbers": [
+    2533
+   ]
+  },
+  "H2554": {
+   "kept": "맹렬하다, 학대하다, 발가벗기다",
+   "removed": "{2555} sm;j; 하마쓰 포악, 소득, 잔인, 손해, 거짓 {2556} $meh; 하메츠 얼얼하다, 색에 있어서, 잔인한",
+   "swallowed_numbers": [
+    2555,
+    2556
+   ]
+  },
+  "H2559": {
+   "kept": "감싸다, 떠나다, 돌아다니다",
+   "removed": "{2560} rm'j; 하마르 끓어오르다, 부풀다, 달아오르다 {2561} rm,j, 헤메르 포도주, 순수한, 붉은 술",
+   "swallowed_numbers": [
+    2560,
+    2561
+   ]
+  },
+  "H2563": {
+   "kept": "부글부글 끓어오름, 파도, 진흙",
+   "removed": "{2564} rm;je 헤마르 약청, 진흙",
+   "swallowed_numbers": [
+    2564
+   ]
+  },
+  "H2583": {
+   "kept": "기울다, 진치다, 거하다, 끝나다",
+   "removed": "{2584} hN;j' 하나 은총을 입은",
+   "swallowed_numbers": [
+    2584
+   ]
+  },
+  "H2600": {
+   "kept": "값없는, 까닭없는, 흠없는, 돈없이",
+   "removed": "{2601} laem]n'j} 하나므엘 하나멜",
+   "swallowed_numbers": [
+    2601
+   ]
+  },
+  "H2608": {
+   "kept": "여호와께서 은총을 베푸셨다",
+   "removed": "{2609} snej: 하네쓰 하네스",
+   "swallowed_numbers": [
+    2609
+   ]
+  },
+  "H2610": {
+   "kept": "더럽히다, 타락하다, 더럽게 하다",
+   "removed": "{2611} #nEj: 하네프 때묻은, 불경건한, 외식하는 자",
+   "swallowed_numbers": [
+    2611
+   ]
+  },
+  "H2616": {
+   "kept": "인사하다, 친절하다, 꾸짖다",
+   "removed": "{2617} dseje 헤쎄드 인자함, 경건, 책망, 아름다운 {2618} ds,j< 헤쎄드 은총",
+   "swallowed_numbers": [
+    2617,
+    2618
+   ]
+  },
+  "H2623": {
+   "kept": "인자한, 경건한, 선한, 성도",
+   "removed": "{2624} hd;ysij} 하씨다 다정한 새, 황새",
+   "swallowed_numbers": [
+    2624
+   ]
+  },
+  "H2637": {
+   "kept": "결핍하다, 부족하다, 모자라다",
+   "removed": "{2638} rsej: 하쎄르 부족함, 없는, 모자라다",
+   "swallowed_numbers": [
+    2638
+   ]
+  },
+  "H2645": {
+   "kept": "덮다, 싸다, 상자에 넣다, 보호하다",
+   "removed": "{2646} hP;ju 흣파 천막, 골방, 작은방, 방어",
+   "swallowed_numbers": [
+    2646
+   ]
+  },
+  "H2648": {
+   "kept": "뛰다, 서둘러 가다, 두려워하다",
+   "removed": "{2649} @/zPiji 힛파존 급한 도피, 서두르다",
+   "swallowed_numbers": [
+    2649
+   ]
+  },
+  "H2654": {
+   "kept": "기울다, 구부리다, 좋게 여기다",
+   "removed": "{2655} $pej; 하페츠 마음에 들다, 기뻐하다, 갈망하다",
+   "swallowed_numbers": [
+    2655
+   ]
+  },
+  "H2656": {
+   "kept": "기쁨, 소원, 가치있는것, 심사",
+   "removed": "{2657} HB; yxip]j, 헤프치 바흐나의 기쁨이 그녀에게 {2658} rp'j; 하파르 파고들다, 탐구하다, 정탐하다 {2659} rpej; 하페르 얼굴을 붉히다, 수치를 당하다 {2660} rp,je 헤페르 구덩이, 수치",
+   "swallowed_numbers": [
+    2657,
+    2658,
+    2659,
+    2660
+   ]
+  },
+  "H2664": {
+   "kept": "찾다, 변장하다, 가면을 쓰다",
+   "removed": "{2665} cp,je 헤페스 은밀한, 계획, 탐색",
+   "swallowed_numbers": [
+    2665
+   ]
+  },
+  "H2671": {
+   "kept": "찌르는것, 화살, 상처, 뇌성, 자루",
+   "removed": "{2672} bx'j; 하차브 짜르다, 베다, 쪼개다",
+   "swallowed_numbers": [
+    2672
+   ]
+  },
+  "H2673": {
+   "kept": "자르다, 쪼개다, 반으로 하다",
+   "removed": "{2674} r/xj: 하초르 하솔",
+   "swallowed_numbers": [
+    2674
+   ]
+  },
+  "H2685": {
+   "kept": "가위질하다, 짧게 깎다, 엄하다",
+   "removed": "{2686} $x'j; 하차츠 잘게 썰다, 찌르다, 삭감하다 {2687} $x;j; 하차츠 날카로운 것, 자갈",
+   "swallowed_numbers": [
+    2686,
+    2687
+   ]
+  },
+  "H2694": {
+   "kept": "하차르 핫티콘 중간의 마을",
+   "removed": "{2695} /rx]j, 헤츠로 둘러쌈, 헤스로",
+   "swallowed_numbers": [
+    2695
+   ]
+  },
+  "H2706": {
+   "kept": "재정, 지정, 측정, 필요한, 법령, 몫",
+   "removed": "{2707} hq;j; 하카 새기다, 윤곽을 그리다, 그린",
+   "swallowed_numbers": [
+    2707
+   ]
+  },
+  "H2717": {
+   "kept": "타다, 황폐하다, 파멸하다,죽이다",
+   "removed": "{2718} br'j} 하라브 진멸하다, 파괴하다",
+   "swallowed_numbers": [
+    2718
+   ]
+  },
+  "H2719": {
+   "kept": "가뭄, 칼, 검, 파괴적인, 자르는",
+   "removed": "{2720} brej: 하레브 타버린, 황폐된, 마른",
+   "swallowed_numbers": [
+    2720
+   ]
+  },
+  "H2729": {
+   "kept": "떨다, 두려워하다, 서두르다,",
+   "removed": "{2730} drej; 하레드 두려운, 존경을 나타내는, 떨리는",
+   "swallowed_numbers": [
+    2730
+   ]
+  },
+  "H2737": {
+   "kept": "꿰뚫어진, 진주, 보석, 옥의 구슬",
+   "removed": "{2738} lWrj; 하룰 뾰족한, 잡초, 쐐기풀",
+   "swallowed_numbers": [
+    2738
+   ]
+  },
+  "H2740": {
+   "kept": "노가 타오름, 심한 불쾌감, 격렬한",
+   "removed": "{2741} ypiWrj} 하루피 하룹족속, 하룹주민",
+   "swallowed_numbers": [
+    2741
+   ]
+  },
+  "H2760": {
+   "kept": "꼬다, 짜다, 함정에 빠뜨리다",
+   "removed": "{2761} &r\"j} 하라크 그슬리다, 태우다",
+   "swallowed_numbers": [
+    2761
+   ]
+  },
+  "H2763": {
+   "kept": "격리하다, 봉헌하다, 몽뚱하다",
+   "removed": "{2764} !reje 헤렘 그물, 화가 미칠, 멸절, 그물",
+   "swallowed_numbers": [
+    2764
+   ]
+  },
+  "H2778": {
+   "kept": "급히 벗다, 노출하다, 약혼하다",
+   "removed": "{2779} #r<jo 호레프 곡식, 가을철, 완숙한, 추운, 겨울 {2780} #rEj; 하레프 꾸짖는",
+   "swallowed_numbers": [
+    2779,
+    2780
+   ]
+  },
+  "H2781": {
+   "kept": "모욕적인, 치욕, 외음부, 참소",
+   "removed": "{2782} $r'j; 하라츠 날카롭게 만들다, 상처를 입히다 {2783} $r\"j} 하라츠 허리",
+   "swallowed_numbers": [
+    2782,
+    2783
+   ]
+  },
+  "H2796": {
+   "kept": "공작하는 사람, 숙련공, 목수",
+   "removed": "{2797} av;r]j' 하르솨 마술사",
+   "swallowed_numbers": [
+    2797
+   ]
+  },
+  "H2803": {
+   "kept": "엮다, 꿰뚫다, 짜다, 공작하다",
+   "removed": "{2804} bv'j} 하솨브 간주하다, 평판이 있다",
+   "swallowed_numbers": [
+    2804
+   ]
+  },
+  "H2808": {
+   "kept": "계략, 명철, 궁구하다, 꾀하다",
+   "removed": "{2809} @/Bv]j, 헤슈본 헤스본",
+   "swallowed_numbers": [
+    2809
+   ]
+  },
+  "H2811": {
+   "kept": "여호와께서 생각하셨다",
+   "removed": "{2812} hn:b]v'j} 하솨브나 창의력이 풍부함",
+   "swallowed_numbers": [
+    2812
+   ]
+  },
+  "H2813": {
+   "kept": "여호와께서 생각하심",
+   "removed": "{2814} hv;j; 하솨 조용히 하다, 잠잠하다",
+   "swallowed_numbers": [
+    2814
+   ]
+  },
+  "H2820": {
+   "kept": "억제하다, 자제하다, 거절하다",
+   "removed": "{2821} &v'j; 하솨크 어둡다, 어둡게 하다, 감추다",
+   "swallowed_numbers": [
+    2821
+   ]
+  },
+  "H2822": {
+   "kept": "어두움, 흑암, 불행, 파멸, 죽음",
+   "removed": "{2823} &voj; 하쇼크 어두운, 불분명한, 천한",
+   "swallowed_numbers": [
+    2823
+   ]
+  },
+  "H2846": {
+   "kept": "붙잡다, 주어올리다, 쌓아올리다",
+   "removed": "{2847} hT;ji 힛타 붙잡다, 주어올리다, 쌓아올리다 {2848} lWTj i힛툴 감겨진, 붕대",
+   "swallowed_numbers": [
+    2847,
+    2848
+   ]
+  },
+  "H2859": {
+   "kept": "넘겨주다, 친척이 되다, 시아버지",
+   "removed": "{2860} @t;j; 하탄 친척, 할례받은, 신랑, 남편, 사위",
+   "swallowed_numbers": [
+    2860
+   ]
+  },
+  "H2873": {
+   "kept": "학살하다, 죽이다, 도륙하다",
+   "removed": "{2874} jb'f, 테바흐 도륙된, 짐승, 도수장, 살육",
+   "swallowed_numbers": [
+    2874
+   ]
+  },
+  "H2886": {
+   "kept": "림몬에게 기쁨이 되는 한",
+   "removed": "{2887} tb,fe 테베트 데벳월",
+   "swallowed_numbers": [
+    2887
+   ]
+  },
+  "H2891": {
+   "kept": "밝다, 정결한, 건전한, 깨끗한",
+   "removed": "{2892} rh'fo 토하르 밝음, 정결, 깨끗함, 영광",
+   "swallowed_numbers": [
+    2892
+   ]
+  },
+  "H2896": {
+   "kept": "좋은, 선하다, 선한것, 잘, 기쁘게",
+   "removed": "{2897} b/f 토브 선한, 복지, 좋은",
+   "swallowed_numbers": [
+    2897
+   ]
+  },
+  "H2898": {
+   "kept": "선한, 선, 아름다움, 즐거움, 복지",
+   "removed": "{2899} WhY:nIroa} b/f 토브 아도니야후  기쁨이 되는",
+   "swallowed_numbers": [
+    2899
+   ]
+  },
+  "H2930": {
+   "kept": "더러워지다, 더럽히다, 부패하다",
+   "removed": "{2931} amef; 타메 더러운, 더럽혀진, 불명예스러운 {2932} ha;m]fu 투므아 불결, 더러운 것, 부정한 것",
+   "swallowed_numbers": [
+    2931,
+    2932
+   ]
+  },
+  "H2940": {
+   "kept": "맛, 지각, 명철, 명령, 권고, 해동",
+   "removed": "{2941} ![ef] 타암 맛보다, 선고, 보고, 일",
+   "swallowed_numbers": [
+    2941
+   ]
+  },
+  "H2942": {
+   "kept": "맛, 판단, 보고, 명령, 고려하다",
+   "removed": "{2943} @['f; 타안 짐을 싣다",
+   "swallowed_numbers": [
+    2943
+   ]
+  },
+  "H2946": {
+   "kept": "판단하게 펴다, 양육하다, 뼘",
+   "removed": "{2947} jp'fe 테파흐 손, 손바닥넓이, 받침나무",
+   "swallowed_numbers": [
+    2947
+   ]
+  },
+  "H2950": {
+   "kept": "위에 붙이다, 전가하다, 날조하다",
+   "removed": "{2951} rs'p]fi 티프싸르 장관, 대장",
+   "swallowed_numbers": [
+    2951
+   ]
+  },
+  "H2974": {
+   "kept": "양보하다, 승낙하다, 착수하다",
+   "removed": "{2975} raoy] 예오르 수로, 나일강, 티그리스강",
+   "swallowed_numbers": [
+    2975
+   ]
+  },
+  "H2983": {
+   "kept": "여부스 족속, 여부스 주민",
+   "removed": "{2984} rj'b]yI 이브하르 선택",
+   "swallowed_numbers": [
+    2984
+   ]
+  },
+  "H3000": {
+   "kept": "여호와께 축복받음",
+   "removed": "{3001} `bey: 야베쉬 부끄럽다, 마르다, 난처하다 {3002} vbey: 야베쉬 말라버린, 마른",
+   "swallowed_numbers": [
+    3001,
+    3002
+   ]
+  },
+  "H3013": {
+   "kept": "슬퍼하다, 슬프게 하다, 괴롭히다",
+   "removed": "{3014} hg:y: 야가 밀어제끼다, 옮겨지다",
+   "swallowed_numbers": [
+    3014
+   ]
+  },
+  "H3026": {
+   "kept": "예가르 사하두타 증거의 더미",
+   "removed": "{3027} dy: 야드 손, 쥔, 보호, 힘이 미치다, 빛, 상처",
+   "swallowed_numbers": [
+    3027
+   ]
+  },
+  "H3039": {
+   "kept": "가장 사랑하는, 참으로 사랑받는",
+   "removed": "{3040} hd;ydiy] 예디다 여디다, 가장 사랑하는",
+   "swallowed_numbers": [
+    3040
+   ]
+  },
+  "H3041": {
+   "kept": "여호와의 가장 사랑하는",
+   "removed": "{3042} hy:d;y] 예다야 여다야, 여호와의 칭찬받는",
+   "swallowed_numbers": [
+    3042
+   ]
+  },
+  "H3048": {
+   "kept": "여호와께서 알고 계시다",
+   "removed": "{3049} ynI[oD]yI 이데오니 아는자, 신접자, 마술사, 유령",
+   "swallowed_numbers": [
+    3049
+   ]
+  },
+  "H3071": {
+   "kept": "예호바 닛씨 여호와는 나의 깃발",
+   "removed": "{3072} Wnqer]xi h/:hy]예호바치드케누 여호와는 우리의",
+   "swallowed_numbers": [
+    3072
+   ]
+  },
+  "H3073": {
+   "kept": "예호바 샬롬 여호와는 평강",
+   "removed": "{3074} hM;v; h/:hy] 예호바 삼마 여호와께서 거기계심",
+   "swallowed_numbers": [
+    3074
+   ]
+  },
+  "H3085": {
+   "kept": "여호와께서 단장하심",
+   "removed": "{3086} @yDi['/hy] 예호아딘 여호와께서 기뻐하심",
+   "swallowed_numbers": [
+    3086
+   ]
+  },
+  "H3092": {
+   "kept": "여호와께서 판단하심",
+   "removed": "{3093} ryhiy: 야히르 의기양양한, 거만한, 교만한",
+   "swallowed_numbers": [
+    3093
+   ]
+  },
+  "H3143": {
+   "kept": "여호와께서 거하게 하심",
+   "removed": "{3144} hv;/y 요솨 요사",
+   "swallowed_numbers": [
+    3144
+   ]
+  },
+  "H3156": {
+   "kept": "여호와께서 빛날 것이다",
+   "removed": "{3157} la[er]z]yI 이즈레엘 하나님께서 파종하실것이다",
+   "swallowed_numbers": [
+    3157
+   ]
+  },
+  "H3162": {
+   "kept": "단위, 둘 다, 전혀, 일심으로",
+   "removed": "{3163} /dj]y\" 야흐도 연합, 함께",
+   "swallowed_numbers": [
+    3163
+   ]
+  },
+  "H3167": {
+   "kept": "여호와께서 보실 것이다",
+   "removed": "{3168} laqez]j,y] 야헤즈켈 하나님께서 강하게 하실",
+   "swallowed_numbers": [
+    3168
+   ]
+  },
+  "H3171": {
+   "kept": "하나님게서 사실 것이다",
+   "removed": "{3172} yliaeyjiy] 예히에리 여히엘 족속, 여히엘 자손",
+   "swallowed_numbers": [
+    3172
+   ]
+  },
+  "H3173": {
+   "kept": "결합된, 생명, 유일한, 황량한",
+   "removed": "{3174} hY:jiy] 예히야 여호와께서 사실 것이다",
+   "swallowed_numbers": [
+    3174
+   ]
+  },
+  "H3176": {
+   "kept": "기다리다, 믿다, 끈기있는, 소망",
+   "removed": "{3177} lael]j]y\" 야흘레엘 하나님의 개대하심",
+   "swallowed_numbers": [
+    3177
+   ]
+  },
+  "H3190": {
+   "kept": "좋게 만들다, 유익을 끼치다",
+   "removed": "{3191} bf'y] 예타브 선하게 보이다",
+   "swallowed_numbers": [
+    3191
+   ]
+  },
+  "H3198": {
+   "kept": "올바르다, 논증하다, 정당화하다",
+   "removed": "{3199} @ykiy: 야킨 그가 세울 것이다",
+   "swallowed_numbers": [
+    3199
+   ]
+  },
+  "H3201": {
+   "kept": "가능하다, 극복하다, 할 수 있다",
+   "removed": "{3202} lkey] 예켈 가능하다, 극복하다, 할 수 있다 {3203} hy]lk;y] 예콜야 여호와께서 가능케 하실것이다",
+   "swallowed_numbers": [
+    3202,
+    3203
+   ]
+  },
+  "H3204": {
+   "kept": "여호와께서 세우실 것이다",
+   "removed": "{3205} dl'y: 얄라드 낳다, 산파의 일을하다, 태어나다",
+   "swallowed_numbers": [
+    3205
+   ]
+  },
+  "H3212": {
+   "kept": "걷다, 옮기다, 데려오다, 다시",
+   "removed": "{3213} ll'y: 얄랄 울부짖다, 소리지르다, 고함을 치다",
+   "swallowed_numbers": [
+    3213
+   ]
+  },
+  "H3230": {
+   "kept": "그가 왕을 삼으실 것이다",
+   "removed": "{3231} @m'y: 야만 오른손잡이가 되다, 우편을 택하다",
+   "swallowed_numbers": [
+    3231
+   ]
+  },
+  "H3268": {
+   "kept": "하나님께서 담대케하심",
+   "removed": "{3269} WhY:zI[}y\" 야아지야후 여호와께서 담대케하심 {3270} ryIzI[}y\" 야아제-르 도움이 되는",
+   "swallowed_numbers": [
+    3269,
+    3270
+   ]
+  },
+  "H3289": {
+   "kept": "충고하다, 공포하다, 숙고하다",
+   "removed": "{3290} bqo[}y\" 야아코브 발꿈치를 잡은 자, 야곱",
+   "swallowed_numbers": [
+    3290
+   ]
+  },
+  "H3301": {
+   "kept": "여호와께서 해방시킬 것이다",
+   "removed": "{3302} hp;y: 야파 밝다, 꾸미다, 아름다운",
+   "swallowed_numbers": [
+    3302
+   ]
+  },
+  "H3320": {
+   "kept": "놓다, 서다, 배치하다, 제공하다",
+   "removed": "{3321} bx'y] 예차브 확고하다, 진리, 확실히 말하다",
+   "swallowed_numbers": [
+    3321
+   ]
+  },
+  "H3326": {
+   "kept": "퍼지다, 별관, 침대, 부속건물",
+   "removed": "{3327} qh;x]yI 이츠하크 이삭, 웃음",
+   "swallowed_numbers": [
+    3327
+   ]
+  },
+  "H3330": {
+   "kept": "확고한, 확실성, 확실한, 진리",
+   "removed": "{3331} [x'y\" 야차 펼치다, 펴다, 눕다",
+   "swallowed_numbers": [
+    3331
+   ]
+  },
+  "H3332": {
+   "kept": "퍼붓다, 두다, 녹이다, 굳어지다",
+   "removed": "{3333} hq;xuy] 예추카 퍼부어진, 부은",
+   "swallowed_numbers": [
+    3333
+   ]
+  },
+  "H3353": {
+   "kept": "얽힌, 덫을 놓는 자, 덫, 사냥꾼",
+   "removed": "{3354} laeytiWqy] 예쿠티엘 하나님을 순종함",
+   "swallowed_numbers": [
+    3354
+   ]
+  },
+  "H3360": {
+   "kept": "사람들이 일어날 것이다",
+   "removed": "{3361} ![;m]q]y: 요크메암 사람들이 일으켜질 것이다",
+   "swallowed_numbers": [
+    3361
+   ]
+  },
+  "H3365": {
+   "kept": "무겁다, 값지다, 희귀하게 만들다",
+   "removed": "{3366} rq;y] 예카르 가치, 명예, 재산, 고귀함, 값비쌈",
+   "swallowed_numbers": [
+    3366
+   ]
+  },
+  "H3369": {
+   "kept": "함정에 빠뜨리다, 올무 놓다",
+   "removed": "{3370} @v;q]y: 요크솬 욕산, 교활한",
+   "swallowed_numbers": [
+    3370
+   ]
+  },
+  "H3372": {
+   "kept": "두려워하다, 두렵다, 경외하다",
+   "removed": "{3373} arey: 야레 두려워하는, 무서운, 경외하는",
+   "swallowed_numbers": [
+    3373
+   ]
+  },
+  "H3379": {
+   "kept": "백성들이 다툴 것이다",
+   "removed": "{3380} tv,B,ruy] 예루베쉐트 우상이 다툴 것이다 {3381} dr'y: 야라드내려오다,운반해오다,내려가게하다",
+   "swallowed_numbers": [
+    3380,
+    3381
+   ]
+  },
+  "H3384": {
+   "kept": "흐르다, 가리키다, 던지다, 쏘다",
+   "removed": "{3385} laeWry] 예루엘 하나님께서 기초를 놓으심 {3386} j'/ry: 야로아흐 월삭",
+   "swallowed_numbers": [
+    3385,
+    3386
+   ]
+  },
+  "H3399": {
+   "kept": "거꾸로 떨어뜨리다, 뒤집다",
+   "removed": "{3400} laeyriy] 예리엘 하나님께서 던지심",
+   "swallowed_numbers": [
+    3400
+   ]
+  },
+  "H3401": {
+   "kept": "다투기 좋아, 싸우는 것",
+   "removed": "{3402} byriy: 야리브 야립",
+   "swallowed_numbers": [
+    3402
+   ]
+  },
+  "H3409": {
+   "kept": "넓적다리, 허리, 산출하는 부분",
+   "removed": "{3410} ak;r]y\" 야르카 허리, 허벅다리",
+   "swallowed_numbers": [
+    3410
+   ]
+  },
+  "H3416": {
+   "kept": "하나님께서 고치실 것이다",
+   "removed": "{3417} qr;y: 야라크 내뱉다, 침을 뱉다",
+   "swallowed_numbers": [
+    3417
+   ]
+  },
+  "H3420": {
+   "kept": "사람이든, 창백함, 식물이든",
+   "removed": "{3421} ![;q]r]y: 요르케암 백성들이 쏟아져나올것이다",
+   "swallowed_numbers": [
+    3421
+   ]
+  },
+  "H3425": {
+   "kept": "점유된 어떤 것, 기업, 정복",
+   "removed": "{3426} vyE 예쉬 뛰어나다, 실재, 두드러지다",
+   "swallowed_numbers": [
+    3426
+   ]
+  },
+  "H3427": {
+   "kept": "거하다, 계속하다, 결혼하다",
+   "removed": "{3428} ba;b]v,y< 예쉐브아브 그의 아비의 자리",
+   "swallowed_numbers": [
+    3428
+   ]
+  },
+  "H3433": {
+   "kept": "야슈비 레헴 빵을 돌려주는 자",
+   "removed": "{3434} ![;b]v;y: 야쇼브암 백성이 돌아올 것이다 {3435} qB;v]yI 이슈바크 그는 떠날 것이다",
+   "swallowed_numbers": [
+    3434,
+    3435
+   ]
+  },
+  "H3439": {
+   "kept": "여호와께서 비울 것이다",
+   "removed": "{3440} ywIv]yI 이슈비 평평한",
+   "swallowed_numbers": [
+    3440
+   ]
+  },
+  "H3441": {
+   "kept": "이스위 족속, 이스위 사람들",
+   "removed": "{3442} ['WvyE 예슈아 그가 구원하실 것이다",
+   "swallowed_numbers": [
+    3442
+   ]
+  },
+  "H3444": {
+   "kept": "구원받은 어떤 것, 구출, 번성",
+   "removed": "{3445} jv'y< 예솨흐 배고픔, 넘어뜨리다, 낙담시키다",
+   "swallowed_numbers": [
+    3445
+   ]
+  },
+  "H3449": {
+   "kept": "여호와께서 빌려줄 것이다",
+   "removed": "{3450} laem;y`iy] 예쉬마엘 하나님께서 두실 것이다 {3451} hm;yviy] 예쉬마 황폐, 사망이 홀연히 임하리라",
+   "swallowed_numbers": [
+    3450,
+    3451
+   ]
+  },
+  "H3458": {
+   "kept": "하나님께서 들으실 것이다",
+   "removed": "{3459} ylia[em;v]yI 이슈마엘리 이스마엘 족속",
+   "swallowed_numbers": [
+    3459
+   ]
+  },
+  "H3460": {
+   "kept": "여호와께서 들으실 것이다",
+   "removed": "{3461} yr'm]v]yI 이슈메라이 보존하는, 이스므래",
+   "swallowed_numbers": [
+    3461
+   ]
+  },
+  "H3467": {
+   "kept": "완전하다, 돕다, 의롭다, 열려있다",
+   "removed": "{3468} [v'y< 예솨 자유, 안전, 해방, 구원, 번영",
+   "swallowed_numbers": [
+    3468
+   ]
+  },
+  "H3474": {
+   "kept": "곧다, 기쁘다, 옳은, 평탄하다",
+   "removed": "{3475} rv,yE 예쉐르 올바름, 예셀",
+   "swallowed_numbers": [
+    3475
+   ]
+  },
+  "H3480": {
+   "kept": "하나님을 향하여 바른",
+   "removed": "{3481} yliaer]c]yI 이쓰레엘리 이스라엘 자손",
+   "swallowed_numbers": [
+    3481
+   ]
+  },
+  "H3485": {
+   "kept": "그가 보상을 가져줄 것이다",
+   "removed": "{3486} vvey: 야쉐쉬 흰, 희어지다",
+   "swallowed_numbers": [
+    3486
+   ]
+  },
+  "H3498": {
+   "kept": "능가하다, 남다, 돌출하다, 넘다",
+   "removed": "{3499} rt,y< 예테르 초월, 여분, 뛰어난, 끈, 초월한 {3500} rt,y< 예테르 여델",
+   "swallowed_numbers": [
+    3499,
+    3500
+   ]
+  },
+  "H3512": {
+   "kept": "낙담하다, 슬프게 하다, 상한",
+   "removed": "{3513} db'K; 카바드 무겁다, 엄한, 짐이 되는, 둔한 {3514} db,Ko 코베드 무거움, 격렬함, 다량",
+   "swallowed_numbers": [
+    3513,
+    3514
+   ]
+  },
+  "H3515": {
+   "kept": "무거운, 미련한, 엄격함, 두려운",
+   "removed": "{3516} dbeK; 카베드 간",
+   "swallowed_numbers": [
+    3516
+   ]
+  },
+  "H3519": {
+   "kept": "무거움, 존귀, 장관, 영화로운",
+   "removed": "{3520} hD;WbK] 케부다 무거움, 부귀, 엄위, 몸가짐",
+   "swallowed_numbers": [
+    3520
+   ]
+  },
+  "H3524": {
+   "kept": "광대한, 미약한, 강력한, 노령의",
+   "removed": "{3525} lb,K, 케벨 족쇄, 착고",
+   "swallowed_numbers": [
+    3525
+   ]
+  },
+  "H3533": {
+   "kept": "멸시하다, 복종시키다, 정복하다",
+   "removed": "{3534} vb,K, 케베쉬 발판, 발등상",
+   "swallowed_numbers": [
+    3534
+   ]
+  },
+  "H3541": {
+   "kept": "이와같이, 그와같이, 역시, 여기에, 지금",
+   "removed": "{3542} hK; 카 태까지",
+   "swallowed_numbers": [
+    3542
+   ]
+  },
+  "H3547": {
+   "kept": "중재하다, 왕관, 제식을 집행하다",
+   "removed": "{3548} @heKo 코헨 제사장, 대리 제사장, 최고지도자",
+   "swallowed_numbers": [
+    3548
+   ]
+  },
+  "H3577": {
+   "kept": "허위, 우상, 비진리, 속이는",
+   "removed": "{3578} ab;z]Ko 코제바 그릇된",
+   "swallowed_numbers": [
+    3578
+   ]
+  },
+  "H3581": {
+   "kept": "생기, 수단, 능력, 도마뱀, 생산력",
+   "removed": "{3582} dj'K; 카하드 비밀히 하다, 감추다, 파괴하다 {3583} lj'K; 카할 그리다",
+   "swallowed_numbers": [
+    3582,
+    3583
+   ]
+  },
+  "H3588": {
+   "kept": "키 그리고, -과 같이, 제외하고, 분명히",
+   "removed": "{3589} dyKi 키드 박살내는, 파괴, 재앙",
+   "swallowed_numbers": [
+    3589
+   ]
+  },
+  "H3603": {
+   "kept": "원, 골, 지역, 달란트, 빵, 조각",
+   "removed": "{3604} rKeKi 킥게르 달란트",
+   "swallowed_numbers": [
+    3604
+   ]
+  },
+  "H3607": {
+   "kept": "제한하다, 금지하다, 억제하다",
+   "removed": "{3608} al,K, 켈레 감옥",
+   "swallowed_numbers": [
+    3608
+   ]
+  },
+  "H3632": {
+   "kept": "전체, 완전한, 전소시킨, 화염",
+   "removed": "{3633} lKol]K' 칼콜 유지함",
+   "swallowed_numbers": [
+    3633
+   ]
+  },
+  "H3637": {
+   "kept": "상처입히다, 모욕하다, 조소하다",
+   "removed": "{3638} dm;l]Ki 킬마드 길맛",
+   "swallowed_numbers": [
+    3638
+   ]
+  },
+  "H3639": {
+   "kept": "모욕, 책망, 혼란, 불명예",
+   "removed": "{3640} tWMliK] 켈림무트 모욕, 부끄러움",
+   "swallowed_numbers": [
+    3640
+   ]
+  },
+  "H3648": {
+   "kept": "수축하다, 엮어짜다, 상징적으로",
+   "removed": "{3649} rm;K; 카마르 금욕적인, 우상숭배하는",
+   "swallowed_numbers": [
+    3649
+   ]
+  },
+  "H3680": {
+   "kept": "쿵 떨어지다, 닫다, 가리다, 입다",
+   "removed": "{3681} yWsK; 카쑤이 덮힌, 덮개",
+   "swallowed_numbers": [
+    3681
+   ]
+  },
+  "H3700": {
+   "kept": "두려워하다, 창백하게 되다",
+   "removed": "{3701} #s,K, 케쎄프 은, 돈, 창백한",
+   "swallowed_numbers": [
+    3701
+   ]
+  },
+  "H3711": {
+   "kept": "좁히다, 진정시키다, 길들이다",
+   "removed": "{3712} hP;Ki 키파 잎, 가지",
+   "swallowed_numbers": [
+    3712
+   ]
+  },
+  "H3738": {
+   "kept": "파다, 구멍을 뚫다, 계획하다",
+   "removed": "{3739} hr:K; 카라 매매하다, 채비하다, 사다",
+   "swallowed_numbers": [
+    3739
+   ]
+  },
+  "H3759": {
+   "kept": "들, 기름진 밭, 소출, 이삭들",
+   "removed": "{3760} lm,r]K' 카르멜 갈멜, 좋은 밭",
+   "swallowed_numbers": [
+    3760
+   ]
+  },
+  "H3766": {
+   "kept": "떨어뜨리다, 웅크리다, 굽히다",
+   "removed": "{3767} [r;K; 카라 다리",
+   "swallowed_numbers": [
+    3767
+   ]
+  },
+  "H3784": {
+   "kept": "속삭이다, 마술을 걸다, 호리다",
+   "removed": "{3785} #v,K, 케쉐프 요술, 마술",
+   "swallowed_numbers": [
+    3785
+   ]
+  },
+  "H3787": {
+   "kept": "똑바르다, 성공하다, 바르다",
+   "removed": "{3788} @/rv]Ki 키슈론 유익, 성공, 바른, 공평, 선한",
+   "swallowed_numbers": [
+    3788
+   ]
+  },
+  "H3809": {
+   "kept": "어느 쪽도 -이 아니다, 아닌 것처럼",
+   "removed": "{3810} rb'd] aOl 로데바르 초장이 없는",
+   "swallowed_numbers": [
+    3810
+   ]
+  },
+  "H3820": {
+   "kept": "중심, 마음, 동조하다, 돌보다, 지혜",
+   "removed": "{3821} ble 레브 마음",
+   "swallowed_numbers": [
+    3821
+   ]
+  },
+  "H3856": {
+   "kept": "광포하게 되다, 노곤해지다, 미친",
+   "removed": "{3857} fh'l; 라하트 핥다, 활활타다, 불을 붙이다",
+   "swallowed_numbers": [
+    3857
+   ]
+  },
+  "H3861": {
+   "kept": "예외로, 오직, 외에는, 그런즉",
+   "removed": "{3862} hq;h}l' 라하카 총회, 무리",
+   "swallowed_numbers": [
+    3862
+   ]
+  },
+  "H3867": {
+   "kept": "남다, 빌리다, 결합하다, 빌려주다",
+   "removed": "{3868} zWl 루즈 떠나다, 패역하다, 거역하다",
+   "swallowed_numbers": [
+    3868
+   ]
+  },
+  "H3884": {
+   "kept": "만일 아니라면, 하지 않았다",
+   "removed": "{3885} @Wl 룬 머무르다, 경야하다, 고집세다, 거하다",
+   "swallowed_numbers": [
+    3885
+   ]
+  },
+  "H3887": {
+   "kept": "비웃다, 입을 삐죽거리다, 중재하다",
+   "removed": "{3888} vWl 루쉬 가루를 뭉치다, 반죽하다",
+   "swallowed_numbers": [
+    3888
+   ]
+  },
+  "H3905": {
+   "kept": "괴롭히다, 부숴뜨리다, 누르다",
+   "removed": "{3906} $j'l' 라하츠 학대, 괴롭힘, 압박",
+   "swallowed_numbers": [
+    3906
+   ]
+  },
+  "H3966": {
+   "kept": "열렬함, 전적으로, 열렬하게",
+   "removed": "{3967} ha;me 메아 백",
+   "swallowed_numbers": [
+    3967
+   ]
+  },
+  "H3972": {
+   "kept": "점, 반점, 아무것도 아니다",
+   "removed": "{3973} s/am; 마오쓰 거절하다",
+   "swallowed_numbers": [
+    3973
+   ]
+  },
+  "H3988": {
+   "kept": "내쫓다, 증오하다, 사라지다",
+   "removed": "{3989} hp,a}m' 마아페 한솔의 빵, 구운",
+   "swallowed_numbers": [
+    3989
+   ]
+  },
+  "H4042": {
+   "kept": "보호하다, 둘러싸다, 방패가 되다",
+   "removed": "{4043} @gEm; 마겐 보호자, 방패, 가죽",
+   "swallowed_numbers": [
+    4043
+   ]
+  },
+  "H4116": {
+   "kept": "액체가 되다, 서두르다",
+   "removed": "{4117} rh'm; 마하르 신속, 결혼하다, 흥정하다",
+   "swallowed_numbers": [
+    4117
+   ]
+  },
+  "H4131": {
+   "kept": "모트 미끄러지다, 흔들리다, 떨어지다",
+   "removed": "{4132} f/m 모트 떨어짐, 흔들림, 장대, 멍에",
+   "swallowed_numbers": [
+    4132
+   ]
+  },
+  "H4138": {
+   "kept": "혈통, 탄생, 본국, 가족",
+   "removed": "{4139} hl;Wm 물라 할례",
+   "swallowed_numbers": [
+    4139
+   ]
+  },
+  "H4150": {
+   "kept": "지정, 계절, 회집, 한해, 회중",
+   "removed": "{4151} d[;/m 모아드 떼, 회집",
+   "swallowed_numbers": [
+    4151
+   ]
+  },
+  "H4161": {
+   "kept": "출구, 나아감, 원천, 산물, 뜸",
+   "removed": "{4162} ax;/m 모차 모사",
+   "swallowed_numbers": [
+    4162
+   ]
+  },
+  "H4272": {
+   "kept": "깨부수다, 깨다, 때려부수다",
+   "removed": "{4273} $j'm' 마하츠 타박상, 치기",
+   "swallowed_numbers": [
+    4273
+   ]
+  },
+  "H4334": {
+   "kept": "평지, 평원, 일치, 똑바름",
+   "removed": "{4335} &v'yme 메솨크 메삭",
+   "swallowed_numbers": [
+    4335
+   ]
+  },
+  "H4399": {
+   "kept": "대리자의 직분, 일, 고용,",
+   "removed": "{4400} tWka}l]m' 말아쿠트 사명, 전하는 말",
+   "swallowed_numbers": [
+    4400
+   ]
+  },
+  "H4412": {
+   "kept": "달아맨 그물 침대, 오두막",
+   "removed": "{4413} yti/Lm' 말로티 말많은",
+   "swallowed_numbers": [
+    4413
+   ]
+  },
+  "H4526": {
+   "kept": "가장자리, 둘러싸는, 성채",
+   "removed": "{4527} dS'm' 맛싸드 기초, 기반",
+   "swallowed_numbers": [
+    4527
+   ]
+  },
+  "H4546": {
+   "kept": "고가도로, 주요도로, 길, 계단",
+   "removed": "{4547} lWls]m' 마쓸룰 주요도로",
+   "swallowed_numbers": [
+    4547
+   ]
+  },
+  "H4591": {
+   "kept": "적게 하다, 껍질을 벗기다, 적다",
+   "removed": "{4592} f['m] 메아트 작은, 약간",
+   "swallowed_numbers": [
+    4592
+   ]
+  },
+  "H4608": {
+   "kept": "오르막, 단, 오름, 우선순위",
+   "removed": "{4609} hl;[}m' 마알라 여행, 올리기, 생각, 걸음",
+   "swallowed_numbers": [
+    4609
+   ]
+  },
+  "H4664": {
+   "kept": "항구, 터진 곳, 갈라진 틈,",
+   "removed": "{4665} tq,r,p]mi 미프레케트 관절, 굴절",
+   "swallowed_numbers": [
+    4665
+   ]
+  },
+  "H4672": {
+   "kept": "나타나다, 소유하다, 존재하다",
+   "removed": "{4673} bX;m' 맛차브 직무, 지점, 초소",
+   "swallowed_numbers": [
+    4673
+   ]
+  },
+  "H4701": {
+   "kept": "머리에 감는 수건, 관",
+   "removed": "{4702} [X;m' 맛차 침대, 침상",
+   "swallowed_numbers": [
+    4702
+   ]
+  },
+  "H4723": {
+   "kept": "기다려진, 확신, 웅덩이, 집합",
+   "removed": "{4724} hw;q]mi 미크바 저수지, 모아짐, 도랑",
+   "swallowed_numbers": [
+    4724
+   ]
+  },
+  "H4731": {
+   "kept": "어린가지, 때기기 위한, 막대기",
+   "removed": "{4732} t/lq]mi 미클로트 미글롯",
+   "swallowed_numbers": [
+    4732
+   ]
+  },
+  "H4803": {
+   "kept": "스쳐서 벗기다, 대머리로 만들다",
+   "removed": "{4804} fr\"m] 메라트 뽑아버리다, 뜯겨지다",
+   "swallowed_numbers": [
+    4804
+   ]
+  },
+  "H4820": {
+   "kept": "사기, 재간, 속이다, 거짓의",
+   "removed": "{4821} hm;R]mi 미르마 미르마",
+   "swallowed_numbers": [
+    4821
+   ]
+  },
+  "H4841": {
+   "kept": "맛을 내는, 탕관, 항아리",
+   "removed": "{4842} tj'q'r]mi 미르카하트 연고통, 연고, 합성물",
+   "swallowed_numbers": [
+    4842
+   ]
+  },
+  "H4843": {
+   "kept": "뚝뚝 떨어지다, 쓰다, 쓰게 하다",
+   "removed": "{4844} rrom] 메로르 쓴",
+   "swallowed_numbers": [
+    4844
+   ]
+  },
+  "H4864": {
+   "kept": "올라감, 발언, 올림, 공물",
+   "removed": "{4865} hx;B]v]mi 미쉬베차 장식된, 비단, 정교한",
+   "swallowed_numbers": [
+    4865
+   ]
+  },
+  "H4898": {
+   "kept": "하나님께 구출된",
+   "removed": "{4899} j'yvim; 마쉬아 기름부음을 받은, 성별된",
+   "swallowed_numbers": [
+    4899
+   ]
+  },
+  "H4928": {
+   "kept": "순종, 청중, 궁정, 신복",
+   "removed": "{4929} rm;v]mi 미쉬마르 위탁물, 파수, 용법, 직무, {4930} hr;m]c]m' 마스메라 나무못",
+   "swallowed_numbers": [
+    4929,
+    4930
+   ]
+  },
+  "H4937": {
+   "kept": "지지자, 의존자, 생계, 보호자",
+   "removed": "{4938} hn:[ev]mi 미쉬에나 지팔이, 생계, 지탱",
+   "swallowed_numbers": [
+    4938
+   ]
+  },
+  "H4941": {
+   "kept": "언도, 판결, 법, 율법, 권리",
+   "removed": "{4942} tP;v]mi 미쉬파트 축사, 양우리",
+   "swallowed_numbers": [
+    4942
+   ]
+  },
+  "H5027": {
+   "kept": "주시하다, 열심히 바라보다",
+   "removed": "{5028} fb;n] 네바트 주목",
+   "swallowed_numbers": [
+    5028
+   ]
+  },
+  "H5046": {
+   "kept": "정면에 두다, 알리다, 입증하다",
+   "removed": "{5047} dg'n] 네가드 흐르다, 유출하다",
+   "swallowed_numbers": [
+    5047
+   ]
+  },
+  "H5048": {
+   "kept": "상대자, 정면, 앞에, 대면하여",
+   "removed": "{5049} dg<n< 네게드 반대의 편에, 향하여",
+   "swallowed_numbers": [
+    5049
+   ]
+  },
+  "H5061": {
+   "kept": "반점, 타격, 아픈, 채찍, 한번 치기",
+   "removed": "{5062} #g'n: 나가 찌르다, 패배시키다, 밀어 제치다",
+   "swallowed_numbers": [
+    5062
+   ]
+  },
+  "H5064": {
+   "kept": "뻗치다, 헛디딤, 쏟다, 넘겨주다",
+   "removed": "{5065} cg'n: 나가스 과세하다, 몰아치다, 폭정을 하다 {5066} vg'n: 나가쉬 가까이 오다, 가깝다, 공격하다 {5067} dnE 네드 언덕, 무더기, 쌓이다, 쌓다",
+   "swallowed_numbers": [
+    5065,
+    5066,
+    5067
+   ]
+  },
+  "H5068": {
+   "kept": "지원하다, 재촉하다, 바치다",
+   "removed": "{5069} bd'n] 네다브 자원, 아낌없이 바치다, 관대하다",
+   "swallowed_numbers": [
+    5069
+   ]
+  },
+  "H5071": {
+   "kept": "자발적인, 자발성, 풍성한",
+   "removed": "{5072} hy:b]d'n] 네다브야 여호와의 증여",
+   "swallowed_numbers": [
+    5072
+   ]
+  },
+  "H5077": {
+   "kept": "제외하다, 던져올리다, 연기하다",
+   "removed": "{5078} hd,nE 네데 댓가, 선물",
+   "swallowed_numbers": [
+    5078
+   ]
+  },
+  "H5080": {
+   "kept": "추방하다, 밀어내다, 가져오다",
+   "removed": "{5081} bydin: 나다브 관대한, 자발적인, 아량있는 {5082} hb;ydin] 네디바 고상함",
+   "swallowed_numbers": [
+    5081,
+    5082
+   ]
+  },
+  "H5090": {
+   "kept": "인도하다, 진행하다, 가져오다",
+   "removed": "{5091} hh;n: 나하 몹시 슬퍼하다, 신음하다, 소집하다",
+   "swallowed_numbers": [
+    5091
+   ]
+  },
+  "H5095": {
+   "kept": "흐르다, 거품, 보호하다, 이끌다",
+   "removed": "{5096} ll;h}n\" 나할랄 나할랄",
+   "swallowed_numbers": [
+    5096
+   ]
+  },
+  "H5145": {
+   "kept": "구별된 어떤 것, 화관, 머리털",
+   "removed": "{5146} 󰖏nO 노아흐 안식",
+   "swallowed_numbers": [
+    5146
+   ]
+  },
+  "H5148": {
+   "kept": "부여하다, 운반하다, 가져오다",
+   "removed": "{5149} !Wjn] 네훔 위로받는",
+   "swallowed_numbers": [
+    5149
+   ]
+  },
+  "H5157": {
+   "kept": "물려받다, 유언으로 증여하다",
+   "removed": "{5158} lj'n\" 나할 분류, 개울, 갱도, 골짜기, 홍수",
+   "swallowed_numbers": [
+    5158
+   ]
+  },
+  "H5159": {
+   "kept": "상속된, 조산 전래의 가재",
+   "removed": "{5160} laeylit}n\" 나할리엘 하나님의 골짜기",
+   "swallowed_numbers": [
+    5160
+   ]
+  },
+  "H5172": {
+   "kept": "쉿하는 소리를 내다, 예지하다",
+   "removed": "{5173} vj'n\" 나하쉬 복술, 점, 사술",
+   "swallowed_numbers": [
+    5173
+   ]
+  },
+  "H5181": {
+   "kept": "내려가다, 인도하다, 누르다",
+   "removed": "{5182} th'n] 네하트 두다, 쫓아내다, 내려가다",
+   "swallowed_numbers": [
+    5182
+   ]
+  },
+  "H5203": {
+   "kept": "세게 치다, 밀치다, 흩트리다",
+   "removed": "{5204} yni 니 애가, 비탄",
+   "swallowed_numbers": [
+    5204
+   ]
+  },
+  "H5227": {
+   "kept": "앞, 전면에, 맞은 편에, 앞으로",
+   "removed": "{5228} j'kon: 나코아흐 정당한, 옳은, 정직, 참됨",
+   "swallowed_numbers": [
+    5228
+   ]
+  },
+  "H5230": {
+   "kept": "믿을 수 없게 행동하다, 사깃꾼",
+   "removed": "{5231} lk,nE 네켈 간계, 기만",
+   "swallowed_numbers": [
+    5231
+   ]
+  },
+  "H5237": {
+   "kept": "외국의, 차이가 있는, 낯선",
+   "removed": "{5238} tkon] 네코트 귀중품들, 향료",
+   "swallowed_numbers": [
+    5238
+   ]
+  },
+  "H5246": {
+   "kept": "얼룩지게 하다, 반점을 찍다",
+   "removed": "{5247} hr;m]nI 니므라 맑은",
+   "swallowed_numbers": [
+    5247
+   ]
+  },
+  "H5257": {
+   "kept": "제물을 붓는 것, 방백, 형상",
+   "removed": "{5258} &s'n: 나싸크 주조하다, 기름붓다, 녹다",
+   "swallowed_numbers": [
+    5258
+   ]
+  },
+  "H5264": {
+   "kept": "눈에 띄다, 빛나다, 펄럭이는",
+   "removed": "{5265} [s'n: 나싸 출발하다, 뽑다, 여행하다, 나아가다 {5266} qs'n: 나싸크 오르다, 올라가다",
+   "swallowed_numbers": [
+    5265,
+    5266
+   ]
+  },
+  "H5301": {
+   "kept": "훅 불다, 흩어버리다, 부풀리다",
+   "removed": "{5302} jp'nO 노파흐 노바, 돌풍",
+   "swallowed_numbers": [
+    5302
+   ]
+  },
+  "H5341": {
+   "kept": "견지하다, 보호하다, 순종하다",
+   "removed": "{5342} rx,nE 네체르 자손, 새싹",
+   "swallowed_numbers": [
+    5342
+   ]
+  },
+  "H5344": {
+   "kept": "구멍을 내다, 찌르다, 지정하다",
+   "removed": "{5345} bq,n< 네케브 홈",
+   "swallowed_numbers": [
+    5345
+   ]
+  },
+  "H5362": {
+   "kept": "넘어뜨리다, 부딪히다, 에워싸다",
+   "removed": "{5363} #q,nO 나카프 흔드는",
+   "swallowed_numbers": [
+    5363
+   ]
+  },
+  "H5375": {
+   "kept": "들어 올리다, 감당하다, 일어나다",
+   "removed": "{5376} ac;n] 네사 반란을 일으키다, 취하다",
+   "swallowed_numbers": [
+    5376
+   ]
+  },
+  "H5382": {
+   "kept": "무시하다, 잊어버리다, 제거하다",
+   "removed": "{5383} hv;n: 나솨 차용하다, 빌려주다, 채권자",
+   "swallowed_numbers": [
+    5383
+   ]
+  },
+  "H5414": {
+   "kept": "두다, 주다, 배당하다, 적용하다",
+   "removed": "{5415} @t'n] 네탄 주다, 지불하다",
+   "swallowed_numbers": [
+    5415
+   ]
+  },
+  "H5437": {
+   "kept": "에워싸다, -에 테를 두르다",
+   "removed": "{5438} hB;si 씹바 섭리적인 전환, 원인",
+   "swallowed_numbers": [
+    5438
+   ]
+  },
+  "H5503": {
+   "kept": "심장이 뛰다, 다니다, 장사하다",
+   "removed": "{5504} rj's' 싸하르 상품, 이익",
+   "swallowed_numbers": [
+    5504
+   ]
+  },
+  "H5532": {
+   "kept": "수종들다, 친숙하게 되다, 편리한",
+   "removed": "{5533} @k's; 싸칸 손상하다, 자르다, 가난하게 되다",
+   "swallowed_numbers": [
+    5533
+   ]
+  },
+  "H5595": {
+   "kept": "면도하다, 문지르다, 제거하다,",
+   "removed": "{5596} jp's; 싸파흐 모으다, 문질러 지우다, 두다",
+   "swallowed_numbers": [
+    5596
+   ]
+  },
+  "H5608": {
+   "kept": "기록하다, 열거하다, 기입하다",
+   "removed": "{5609} rp's] 쎄파르 책, 공문서",
+   "swallowed_numbers": [
+    5609
+   ]
+  },
+  "H5635": {
+   "kept": "화장하다, 친척이 되다, 소각하다",
+   "removed": "{5636} dP;r]s' 싸르파드 쐐기풀, 가시나무",
+   "swallowed_numbers": [
+    5636
+   ]
+  },
+  "H5640": {
+   "kept": "회복하다, 막다, 비밀을 지키다",
+   "removed": "{5641} rt's; 싸타르 숨기다, 감추다",
+   "swallowed_numbers": [
+    5641
+   ]
+  },
+  "H5647": {
+   "kept": "봉사하다, 일하다, 예속시키다",
+   "removed": "{5648} db'[} 아바드 만들다, 준비하다, 지키다",
+   "swallowed_numbers": [
+    5648
+   ]
+  },
+  "H5710": {
+   "kept": "나아가다, 계속하다, 전진하다",
+   "removed": "{5711} hd:[; 아다 아다, 장식",
+   "swallowed_numbers": [
+    5711
+   ]
+  },
+  "H5750": {
+   "kept": "계속, 반복적으로, 다시, 아직",
+   "removed": "{5751} d/[ 오드 동안에",
+   "swallowed_numbers": [
+    5751
+   ]
+  },
+  "H5844": {
+   "kept": "가리우다, 덮다, 감싸다, 둘둘말다",
+   "removed": "{5845} @yfi[} 아틴 께스, 그릇, 가슴",
+   "swallowed_numbers": [
+    5845
+   ]
+  },
+  "H5853": {
+   "kept": "아트로트 앗다르 앗달의 왕관들",
+   "removed": "{5854} ba;/y tyBe t/rf][' 아트로트 베트 요아브",
+   "swallowed_numbers": [
+    5854
+   ]
+  },
+  "H5855": {
+   "kept": ": 아트로트 쇼판 아다롯 소반",
+   "removed": "{5856} y[' 이 폐허, 더미",
+   "swallowed_numbers": [
+    5856
+   ]
+  },
+  "H5927": {
+   "kept": "일어나다, 던져올리다, 잘라내다",
+   "removed": "{5928} hl;[} 알라 번제",
+   "swallowed_numbers": [
+    5928
+   ]
+  },
+  "H5953": {
+   "kept": "미치다, 실행하다, 지나치게 하다",
+   "removed": "{5954} ll'[} 알랄 안내하다, 들어가다",
+   "swallowed_numbers": [
+    5954
+   ]
+  },
+  "H5963": {
+   "kept": ": 알몬 디블라타예마 알몬",
+   "removed": "{5964} tm,l,[; 알리메트 덮개",
+   "swallowed_numbers": [
+    5964
+   ]
+  },
+  "H5999": {
+   "kept": "진저리나는 노력, 걱정하다, 수고",
+   "removed": "{6000} lm;[; 아말 아말",
+   "swallowed_numbers": [
+    6000
+   ]
+  },
+  "H6064": {
+   "kept": "벌금을 부과하다, 촉구하다",
+   "removed": "{6065} vn\"[} 아나쉬 압수, 벌금",
+   "swallowed_numbers": [
+    6065
+   ]
+  },
+  "H6113": {
+   "kept": "억제하다, 에워싸다, 유지하다",
+   "removed": "{6114} rx,[, 에체르 억제, 행정장관",
+   "swallowed_numbers": [
+    6114
+   ]
+  },
+  "H6117": {
+   "kept": "발꿈치를 잡다, 속여 넘기다",
+   "removed": "{6118} bq,[e 에케브 발꿈치, 맨끝, 보상, 결과",
+   "swallowed_numbers": [
+    6118
+   ]
+  },
+  "H6131": {
+   "kept": "짐승의 흰줄을 자르다, 뽑다",
+   "removed": "{6132} rq'[} 아카르 뿌리채 뽑다",
+   "swallowed_numbers": [
+    6132
+   ]
+  },
+  "H6140": {
+   "kept": "얽히게 하다, 매듭을 짓다",
+   "removed": "{6141} vQe[i 익케쉬 거짓된, 왜곡된, 사악한",
+   "swallowed_numbers": [
+    6141
+   ]
+  },
+  "H6186": {
+   "kept": "정리하다, 정돈하다, 배열하다",
+   "removed": "{6187} &r,[e 에레크 장비, 물품, 평가, 더미",
+   "swallowed_numbers": [
+    6187
+   ]
+  },
+  "H6221": {
+   "kept": "하나님에 의해 만들어짐",
+   "removed": "{6222} hy:c;[} 아사야 여호와께서 만드셨다, 아사야",
+   "swallowed_numbers": [
+    6222
+   ]
+  },
+  "H6229": {
+   "kept": "다투다, 밀어닥치다, 싸우다",
+   "removed": "{6230} qc,[e 아세크 에섹, 다툼",
+   "swallowed_numbers": [
+    6230
+   ]
+  },
+  "H6245": {
+   "kept": "광택이 나게 하다, 생각해내다",
+   "removed": "{6246} tvi[} 아쉬트 목적하다, 생각하다",
+   "swallowed_numbers": [
+    6246
+   ]
+  },
+  "H6264": {
+   "kept": "공교한, 예비된, 능숙한, 미래",
+   "removed": "{6265} hy:t;[}  아타야  여호와께서 도우다",
+   "swallowed_numbers": [
+    6265
+   ]
+  },
+  "H6266": {
+   "kept": "겨대의, 존경할만한, 찬란한",
+   "removed": "{6267} qyTi[' 앗티크 제거된, 젖뗀, 고대의, 옛날의",
+   "swallowed_numbers": [
+    6267
+   ]
+  },
+  "H6296": {
+   "kept": "기진하다, 누그러지게 하다",
+   "removed": "{6297} rg<P, 페게르 형상, 시체, 송장",
+   "swallowed_numbers": [
+    6297
+   ]
+  },
+  "H6301": {
+   "kept": "하나님이 속량하셨다",
+   "removed": "{6302} yWdP; 파두이 속전, 속량된",
+   "swallowed_numbers": [
+    6302
+   ]
+  },
+  "H6313": {
+   "kept": "게으르다, 연약하다, 기진하다",
+   "removed": "{6314} hg;WP 푸가 휴식, 중단",
+   "swallowed_numbers": [
+    6314
+   ]
+  },
+  "H6329": {
+   "kept": "공급하다, 성공하다, 확보하다",
+   "removed": "{6330} hq;WP 푸카 거침돌, 비애",
+   "swallowed_numbers": [
+    6330
+   ]
+  },
+  "H6381": {
+   "kept": "구별하다, 분리하다, 경이롭다,",
+   "removed": "{6382} al,P, 펠레 기적, 경이롭게",
+   "swallowed_numbers": [
+    6382
+   ]
+  },
+  "H6398": {
+   "kept": "얇게 썰다, 부수어 열다, 뚫다",
+   "removed": "{6399} jl'P] 펠라흐 섬기다, 예배하다, 수종들다",
+   "swallowed_numbers": [
+    6399
+   ]
+  },
+  "H6428": {
+   "kept": "먼지속에서 구르다, -구르다",
+   "removed": "{6429} tv,l,P] 펠레쉐트 굴러가는, 이주하는, 블레셋",
+   "swallowed_numbers": [
+    6429
+   ]
+  },
+  "H6440": {
+   "kept": "얼굴, 안색, 가장자리, 부분적인",
+   "removed": "{6441} hm;ynIP] 페니마 정면으로, 실내에",
+   "swallowed_numbers": [
+    6441
+   ]
+  },
+  "H6484": {
+   "kept": "어리둥절케하다, 둔하게 하다",
+   "removed": "{6485} dq'P; 파카드 감독하다, 보살피다, 방문하다 {6486} hD;quP] 페쿧다 계산, 방문, 임무, 준비, 숫자",
+   "swallowed_numbers": [
+    6485,
+    6486
+   ]
+  },
+  "H6509": {
+   "kept": "열매를 맺다, 결실하다, 자라다",
+   "removed": "{6510} hr;P; 파라 어린암소, 소",
+   "swallowed_numbers": [
+    6510
+   ]
+  },
+  "H6565": {
+   "kept": "분쇄하다, 벗어버리다, 취소하다",
+   "removed": "{6566} cr'P; 파라스 흘다, 산산이 부수다, 열어두다 {6567} vr;P; 파라쉬 상처를 입히다, 분리하다",
+   "swallowed_numbers": [
+    6566,
+    6567
+   ]
+  },
+  "H6605": {
+   "kept": "새기다, 열다, 느슨하게 하다",
+   "removed": "{6606} jt'P] 페타흐 열다",
+   "swallowed_numbers": [
+    6606
+   ]
+  },
+  "H6633": {
+   "kept": "회집하다, 소집하다, 전쟁하다",
+   "removed": "{6634} ab;x] 체바 즐겁게 하다, -하려 하다",
+   "swallowed_numbers": [
+    6634
+   ]
+  },
+  "H6693": {
+   "kept": "압박하다, 억압하다, 압축하다",
+   "removed": "{6694} qWx 추크 쏟아내다, 용해하다, 내다",
+   "swallowed_numbers": [
+    6694
+   ]
+  },
+  "H6696": {
+   "kept": "한정하다, 속박하다, 장악하다",
+   "removed": "{6697} rWx 추르 절벽, 둥근돌, 바위, 가장자리 {6698} rWx 추르 수르, 바위",
+   "swallowed_numbers": [
+    6697,
+    6698
+   ]
+  },
+  "H6743": {
+   "kept": "돌발하다, 돌진하다, 적당하다",
+   "removed": "{6744} jl'x] 첼라흐 전진하다, 증진하다",
+   "swallowed_numbers": [
+    6744
+   ]
+  },
+  "H6767": {
+   "kept": "덜걱덜걱하는 소리, 귀뚜라미",
+   "removed": "{6768} ql,x, 첼레크 틈",
+   "swallowed_numbers": [
+    6768
+   ]
+  },
+  "H6775": {
+   "kept": "허리를 졸라매다, 고안하다",
+   "removed": "{6776} dm,x 체메드 멍에, 짝",
+   "swallowed_numbers": [
+    6776
+   ]
+  },
+  "H6798": {
+   "kept": "오그라들게 하다, 마르게하다",
+   "removed": "{6799} @n:x] 차난 사아난",
+   "swallowed_numbers": [
+    6799
+   ]
+  },
+  "H6808": {
+   "kept": "감금하다, 인구를 감소시키다",
+   "removed": "{6809} #y[ix; 차이 면박",
+   "swallowed_numbers": [
+    6809
+   ]
+  },
+  "H6845": {
+   "kept": "저장하다, 비축하다, 숨다, 부정하다",
+   "removed": "{6846} hy;n]p'x] 체판야 여호와께서 숨기셨다, 스바냐",
+   "swallowed_numbers": [
+    6846
+   ]
+  },
+  "H6895": {
+   "kept": "해를 입히다, 몹시 싫어하다",
+   "removed": "{6896} hb;qe 케바 위",
+   "swallowed_numbers": [
+    6896
+   ]
+  },
+  "H6903": {
+   "kept": "-에 관하여, -이래에, 따라서",
+   "removed": "{6904} lb,qo 코벨 공성퇴, 대면하다, 전쟁",
+   "swallowed_numbers": [
+    6904
+   ]
+  },
+  "H6918": {
+   "kept": "거룩한, 성소, 하나님, 천사",
+   "removed": "{6919} jd'q; 카다흐 불태우다",
+   "swallowed_numbers": [
+    6919
+   ]
+  },
+  "H6979": {
+   "kept": "앞으로 내던지다, 벽으로 둘러싸다",
+   "removed": "{6980} rWq 쿠르 도랑들, 거미줄",
+   "swallowed_numbers": [
+    6980
+   ]
+  },
+  "H7065": {
+   "kept": "열심이다, 질투심 많은, 샘내는",
+   "removed": "{7066} an:q] 케나 구매하다, 사다",
+   "swallowed_numbers": [
+    7066
+   ]
+  },
+  "H7069": {
+   "kept": "조성하다, 획득하다, 소유하다",
+   "removed": "{7070} hn<q; 카네 갈대, 장대, 줄기, 가는 관, 저울대 {7071} hn:q; 카나 갈대가 많음",
+   "swallowed_numbers": [
+    7070,
+    7071
+   ]
+  },
+  "H7097": {
+   "kept": "가장자리, 극단, 모서리, 한계성",
+   "removed": "{7098} hx;q; 카차 끝, 해안, 변두리, 구석",
+   "swallowed_numbers": [
+    7098
+   ]
+  },
+  "H7153": {
+   "kept": "키르야트 아르바 아르바의 도시",
+   "removed": "{7154} l['B' ty\"r]qi 키르야트바알기럇바알,바알의도시",
+   "swallowed_numbers": [
+    7154
+   ]
+  },
+  "H7155": {
+   "kept": "키르야트 후초트 기럇-후손",
+   "removed": "{7156} !yIt'y:r]qi 키르야타임 기랴다임, 이중의 도시",
+   "swallowed_numbers": [
+    7156
+   ]
+  },
+  "H7157": {
+   "kept": "키르야트 예아림 마을들의 도시",
+   "removed": "{7158} hN:s' ty\"r]qi 키르야트 싼나 책의 도시",
+   "swallowed_numbers": [
+    7158
+   ]
+  },
+  "H7181": {
+   "kept": "귀를 기울이다, 곤두 세우다",
+   "removed": "{7182} bv,q, 케쉐브 경청함, 큰 주의함",
+   "swallowed_numbers": [
+    7182
+   ]
+  },
+  "H7185": {
+   "kept": "힘들다, 호되다, 밀도가 높다",
+   "removed": "{7186} hv,q; 카쉐 잔인한, 호된, 야비한, 딱딱한",
+   "swallowed_numbers": [
+    7186
+   ]
+  },
+  "H7194": {
+   "kept": "강금하다, 허리를 졸라매다",
+   "removed": "{7195} rv,q, 케쉐르 동맹, 음모, 공모",
+   "swallowed_numbers": [
+    7195
+   ]
+  },
+  "H7278": {
+   "kept": "레겜 멜레크 왕의 쌓아 올린것",
+   "removed": "{7279} @g'r; 라간 반역하다, 불평하다, 원망하다",
+   "swallowed_numbers": [
+    7279
+   ]
+  },
+  "H7280": {
+   "kept": "튀어오르다, 던지다, 조용하다",
+   "removed": "{7281} [g'r, 레가 짧은, 깜박임, 공간",
+   "swallowed_numbers": [
+    7281
+   ]
+  },
+  "H7304": {
+   "kept": "소생하다, 넓은 공간을 가지다",
+   "removed": "{7305} j'Wr, 레바흐 증대, 공간",
+   "swallowed_numbers": [
+    7305
+   ]
+  },
+  "H7469": {
+   "kept": "-으로 기르는 것, 붙잡으려함",
+   "removed": "{7470} tW[r] 레우트 욕망, 기쁨, 뜻",
+   "swallowed_numbers": [
+    7470
+   ]
+  },
+  "H7489": {
+   "kept": "쓸모없게 하다, 상하게하다, 나쁜",
+   "removed": "{7490} [['r] 레아 깨뜨리다, 타박상을 입히다",
+   "swallowed_numbers": [
+    7490
+   ]
+  },
+  "H7520": {
+   "kept": "-을 곁눈으로 보다, 질투하다",
+   "removed": "{7521} hx;r; 라차 특별히 빚을 갚다, 성취하다 {7522} @/xr: 라촌 즐거움, 욕망, 은총",
+   "swallowed_numbers": [
+    7521,
+    7522
+   ]
+  },
+  "H7581": {
+   "kept": "신음소리, 우르르 소리냄",
+   "removed": "{7582} ha;v; 솨아 황폐케하다, 돌진하다, 몰려오다",
+   "swallowed_numbers": [
+    7582
+   ]
+  },
+  "H7592": {
+   "kept": "문의하다, 요청하다, 요구하다",
+   "removed": "{7593} laev] 쉐엘  빌려주다, 간청하다, 기도하다 {7594} la;v] 쉐알 간구",
+   "swallowed_numbers": [
+    7593,
+    7594
+   ]
+  },
+  "H7604": {
+   "kept": "여유가 있게 하다, 부풀다",
+   "removed": "{7605} ra;v] 쉐아르 나머지, 여분, 남은 자",
+   "swallowed_numbers": [
+    7605
+   ]
+  },
+  "H7623": {
+   "kept": "연설하다, 안심시키다, 달래다",
+   "removed": "{7624} jb'v] 쉐바흐 숭배하다, 아첨하다, 찬양하다",
+   "swallowed_numbers": [
+    7624
+   ]
+  },
+  "H7663": {
+   "kept": "기대하다, 자세히 검사하다",
+   "removed": "{7664} rb,ce 세베르 소망, 기대",
+   "swallowed_numbers": [
+    7664
+   ]
+  },
+  "H7665": {
+   "kept": "깨지다, 낳다, 해치다, 찢다",
+   "removed": "{7666} rb'v; 솨바르 사다, 거래하다, 팔다",
+   "swallowed_numbers": [
+    7666
+   ]
+  },
+  "H7672": {
+   "kept": "당혹케 하다, 얽히게 하다",
+   "removed": "{7673} tb'v; 솨바트 그만두다, 떠나다, 내려놓다 {7674} tb,v, 쉐베트 정지, 휴식, 중지",
+   "swallowed_numbers": [
+    7673,
+    7674
+   ]
+  },
+  "H7683": {
+   "kept": "죄를 범하다, 정도를 벗어나다",
+   "removed": "{7684} hg;g;v] 쉐가가 무지, 실수, 범죄",
+   "swallowed_numbers": [
+    7684
+   ]
+  },
+  "H7702": {
+   "kept": "써레질하다, 비벼대어 벗기다",
+   "removed": "{7703} dd'v; 솨다드 파괴하다, 굵고 튼튼하게 하다",
+   "swallowed_numbers": [
+    7703
+   ]
+  },
+  "H7737": {
+   "kept": "동등하게 하다, 닮게 하다, 맞추다",
+   "removed": "{7738} hw:v; 솨바 물질, 파괴하다",
+   "swallowed_numbers": [
+    7738
+   ]
+  },
+  "H7751": {
+   "kept": "채찍질하다, 밀다, 노를 젓다",
+   "removed": "{7752} f/v 쑈트 매, 채찍질",
+   "swallowed_numbers": [
+    7752
+   ]
+  },
+  "H7760": {
+   "kept": "놓다, 지명하다, 가져오다, 나르다",
+   "removed": "{7761} !Wc 숨 명령하다, 주다, 만들다, 두다",
+   "swallowed_numbers": [
+    7761
+   ]
+  },
+  "H7911": {
+   "kept": "잘 잊어버리는, 잘못 놓다",
+   "removed": "{7912} jk'v] 쉬카흐 발견하다, 찾다",
+   "swallowed_numbers": [
+    7912
+   ]
+  },
+  "H7919": {
+   "kept": "이지적이다, 신중하다, 이해하다",
+   "removed": "{7920} lk'c] 세칼 숙고하다",
+   "swallowed_numbers": [
+    7920
+   ]
+  },
+  "H7951": {
+   "kept": "안전하거나 성공적인, 잔잔하다",
+   "removed": "{7952} hl;v; 솰라 속이다, 잘못 인도하다, 태만하다",
+   "swallowed_numbers": [
+    7952
+   ]
+  },
+  "H7965": {
+   "kept": "행복한, 잘 있는, 안전한, 안녕",
+   "removed": "{7966} !WLvi 쉴룸 보상",
+   "swallowed_numbers": [
+    7966
+   ]
+  },
+  "H8000": {
+   "kept": "회복시키다, 완성하다, 마치다",
+   "removed": "{8001} !l;v] 쉴람 평화, 번창함",
+   "swallowed_numbers": [
+    8001
+   ]
+  },
+  "H8074": {
+   "kept": "황폐케 하다, 넋을 잃게 하다",
+   "removed": "{8075} !m'v] 쉬맘 놀라다",
+   "swallowed_numbers": [
+    8075
+   ]
+  },
+  "H8159": {
+   "kept": "둘러보다, 조사하다, 인정 베풀다",
+   "removed": "{8160} h[;v; 솨아 시각, 시간, 일견",
+   "swallowed_numbers": [
+    8160
+   ]
+  },
+  "H8187": {
+   "kept": "여호와께서 강습하셨다",
+   "removed": "{8188} !yrI[oc] 세오림 보리 낱알들",
+   "swallowed_numbers": [
+    8188
+   ]
+  },
+  "H8192": {
+   "kept": "발가 벗기다, 분질러 닳리다",
+   "removed": "{8193} hp;c; 사파 가장자리, 언어, 경계선, 연설",
+   "swallowed_numbers": [
+    8193
+   ]
+  },
+  "H8199": {
+   "kept": "지배하다, 소송을 제기하다",
+   "removed": "{8200} fp'v] 쉬파트 재판관, 재판하다",
+   "swallowed_numbers": [
+    8200
+   ]
+  },
+  "H8210": {
+   "kept": "엎지르다, 소비하다, 쭉 눕다",
+   "removed": "{8211} &p,v; 솨페크  잿더미",
+   "swallowed_numbers": [
+    8211
+   ]
+  },
+  "H8213": {
+   "kept": "가라앉다, 내던지다, 내리누르다",
+   "removed": "{8214} lp'v] 쉬팔 내리누르다, 비하하다, 낮추다",
+   "swallowed_numbers": [
+    8214
+   ]
+  },
+  "H8232": {
+   "kept": "용납될만 하다, 기쁘게 하다",
+   "removed": "{8233} rp,v, 쉬페르 아름다운, 미",
+   "swallowed_numbers": [
+    8233
+   ]
+  },
+  "H8257": {
+   "kept": "감소하다, 진압하다, 감퇴하다",
+   "removed": "{8258} hr;Wr[]q'v] 쉬카루라 억압, 우묵하게들어간곳",
+   "swallowed_numbers": [
+    8258
+   ]
+  },
+  "H8277": {
+   "kept": "살아남다, 모면하다, 살아남다",
+   "removed": "{8278} dr;c] 세라드 봉사, 바느질",
+   "swallowed_numbers": [
+    8278
+   ]
+  },
+  "H8544": {
+   "kept": "어떤 것, 형태, 유령, 분배된",
+   "removed": "{8545} hr;WmT] 테무라 보상, 물물교환, 배상",
+   "swallowed_numbers": [
+    8545
+   ]
+  },
+  "H8580": {
+   "kept": "씨근거리며 숨쉬는 것,",
+   "removed": "{8581} b[;T' 타아브 몹시 싫어하다, 가증한",
+   "swallowed_numbers": [
+    8581
+   ]
+  },
+  "H8643": {
+   "kept": "환호, 함성, 떠들썩함, 소리",
+   "removed": "{8644} hp;WrT] 테루파 치료, 약",
+   "swallowed_numbers": [
+    8644
+   ]
+  },
+  "H1455": {
+   "kept": "옮기다, 붕대를 대다, 치료하다",
+   "removed": "1456} hh;Ge 게하 치유, 약",
+   "swallowed_numbers": [
+    1456
+   ]
+  }
+ },
+ "hebrew_duplicates_dropped": {
+  "H4205 마지아흐": {
+   "pronunciation": "마지아흐",
+   "meaning": "허리띠",
+   "was_shown_as": {
+    "hebrew": "מָזוֹר",
+    "transliteration": "mâzôwr",
+    "strongsDef": "a bandage, i.e. remedy; hence, a sore (as needing a compress)"
+   },
+   "why": "H4205 mâzôwr(붕대·상처)가 아님. 음역은 mâzîyach(없는 번호 4206)로 보임 — 확인 필요"
+  },
+  "H5023 네비즈바": {
+   "pronunciation": "네비즈바",
+   "meaning": "잠자다, 꾸벅꾸벅 졸다",
+   "was_shown_as": {
+    "hebrew": "נְבִזְבָּה",
+    "transliteration": "nᵉbizbâh",
+    "strongsDef": "a largess"
+   },
+   "why": "H5023 nᵉbizbâh(상급)가 아님. 어느 번호인지 이 자료만으로는 알 수 없음"
+  },
+  "H5699 아갈라": {
+   "pronunciation": "아갈라",
+   "meaning": "송아지, 암소",
+   "was_shown_as": {
+    "hebrew": "עֲגָלָה",
+    "transliteration": "ʻăgâlâh",
+    "strongsDef": "something revolving, i.e. a wheeled vehicle"
+   },
+   "why": "H5699 ʻăgâlâh(수레)가 아님. 뜻은 없는 번호 5697(암송아지)로 보임 — 확인 필요"
+  },
+  "H6842 체피르": {
+   "pronunciation": "체피르",
+   "meaning": "숫염소",
+   "was_shown_as": {
+    "hebrew": "צָפִיר",
+    "transliteration": "tsâphîyr",
+    "strongsDef": "a male goat (as prancing)"
+   },
+   "why": "H6842 tsâphîyr와 음역이 다름. 없는 번호 6841(아람어 숫염소)로 보임 — 확인 필요"
+  }
+ }
+}

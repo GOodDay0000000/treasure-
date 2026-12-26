@@ -5,8 +5,10 @@
 // 받지 못하면 지난번 받은 것(SharedPreferences) → 앱에 든 파일 순서로. (CcmService와 같은 방식)
 // 바깥 분의 글은 by·church(교회·교단)를 꼭 적고, CONTENT_POLICY.md 기준으로 사람이 읽은 뒤에만 넣는다.
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,21 +58,55 @@ class NewsService {
   List<NewsItem>? _items;
   Future<List<NewsItem>>? _loading;
 
-  Future<List<NewsItem>> items() {
-    if (_items != null) return Future.value(_items!);
-    return _loading ??= _load();
+  // 받아 둔 것을 앱이 꺼질 때까지 쥐고 있지 않는다: 얼마 지나면 다음에 물을 때 다시 받는다.
+  // 받지 못했을 때(지난번 것·앱에 든 파일로 보여 주는 중)는 더 빨리 다시 물어본다.
+  static const freshFor = Duration(minutes: 30);
+  static const retryAfter = Duration(minutes: 2);
+  DateTime? _asked; // 마지막으로 받으러 간 때
+  bool _remote = false; // 그때 새로 받았는가
+
+  /// 시험에서 바꿔 끼우는 것: 받아 오기 · 지금 시각
+  @visibleForTesting
+  Future<http.Response> Function(Uri) fetch = http.get;
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  /// 다음에 물으면 다시 받으러 갈 때가 되었는가 (처음이거나, 받은 지 오래되었거나)
+  bool get stale {
+    if (_items == null) return true;
+    final asked = _asked;
+    if (asked == null) return false; // parse()로 직접 넣은 것 (시험)
+    return clock().difference(asked).abs() >= (_remote ? freshFor : retryAfter);
+  }
+
+  /// [refresh]: 당겨서 새로 고침 — 때가 안 되었어도 다시 받는다
+  Future<List<NewsItem>> items({bool refresh = false}) {
+    final loading = _loading;
+    if (loading != null) return loading;
+    final have = _items;
+    if (!refresh && have != null) {
+      // 손에 든 것이 있으면 바로 주고, 오래되었으면 뒤에서 다시 받아 둔다 (듣기 창이 통신을 기다리지 않게)
+      if (stale) unawaited((_loading = _load().whenComplete(() => _loading = null)).catchError((_) => have));
+      return Future.value(have);
+    }
+    return _loading = _load().whenComplete(() => _loading = null);
   }
 
   Future<List<NewsItem>> _load() async {
+    _asked = clock();
+    _remote = false;
     try {
-      final r = await http.get(Uri.parse(feedUrl)).timeout(const Duration(seconds: 6));
+      final r = await fetch(Uri.parse(feedUrl)).timeout(const Duration(seconds: 6));
       if (r.statusCode == 200) {
         final raw = utf8.decode(r.bodyBytes);
-        parse(raw); // 깨진 파일이면 여기서 던져서 아래로
+        parse(raw); // 깨진 파일이면 여기서 던져서 아래로 (그때 _items는 그대로 남는다)
+        _remote = true;
         (await SharedPreferences.getInstance()).setString(_cacheKey, raw);
         return _items!;
       }
     } catch (_) {}
+    // 받지 못함. 이미 보여 주던 것이 있으면 그대로 둔다 (더 오래된 것으로 바꾸지 않게)
+    if (_items != null) return _items!;
     try {
       final raw = (await SharedPreferences.getInstance()).getString(_cacheKey);
       if (raw != null) {
@@ -84,6 +120,17 @@ class NewsService {
       _items = const [];
     }
     return _items!;
+  }
+
+  /// 시험이 끝나면 처음 상태로
+  @visibleForTesting
+  void reset() {
+    _items = null;
+    _loading = null;
+    _asked = null;
+    _remote = false;
+    fetch = http.get;
+    clock = DateTime.now;
   }
 
   /// 새 글이 위로. 테스트에서도 쓰려고 문자열로 받는다.

@@ -206,8 +206,12 @@ class TopicPage extends StatelessWidget {
           if (w == null) return const SizedBox();
           final top = w.top(5);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // 여러 낱말을 함께 센 숫자는 그렇게 셌다는 말(note)을 꼭 붙인다
+            // ('섬김' 274절은 '섬기다'까지 센 것 — 이 낱말만 든 절 수처럼 보이지 않게)
             StudyHeading('‘$word’${iGa(word)} 많이 나오는 책',
-                note: '개역한글에서 이 낱말이 들어 있는 절은 ${comma(w.total)}절이에요'),
+                note: w.note.isEmpty
+                    ? '개역한글에서 이 낱말이 들어 있는 절은 ${comma(w.total)}절이에요'
+                    : '개역한글에서 ${comma(w.total)}절이에요. ${w.note}'),
             for (final (b, n) in top)
               StudyBar(
                   label: bookNameOf(snap.data!.books[b].key),

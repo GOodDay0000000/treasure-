@@ -723,6 +723,7 @@ Future<ReadingMenuItem?> showReadingMenuSheet(
 
 /// 장 끝: '이 장과 함께' 찬송·주석 미리보기 + 앞뒤 장으로.
 class ChapterEndSection extends StatelessWidget {
+  final String? version; // 읽는 번역본 (주석 절 번호를 그 번역본에 맞춘다)
   final String bookKey;
   final int chapter, totalChapters;
   final bool isDark;
@@ -732,6 +733,7 @@ class ChapterEndSection extends StatelessWidget {
 
   const ChapterEndSection({
     super.key,
+    this.version,
     required this.bookKey,
     required this.chapter,
     required this.totalChapters,
@@ -803,7 +805,7 @@ class ChapterEndSection extends StatelessWidget {
           FutureBuilder<(List<ChapterHymn>, ChapterCommentary?, List<BibleIllustration>, List<(String, int)>)>(
             future: () async {
               final hymns = await HymnService().forChapter(bookKey, chapter);
-              final commentary = await CommentaryService().getChapter(bookKey, chapter);
+              final commentary = await CommentaryService().getChapter(bookKey, chapter, version: version);
               final pictures = await IllustrationService().forChapter(bookKey, chapter);
               final places = await MapChapters.of(bookKey, chapter);
               return (hymns, commentary, pictures, places);

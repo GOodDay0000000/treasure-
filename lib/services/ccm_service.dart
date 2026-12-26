@@ -6,8 +6,10 @@
 // 받지 못하면 지난번 받은 것(SharedPreferences) → 앱에 든 파일 순서로.
 // 영상은 내려받지 않고 유튜브 공식 임베드 플레이어로 튼다.
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -65,24 +67,57 @@ class CcmService {
   List<CcmSong>? _songs;
   Future<List<CcmSong>>? _loading;
 
-  Future<List<CcmSong>> songs() {
-    if (_songs != null) return Future.value(_songs!);
-    return _loading ??= _load();
+  // 받아 둔 것을 앱이 꺼질 때까지 쥐고 있지 않는다: 얼마 지나면 다음에 물을 때 다시 받는다.
+  // 받지 못했을 때(지난번 것·앱에 든 파일로 보여 주는 중)는 더 빨리 다시 물어본다.
+  static const freshFor = Duration(minutes: 30);
+  static const retryAfter = Duration(minutes: 2);
+  DateTime? _asked; // 마지막으로 받으러 간 때
+  bool _remote = false; // 그때 새로 받았는가
+
+  /// 시험에서 바꿔 끼우는 것: 받아 오기 · 지금 시각
+  @visibleForTesting
+  Future<http.Response> Function(Uri) fetch = http.get;
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
+  /// 다음에 물으면 다시 받으러 갈 때가 되었는가 (처음이거나, 받은 지 오래되었거나)
+  bool get stale {
+    if (_songs == null) return true;
+    final asked = _asked;
+    if (asked == null) return false; // parse()로 직접 넣은 것 (시험)
+    return clock().difference(asked).abs() >= (_remote ? freshFor : retryAfter);
+  }
+
+  /// [refresh]: 당겨서 새로 고침 — 때가 안 되었어도 다시 받는다
+  Future<List<CcmSong>> songs({bool refresh = false}) {
+    final loading = _loading;
+    if (loading != null) return loading;
+    final have = _songs;
+    if (!refresh && have != null) {
+      // 손에 든 것이 있으면 바로 주고, 오래되었으면 뒤에서 다시 받아 둔다 (듣기 창이 통신을 기다리지 않게)
+      if (stale) unawaited((_loading = _load().whenComplete(() => _loading = null)).catchError((_) => have));
+      return Future.value(have);
+    }
+    return _loading = _load().whenComplete(() => _loading = null);
   }
 
   Future<List<CcmSong>> _load() async {
-    String? raw;
+    _asked = clock();
+    _remote = false;
     try {
-      final r = await http.get(Uri.parse(feedUrl)).timeout(const Duration(seconds: 6));
+      final r = await fetch(Uri.parse(feedUrl)).timeout(const Duration(seconds: 6));
       if (r.statusCode == 200) {
-        raw = utf8.decode(r.bodyBytes);
-        parse(raw); // 깨진 파일이면 여기서 던져서 아래로
+        final raw = utf8.decode(r.bodyBytes);
+        parse(raw); // 깨진 파일이면 여기서 던져서 아래로 (그때 _songs는 그대로 남는다)
+        _remote = true;
         (await SharedPreferences.getInstance()).setString(_cacheKey, raw);
         return _songs!;
       }
     } catch (_) {}
+    // 받지 못함. 이미 보여 주던 것이 있으면 그대로 둔다 (더 오래된 것으로 바꾸지 않게)
+    if (_songs != null) return _songs!;
     try {
-      raw = (await SharedPreferences.getInstance()).getString(_cacheKey);
+      final raw = (await SharedPreferences.getInstance()).getString(_cacheKey);
       if (raw != null) {
         parse(raw);
         return _songs!;
@@ -96,10 +131,24 @@ class CcmService {
     return _songs!;
   }
 
+  /// 시험이 끝나면 처음 상태로
+  @visibleForTesting
+  void reset() {
+    _songs = null;
+    _loading = null;
+    _asked = null;
+    _remote = false;
+    fetch = http.get;
+    clock = DateTime.now;
+  }
+
   /// 테스트에서도 쓰려고 문자열로 받는다.
   void parse(String raw) {
     final j = jsonDecode(raw) as Map<String, dynamic>;
-    _songs = [for (final e in (j['items'] as List)) CcmSong.fromJson(e as Map<String, dynamic>)];
+    final list = [for (final e in (j['items'] as List)) CcmSong.fromJson(e as Map<String, dynamic>)];
+    // 곡이 하나도 없는 파일은 잘못 만들어진 것으로 본다 (받아 둔 곡 목록을 빈 것으로 바꾸지 않게)
+    if (list.isEmpty) throw const FormatException('empty ccm feed');
+    _songs = list;
   }
 
   /// 이 장 말씀에 바탕을 둔 곡 (영상 설명에 이 장이 적힌 것)
@@ -109,5 +158,6 @@ class CcmService {
       ];
 
   /// 새로 올라온 곡 (최신순)
-  Future<List<CcmSong>> latest(int n) async => (await songs()).take(n).toList();
+  Future<List<CcmSong>> latest(int n, {bool refresh = false}) async =>
+      (await songs(refresh: refresh)).take(n).toList();
 }

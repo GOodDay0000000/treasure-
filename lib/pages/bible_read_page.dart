@@ -43,10 +43,10 @@ import 'sheets/treasure_icons.dart';
 import 'verse_card_page.dart';
 import '../services/verse_card_service.dart';
 
-/// 빈 절(이 번역본에서 앞뒤 절에 합쳐졌거나 본문이 없는 절) 자리에 보여 주는 앱 안내.
-/// 성경 본문이 아니다 — 화면에 그릴 때만 쓰고(verseDisplayText),
-/// 복사·카드·말씀메모·듣기에는 절대 넘기지 않는다.
-const kEmptyVerseNotice = '(이 번역본에는 본문이 없거나 앞뒤 절에 포함되어 있습니다)';
+// 빈 절 자리에 보여 주는 앱 안내 kEmptyVerseNotice는 models/verse_ref.dart 한 곳에 있다.
+// 성경 본문이 아니다 — 화면에 그릴 때만 쓰고(verseDisplayText),
+// 복사·카드·말씀메모·듣기에는 절대 넘기지 않는다.
+export '../models/verse_ref.dart' show kEmptyVerseNotice;
 
 /// 장 JSON을 List<String>으로 파싱. isolate(compute)에서 호출되므로 top-level.
 /// 저장된 그대로 돌려준다 — 빈 절은 빈 글('')인 채로 (본문 목록이 하나뿐인 기준).
@@ -165,6 +165,9 @@ class _BibleReadPageState extends State<BibleReadPage>
   // ── 본문 ───────────────────────────────────────────────────
   List<String> verses   = [];
   bool         isLoading = true;
+  // 이 장을 불러오지 못했다. 본문 자리에 안내와 '다시 시도'만 보인다 —
+  // 안내 글을 verses에 넣지 않는다 (말씀처럼 고르고 복사하고 듣게 되므로).
+  bool         _loadFailed = false;
 
   // ── 장 캐시 (이전/다음 장 프리로드용) ────────────────────
   final Map<int, List<String>> _chapterCache = {};
@@ -278,7 +281,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     _loadRibbons();
     _loadBibleText(_currentChapter);
     _loadChapterData(_currentChapter);
-    _saveLastRead();
+    // 읽던 자리(_saveLastRead)는 본문이 펴진 뒤 _loadBibleText가 적는다
   }
 
   @override
@@ -345,6 +348,7 @@ class _BibleReadPageState extends State<BibleReadPage>
   }
 
   Future<void> _saveLastVerse(int v) async {
+    if (_loadFailed || verses.isEmpty) return; // 본문이 없는 장의 절을 읽던 자리로 적지 않는다
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('last_read_verse', v);
   }
@@ -382,6 +386,7 @@ class _BibleReadPageState extends State<BibleReadPage>
   bool _autoListened = false;
 
   Future<void> _startAudio({int? fromVerse}) async {
+    if (_blockedByLoadError()) return;
     if (verses.isEmpty) return;
     if (_inkMode) _toggleInkMode();
     final sel = _prunedSelection().toList()..sort();
@@ -444,6 +449,9 @@ class _BibleReadPageState extends State<BibleReadPage>
         chapter: chapter,
         verses: vs,
       );
+    }, onError: (_) {
+      // 그 장을 못 불러왔다 — 읽을 본문이 없으니 플레이어를 닫는다
+      if (mounted && chapter == _currentChapter) _audio.stop();
     });
   }
 
@@ -509,7 +517,7 @@ class _BibleReadPageState extends State<BibleReadPage>
   }
 
   Future<void> _loadCommentaryMarks(int chapter) async {
-    final ch = await CommentaryService().getChapter(widget.bookKey, chapter);
+    final ch = await CommentaryService().getChapter(widget.bookKey, chapter, version: widget.version);
     if (!mounted || chapter != _currentChapter) return;
     setState(() {
       _commentaryVerses = ch?.coveredVerses() ?? <int>{};
@@ -538,7 +546,9 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   Future<List<String>> _readChapter(int chapter) async {
     final path = 'assets/bible/${widget.version}/${widget.bookKey}/$chapter.json';
-    final raw  = await rootBundle.loadString(path);
+    // cache: false — rootBundle은 실패한 읽기도 붙잡아 두어서, 한 번 못 읽은 장은 '다시 시도'해도 계속 실패한다.
+    // 읽은 장은 _chapterCache가 따로 들고 있다.
+    final raw  = await rootBundle.loadString(path, cache: false);
     // jsonDecode를 isolate에서 실행 — 메인 스레드 프레임 드롭 방지
     final list = await compute(parseChapterJson, raw);
     _chapterCache[chapter] = list;
@@ -558,7 +568,7 @@ class _BibleReadPageState extends State<BibleReadPage>
     // 바로 앞뒤 장 주석도 미리 읽어 둔다 — 넘긴 직후 JSON 해석이 몰리지 않게
     for (final n in [chapter + 1, chapter - 1]) {
       if (n < 1 || n > widget.totalChapters) continue;
-      CommentaryService().getChapter(widget.bookKey, n);
+      CommentaryService().getChapter(widget.bookKey, n, version: widget.version);
     }
   }
 
@@ -569,6 +579,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       setState(() {
         verses = cached;
         isLoading = false;
+        _loadFailed = false;
         _verseKeys.clear();
         // 방어적 초기화 — chapter가 바뀐 직후 선택 잔존 방지
         if (chapter != _currentChapter || _selectedVerses.isNotEmpty) {
@@ -577,6 +588,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       });
       if (_selectedVerses.isEmpty) _barController.reverse();
       _refreshRangeSoon();
+      _saveLastRead();
       // 펼친 장 기록
       ExperienceService.markChapterRead(widget.bookKey, chapter);
       _maybeResume(chapter);
@@ -587,6 +599,7 @@ class _BibleReadPageState extends State<BibleReadPage>
 
     setState(() {
       isLoading = true;
+      _loadFailed = false;
       _verseKeys.clear();
       // 방어적 초기화
       _selectedVerses = <int>{};
@@ -594,20 +607,32 @@ class _BibleReadPageState extends State<BibleReadPage>
     _barController.reverse();
     try {
       final list = await _fetchChapter(chapter);
-      if (!mounted) return;
+      // 기다리는 사이 다른 장으로 넘어갔으면 그 장의 본문을 덮어쓰지 않는다
+      if (!mounted || chapter != _currentChapter) return;
+      if (list.isEmpty) throw const FormatException('빈 장');
       setState(() {
         verses    = list;
         isLoading = false;
+        _loadFailed = false;
       });
       _refreshRangeSoon();
+      // 읽던 자리는 본문을 실제로 편 뒤에만 적는다 (못 불러온 장을 읽던 자리로 남기지 않게)
+      _saveLastRead();
       // 펼친 장 기록
       ExperienceService.markChapterRead(widget.bookKey, chapter);
       _maybeResume(chapter);
       _maybeHighlight(chapter);
       _preloadNeighbors(chapter);
     } catch (e) {
-      if (!mounted) return;
-      setState(() { verses = ['해당 장을 불러올 수 없어요.']; isLoading = false; });
+      if (!mounted || chapter != _currentChapter) return;
+      // 본문은 빈 채로 둔다 → 고르기·복사·카드·말씀메모·듣기가 모두 막힌다 (verses.isEmpty)
+      setState(() {
+        verses = const <String>[];
+        _selectedVerses = <int>{};
+        _loadFailed = true;
+        isLoading = false;
+      });
+      _barController.reverse();
     }
   }
 
@@ -782,12 +807,13 @@ class _BibleReadPageState extends State<BibleReadPage>
       // 캐시 히트면 즉시 새 장 텍스트로, 아니면 잠시 빈 채로
       verses = cached ?? <String>[];
       isLoading = cached == null;
+      _loadFailed = false;
     });
     // 액션바 강제 숨김
     _barController.reverse();
+    // 읽던 자리(_saveLastRead)는 본문이 펴진 뒤 _loadBibleText가 적는다
     _loadBibleText(newChapter);
     _loadChapterData(newChapter);
-    _saveLastRead();
     _audioFollowPage(newChapter);
   }
 
@@ -1033,6 +1059,7 @@ class _BibleReadPageState extends State<BibleReadPage>
       context,
       bookKey: widget.bookKey,
       chapter: _currentChapter,
+      version: widget.version,
       highlightVerse: focusVerse,
       onOpenChapter: (ch) {
         Navigator.pop(context);
@@ -1101,8 +1128,14 @@ class _BibleReadPageState extends State<BibleReadPage>
       await _startAudio(fromVerse: fromVerse);
       return;
     }
-    final vs = await _fetchChapter(chapter);
-    if (!mounted) return;
+    final List<String> vs;
+    try {
+      vs = await _fetchChapter(chapter);
+    } catch (_) {
+      if (mounted) _snack('그 장을 불러오지 못했어요. 잠시 뒤에 다시 해 주세요.');
+      return;
+    }
+    if (!mounted || vs.isEmpty) return;
     if (_inkMode) _toggleInkMode();
     _clearSelection();
     _recordHere();
@@ -1181,6 +1214,7 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 여백 노트 (오른쪽 필기 패널) ───────────────────────────
   void _openMarginNotes() {
+    if (_blockedByLoadError()) return;
     _updateTopVerse();
     _scaffoldKey.currentState?.openEndDrawer();
   }
@@ -1230,8 +1264,16 @@ class _BibleReadPageState extends State<BibleReadPage>
     );
   }
 
+  // 장을 못 불러왔을 때는 절에 딸린 기능(책갈피·여백 노트·묵상·듣기)을 열지 않는다
+  bool _blockedByLoadError() {
+    if (!_loadFailed) return false;
+    _snack('이 장을 불러오지 못했어요. 다시 시도해 주세요.');
+    return true;
+  }
+
   // ── 한 절씩 묵상 ──────────────────────────────────────────
   Future<void> _openMeditation() async {
+    if (_blockedByLoadError()) return;
     final sel = _prunedSelection().toList()..sort();
     final start = sel.isNotEmpty ? sel.first : _topVerse;
     _clearSelection();
@@ -1478,6 +1520,7 @@ class _BibleReadPageState extends State<BibleReadPage>
 
   // ── 책갈피 시트 ─────────────────────────────────────────────
   void _showRibbons() {
+    if (_blockedByLoadError()) return;
     final sel = _prunedSelection().toList()..sort();
     _updateTopVerse();
     final here = ReadingSpot(
@@ -1760,7 +1803,13 @@ class _BibleReadPageState extends State<BibleReadPage>
                     duration: const Duration(milliseconds: 220),
                     switchInCurve: Curves.easeOut,
                     switchOutCurve: Curves.easeIn,
-                    child: !ready
+                    child: !ready && isCurrent && _loadFailed
+                        ? _ChapterLoadError(
+                            key: ValueKey('err-$ch'),
+                            isDark: isDark,
+                            onRetry: () => _loadBibleText(_currentChapter),
+                          )
+                        : !ready
                         ? _VerseSkeleton(
                             key: ValueKey('sk-$ch'),
                             isDark: isDark,
@@ -2320,6 +2369,7 @@ class _BibleReadPageState extends State<BibleReadPage>
                     : _paragraphs(verses, _currentChapter, isDark, textColor, primary,
                         interactive: true)),
                 ChapterEndSection(
+                  version: widget.version,
                   bookKey: widget.bookKey,
                   chapter: _currentChapter,
                   totalChapters: widget.totalChapters,
@@ -2608,6 +2658,50 @@ extension _VerseLinesView on _BibleReadPageState {
         child: GestureDetector(onTap: () => _selectVerse(verseNum), child: card),
       );
     });
+  }
+}
+
+// ── 장을 못 불러왔을 때 ────────────────────────────────────────
+// 본문 글꼴(명조)이 아닌 앱 글꼴로, 절 번호 없이 — 말씀처럼 보이지 않게.
+class _ChapterLoadError extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onRetry;
+  const _ChapterLoadError({super.key, required this.isDark, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A);
+    final sub = isDark ? const Color(0xFF7A90A4) : const Color(0xFF6B6558);
+    final primary = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: EdgeInsets.only(
+          left: 32, right: 32,
+          top: MediaQuery.of(context).padding.top + kToolbarHeight, bottom: 130),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('이 장을 불러오지 못했어요',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: text)),
+            const SizedBox(height: 8),
+            Text('잠시 뒤에 다시 시도해 주세요.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: sub)),
+            const SizedBox(height: 20),
+            OutlinedButton(
+              key: const ValueKey('chapter-retry'),
+              onPressed: onRetry,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primary,
+                side: BorderSide(color: primary.withValues(alpha: 0.6)),
+              ),
+              child: const Text('다시 시도'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

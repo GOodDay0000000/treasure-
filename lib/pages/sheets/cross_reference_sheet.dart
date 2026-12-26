@@ -3,13 +3,12 @@
 // 특정 구절의 교차참조 목록을 보여주는 바텀 시트.
 // 탭하면 onSelect(ref) 콜백 호출 — 부모가 네비게이션 처리.
 
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../services/cross_reference_service.dart';
+import '../../services/verse_numbering.dart';
 import '../../l10n/app_strings.dart';
 
-class CrossReferenceSheet extends StatelessWidget {
+class CrossReferenceSheet extends StatefulWidget {
   final String version;      // 현재 번역본
   final String bookKey;
   final int chapter;
@@ -26,7 +25,23 @@ class CrossReferenceSheet extends StatelessWidget {
   });
 
   @override
+  State<CrossReferenceSheet> createState() => _CrossReferenceSheetState();
+}
+
+class _CrossReferenceSheetState extends State<CrossReferenceSheet> {
+  // 참조와 본문을 한 번만 읽는다 (자료의 KJV 절 번호 → 이 번역본 절 번호, 말씀 없는 참조는 뺌)
+  late final Future<List<CrossRefCard>> _cards = CrossReferenceService()
+      .getCards(widget.version, widget.bookKey, widget.chapter, widget.verse);
+
+  @override
   Widget build(BuildContext context) {
+    final version = widget.version, bookKey = widget.bookKey;
+    final chapter = widget.chapter;
+    final onSelect = widget.onSelect;
+    // 합쳐진 절이면 '7:8–9'처럼 함께 다루는 범위를 그대로 밝힌다
+    final verse = VerseNumbering.sourceSpan(
+            version, bookKey, chapter, widget.verse)
+        .label;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF0D1B2A) : Colors.white;
     final primary = Theme.of(context).colorScheme.primary;
@@ -83,9 +98,8 @@ class CrossReferenceSheet extends StatelessWidget {
             const SizedBox(height: 12),
             Divider(height: 1, color: divColor),
             Expanded(
-              child: FutureBuilder<List<CrossRef>>(
-                future: CrossReferenceService()
-                    .getReferences(bookKey, chapter, verse),
+              child: FutureBuilder<List<CrossRefCard>>(
+                future: _cards,
                 builder: (_, snap) {
                   if (snap.connectionState != ConnectionState.done) {
                     return const Center(child: CircularProgressIndicator());
@@ -114,13 +128,12 @@ class CrossReferenceSheet extends StatelessWidget {
                     itemCount: refs.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (_, i) => _RefCard(
-                      version: version,
-                      ref: refs[i],
+                      card: refs[i],
                       cardBg: cardBg,
                       primary: primary,
                       text: text,
                       sub: sub,
-                      onTap: () => onSelect(refs[i]),
+                      onTap: () => onSelect(refs[i].ref),
                     ),
                   );
                 },
@@ -134,14 +147,12 @@ class CrossReferenceSheet extends StatelessWidget {
 }
 
 class _RefCard extends StatelessWidget {
-  final String version;
-  final CrossRef ref;
+  final CrossRefCard card;
   final Color cardBg, primary, text, sub;
   final VoidCallback onTap;
 
   const _RefCard({
-    required this.version,
-    required this.ref,
+    required this.card,
     required this.cardBg,
     required this.primary,
     required this.text,
@@ -149,19 +160,9 @@ class _RefCard extends StatelessWidget {
     required this.onTap,
   });
 
-  Future<String?> _loadVerseText() async {
-    try {
-      final path = 'assets/bible/$version/${ref.bookKey}/${ref.chapter}.json';
-      final raw = await rootBundle.loadString(path);
-      final list = jsonDecode(raw) as List;
-      final idx = ref.verse - 1;
-      if (idx >= 0 && idx < list.length) return list[idx].toString();
-    } catch (_) {}
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final ref = card.ref;
     final bookName = BibleBookNames.get(ref.bookKey, AppLocale.current);
     return Material(
       color: cardBg,
@@ -179,23 +180,21 @@ class _RefCard extends StatelessWidget {
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$bookName ${ref.chapter}:${ref.verse}',
+                  Text('$bookName ${ref.chapter}:${ref.verseLabel}',
                       style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: primary)),
                   const SizedBox(height: 4),
-                  FutureBuilder<String?>(
-                    future: _loadVerseText(),
-                    builder: (_, snap) {
-                      final t = snap.data ?? '...';
-                      return Text(t,
+                  // 장을 불러오지 못하면 말씀처럼 보이지 않게 안내 글로
+                  card.failed
+                      ? Text('불러올 수 없어요',
+                          style: TextStyle(fontSize: 12, color: sub, height: 1.5))
+                      : Text(card.text ?? '',
                           style: TextStyle(
                               fontSize: 12, color: text, height: 1.5),
                           maxLines: 3,
-                          overflow: TextOverflow.ellipsis);
-                    },
-                  ),
+                          overflow: TextOverflow.ellipsis),
                 ],
               )),
               Icon(Icons.chevron_right_rounded, color: sub, size: 18),

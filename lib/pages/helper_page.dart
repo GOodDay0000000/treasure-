@@ -59,7 +59,7 @@ class _HelperPageState extends State<HelperPage> {
   Future<void> _openExtra(HelperExtra e) async {
     switch (e.type) {
       case 'commentary':
-        await showCommentaryPanel(context, bookKey: e.book, chapter: e.chapter, highlightVerse: e.verse);
+        await showCommentaryPanel(context, bookKey: e.book, chapter: e.chapter, version: _version, highlightVerse: e.verse);
       case 'hymn':
         await showHymnPanel(context, bookKey: e.book, chapter: e.chapter, highlightVerse: e.verse);
       case 'story':

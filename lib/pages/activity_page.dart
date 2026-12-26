@@ -114,7 +114,7 @@ class _MyRecordsSectionState extends State<MyRecordsSection> {
                   icon: TG.alpha,
                   iconColor: const Color(0xFF5C7FA3),
                   title: '원어 사전',
-                  subtitle: '히브리어 8,274 · 헬라어 5,689',
+                  subtitle: '히브리어 8,270 · 헬라어 5,689',
                   isDark: isDark,
                   divColor: div,
                   showDivider: false,

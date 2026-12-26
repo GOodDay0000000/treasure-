@@ -12,6 +12,12 @@
 //   - 한글 이름이 그 사람/장소가 나오는 개역한글 구절에 실제로 있는지 확인 (없으면 문제로 보고)
 //   - 가족 관계는 같은 목록 안의 인물만 한글 이름으로 잇는다
 //
+// 3) 구절 칩 거르기 (merge --write 뒤에 반드시)
+//   python -I tools/names/fix_refs.py
+//   - merge 는 TIPNR 구절을 앞에서 다섯 개 그대로 옮기므로, 같은 이름의 다른 사람·다른 곳 구절과
+//     이름 없이 칭호만 나오는 구절('가이사', '바로')이 섞인다. fix_refs.py 가 본문에 이름이 있는 절만
+//     남기고, 빼기 표(DROP)의 절을 빼고, 성경 순서로 늘어놓는다.
+//
 // 번역 묶음 out_N.json 형식: [{key, title_ko, aliases_ko:[], summary_ko}]
 
 import 'dart:convert';

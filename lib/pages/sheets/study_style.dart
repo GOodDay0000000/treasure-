@@ -169,11 +169,12 @@ Future<void> openRef(BuildContext context, String ref) async {
   ));
 }
 
-/// 지금 고른 번역본의 절 글
-Future<String> loadVerseText(String ref) async {
+/// 지금 고른 번역본의 절 글. [version]을 주면 그 번역본의 글
+/// (통계처럼 개역한글에서 센 숫자 옆에는 개역한글 본문이 와야 한다).
+Future<String> loadVerseText(String ref, {String? version}) async {
   final p = ref.split(':');
-  final prefs = await SharedPreferences.getInstance();
-  final version = prefs.getString('last_version') ?? kDefaultVersion;
+  version ??= (await SharedPreferences.getInstance()).getString('last_version') ??
+      kDefaultVersion;
   try {
     final l = jsonDecode(await rootBundle
         .loadString('assets/bible/$version/${p[0]}/${p[1]}.json')) as List;
@@ -187,13 +188,17 @@ Future<String> loadVerseText(String ref) async {
 class VerseQuote extends StatefulWidget {
   final String verseRef;
   final String? trailing;
-  VerseQuote(this.verseRef, {this.trailing}) : super(key: ValueKey('quote-$verseRef'));
+  /// 비워 두면 지금 읽는 번역본. 'korv'처럼 주면 늘 그 번역본의 글을 보여 준다
+  final String? version;
+  VerseQuote(this.verseRef, {this.trailing, this.version})
+      : super(key: ValueKey('quote-$verseRef'));
   @override
   State<VerseQuote> createState() => _VerseQuoteState();
 }
 
 class _VerseQuoteState extends State<VerseQuote> {
-  late final Future<String> _text = loadVerseText(widget.verseRef);
+  late final Future<String> _text =
+      loadVerseText(widget.verseRef, version: widget.version);
 
   @override
   Widget build(BuildContext context) {

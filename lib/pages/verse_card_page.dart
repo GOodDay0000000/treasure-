@@ -500,6 +500,7 @@ class VersePickerSheetState extends State<VersePickerSheet> {
   Timer? _wait;
   List<VerseHit> _hits = const [];
   bool _searching = false;
+  String? _noVerse; // 적은 구절이 그 장에 없는 절일 때의 안내 ('요 3:99')
 
   @override
   void initState() {
@@ -523,6 +524,7 @@ class VersePickerSheetState extends State<VersePickerSheet> {
     if (q.isEmpty) {
       setState(() {
         _hits = const [];
+        _noVerse = null;
         _searching = false; // 찾는 중에 칸을 비우면 '찾고 있어요'가 남던 것
       });
       return;
@@ -531,14 +533,21 @@ class VersePickerSheetState extends State<VersePickerSheet> {
     final text = await VerseSearch.load(widget.version);
     var hits = <VerseHit>[];
     final ref = VerseSearch.parse(q);
+    String? noVerse;
     if (ref != null) {
       final ch = text[ref.bookKey]?[ref.chapter - 1] ?? const <String>[];
       final from = ref.verse ?? 1;
-      for (var v = from; v <= ch.length && v < from + (ref.verse == null ? ch.length : 6); v++) {
-        if (ch[v - 1].trim().isNotEmpty) hits.add(VerseHit(ref.bookKey, ref.chapter, v, ch[v - 1]));
+      // 그 장에 없는 절을 적었으면 ('요 3:99', '요 3:16-99') 다른 절을 대신 보여 주지 않고 없다고 알린다
+      final last = ref.lastVerse ?? ref.endVerse ?? from;
+      if (ref.verse != null && ch.isNotEmpty && (from > ch.length || last > ch.length)) {
+        noVerse = '이 장은 ${ch.length}절까지 있어요';
+      } else {
+        for (var v = from; v <= ch.length && v < from + (ref.verse == null ? ch.length : 6); v++) {
+          if (ch[v - 1].trim().isNotEmpty) hits.add(VerseHit(ref.bookKey, ref.chapter, v, ch[v - 1]));
+        }
       }
     }
-    if (hits.isEmpty) hits = (await VerseSearch.search(widget.version, q)).take(60).toList();
+    if (hits.isEmpty && noVerse == null) hits = (await VerseSearch.search(widget.version, q)).take(60).toList();
     if (!mounted) return;
     final now = _field.text.trim();
     if (now != q) {
@@ -548,6 +557,7 @@ class VersePickerSheetState extends State<VersePickerSheet> {
     }
     setState(() {
       _hits = hits;
+      _noVerse = noVerse;
       _searching = false;
     });
   }
@@ -587,7 +597,7 @@ class VersePickerSheetState extends State<VersePickerSheet> {
                             ? '찾고 있어요…'
                             : _field.text.trim().isEmpty
                                 ? '적을 말씀을 찾아보세요'
-                                : '찾은 말씀이 없어요',
+                                : _noVerse ?? '찾은 말씀이 없어요',
                         style: TextStyle(fontSize: 15, color: sub)))
                 : ListView.separated(
                     itemCount: _hits.length,

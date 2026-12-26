@@ -52,7 +52,7 @@ class _Engine {
   }
 }
 
-Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 40));
+Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 150)); // 여러 시험이 함께 돌 때도 넉넉하게
 
 (AudioBible, _Engine) make({bool web = false}) {
   final e = _Engine(web: web);

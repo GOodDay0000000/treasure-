@@ -55,7 +55,14 @@ class MainNavigationPageState extends State<MainNavigationPage> {
       (TG.share, '나눔'),
       (TG.person, '마이'),
     ];
-    return Scaffold(
+    // 폰 뒤로 버튼: 다른 탭에서는 먼저 성경 탭으로, 성경 탭에서는 앱을 닫는다.
+    // 탭 위에 연 화면·시트는 저마다 길(route)이라 이 화면이 맨 위일 때만 여기로 온다 → 그쪽은 늘 하던 대로 닫힌다.
+    return PopScope(
+      canPop: _currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) goToTab(0);
+      },
+      child: Scaffold(
       backgroundColor: bg,
       body: IndexedStack(
         index: _currentIndex,
@@ -97,6 +104,7 @@ class MainNavigationPageState extends State<MainNavigationPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }

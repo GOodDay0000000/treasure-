@@ -143,7 +143,7 @@ class DictionaryCatalog {
           e.pronunciation == q ||
           e.meaning.split(RegExp(r',\s*')).contains(q);
       final s = exact ? 3 : (e.pronunciation.contains(q) || e.meaning.contains(q)) ? 2 : 1;
-      final code = '${e.isHebrew ? 'H' : 'G'}${e.id}';
+      final code = '${e.isHebrew ? 'H' : 'G'}${e.displayId}';
       hits.add(SearchHit(
         kind: e.isHebrew ? '히브리어 · $code' : '헬라어 · $code',
         title: e.pronunciation,
@@ -172,7 +172,9 @@ class DictionaryCatalog {
       final s = score(w.word, false);
       if (s == 0) continue;
       final top = w.top(3);
+      // 여러 낱말을 함께 센 수이면 그 안내를 같이 보여 준다 (통계 쪽과 같은 글)
       final text = '개역한글에서 ${comma(w.total)}절에 나와요. '
+          '${w.note.isEmpty ? '' : '${w.note} '}'
           '${top.map((x) => '${bookNameOf(stats.books[x.$1].key)} ${x.$2}절').join(', ')} 순으로 많아요.';
       hits.add(SearchHit(
         kind: '통계',
@@ -932,9 +934,12 @@ class _ArticleSheet extends StatelessWidget {
             if (article.refs.isNotEmpty) ...[
               const SizedBox(height: 18),
               Text(
-                  article.refCount > article.refs.length
-                      ? '처음 나오는 곳 · 모두 ${article.refCount}절'
-                      : '나오는 곳',
+                  // refCount < 0 = 모두 몇 절인지 믿을 수 없는 기사 (다른 사람·곳의 절을 뺀 기사) → 수를 말하지 않는다
+                  article.refCount < 0
+                      ? '처음 나오는 곳'
+                      : article.refCount > article.refs.length
+                          ? '처음 나오는 곳 · 모두 ${article.refCount}절'
+                          : '나오는 곳',
                   style: TextStyle(fontSize: 13,
                       fontWeight: FontWeight.w600, color: sub)),
               const SizedBox(height: 8),
