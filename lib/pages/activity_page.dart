@@ -155,7 +155,7 @@ class _MyRecordsSectionState extends State<MyRecordsSection> {
                   icon: TG.kids,
                   iconColor: const Color(0xFFF4A64C),
                   title: '어린이 성경',
-                  subtitle: '성경 이야기 48편 · 들려주기 · 외울 말씀',
+                  subtitle: '성경 이야기 64편 · 들려주기 · 외울 말씀',
                   isDark: isDark,
                   divColor: div,
                   showDivider: false,

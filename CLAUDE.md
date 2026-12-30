@@ -92,7 +92,7 @@ assets/
 │   ├── cross_references.json (5.5MB - OpenBible.info CC BY 4.0, 29,321절·338,605참조, tools/build_cross_ref.py)
 │   ├── book_info.json        (66권 메타 + 머리말: 이 책은·내용 구분(장 범위)·그리스도와 이 책·저자 견해 — tools/book_intro/merge.py, 직접 쓴 글)
 │   ├── topics.json           (30주제(2026-12-26 +10): 뜻·낱말 풀이·성경 속 흐름·말씀 모음·견해 차이 — 원고 tools/topics/topics_src.py, build_topics.py가 구절·인용·원어 번호 검사. 직접 고치지 말 것)
-│   ├── background.json       (49항목)
+│   ├── background.json       (49항목 — 2026-12-31 전 항목을 본문·사료와 대조해 고침, 확인 안 되는 '재미있는 사실'은 뺌. test/content_background_test.dart가 인용·구절 검사)
 │   ├── bible_stats.json      (개역한글 본문에서 직접 센 통계 — tools/stats/build_stats.py + words.json. 본문 고치면 다시 실행)
 │   ├── bible_dictionary_ko.json (성경 사전 636항목 - 이스턴 1897 공개도메인 요약 번역, 편집 주 포함.
 │   │                          2026-12-12 +149: 도량형·화폐·동식물·물건·옷·절기·제사·풍습·직분·지형, tools/bible_dictionary/add_terms.py + terms2/,
@@ -193,6 +193,7 @@ assets/
 - 침례/세례 (2026-12-10 대조): 1961 개역한글판은 대부분 '침례'이고 행 2:38 · 고전 1:14–17만 '세례' (위키문헌 개역한글판과 88절 대조).
   우리 korv는 그 5절까지 '침례'로 되어 있어서 바로잡음.
 - 오타 하나 더 (2026-12-18): 빌 4:19 '영광 가운게' → '가운데'
+- 오타 더 (2026-12-31): 행 8:28 '아사야' → '이사야' (30절·KJV 대조), 에 4:9 '모드드개' → '모르드개', '궁휼' 3곳 → '긍휼'
 - 오타 하나 더 (2026-12-26): 수 1:5 '너의 함께' → '너와 함께' (수 3:7·1:9·KJV·和合本 대조). 시 16:11은 KJV·和合本의 '주의 앞에는 기쁨이…' 구절이 우리 본문에 없음(위키문헌도 같음) — 종이 성경 대조 필요, 그때까지 오늘의 말씀·도우미에서 뺌
 - 오타 하나 더 (2026-12-24): 렘 49:38 '엘림' → '엘람' (앞뒤 절·KJV·和合本 대조)
 - 두 번째 검토에서 고친 것 (2026-12-24, 본문·홈·검색·듣기·트래커·메모 — 여러 검토자 + 재검토, test/review2_*_test.dart):
@@ -251,7 +252,7 @@ assets/
 - test/reading_plan_test.dart
 
 ### 어린이 성경 (2026-12-10, kids_bible_page.dart): 활동 탭 · 홈 단축 '어린이'
-- 48편 (구약 26 · 신약 22), assets/data/kids_bible.json — 성경 본문을 바탕으로 새로 쓴 이야기 (다른 어린이 성경을 옮기지 않음, 초안 tools/kids_bible/)
+- 64편 (구약 34 · 신약 30, 2026-12-31 +16: tools/kids_bible/out_5.json + check_new.py, 있던 48편도 본문 대조해 38곳 고침. 진도는 id로 저장하므로 id는 바꾸지 말 것), assets/data/kids_bible.json — 성경 본문을 바탕으로 새로 쓴 이야기 (다른 어린이 성경을 옮기지 않음, 초안 tools/kids_bible/)
 - 이야기 + 성경에서 읽기 + '성경은 이렇게 말해요' 핵심 구절 2~3절(tools/kids_bible/key_verses.json, 개역한글 본문 그대로) + 외울 말씀(개역한글 본문에서 불러옴) + 이야기 나눠요 + 기도, 들려주기(AudioBible), 다 읽음 별 'kids_read'
 - 사람 감수 아직 (교회 교사·부모가 한 번 읽어 보면 좋음). test/kids_bible_test.dart
 

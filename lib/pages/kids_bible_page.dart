@@ -1,6 +1,6 @@
 // lib/pages/kids_bible_page.dart
 //
-// 어린이 성경 — 창조부터 바울까지 48편의 이야기.
+// 어린이 성경 — 창조부터 바울까지 64편의 이야기.
 // 이야기 글은 성경 본문을 바탕으로 이 앱을 위해 새로 쓴 것 (assets/data/kids_bible.json,
 // tools/kids_bible/). 다른 어린이 성경을 옮기지 않아 저작권 걱정이 없다.
 // 외울 말씀은 개역한글(공개 도메인) 본문에서 그대로 불러온다.
@@ -257,7 +257,7 @@ class _KidsBiblePageState extends State<KidsBiblePage> {
                   ]),
                 ),
               ),
-              header('구약 이야기', '${ot.length}편 · 창조부터 다니엘까지'),
+              header('구약 이야기', '${ot.length}편 · 창조부터 요나까지'),
               grid(ot),
               header('신약 이야기', '${nt.length}편 · 예수님과 교회'),
               grid(nt),
