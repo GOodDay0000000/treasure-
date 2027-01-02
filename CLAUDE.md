@@ -254,7 +254,11 @@ assets/
 ### 어린이 성경 (2026-12-10, kids_bible_page.dart): 활동 탭 · 홈 단축 '어린이'
 - 64편 (구약 34 · 신약 30, 2026-12-31 +16: tools/kids_bible/out_5.json + check_new.py, 있던 48편도 본문 대조해 38곳 고침. 진도는 id로 저장하므로 id는 바꾸지 말 것), assets/data/kids_bible.json — 성경 본문을 바탕으로 새로 쓴 이야기 (다른 어린이 성경을 옮기지 않음, 초안 tools/kids_bible/)
 - 이야기 + 성경에서 읽기 + '성경은 이렇게 말해요' 핵심 구절 2~3절(tools/kids_bible/key_verses.json, 개역한글 본문 그대로) + 외울 말씀(개역한글 본문에서 불러옴) + 이야기 나눠요 + 기도, 들려주기(AudioBible), 다 읽음 별 'kids_read'
-- 사람 감수 아직 (교회 교사·부모가 한 번 읽어 보면 좋음). test/kids_bible_test.dart
+- 새 화면·그림 (2027-01-02, 사용자 요청 'ui·아이콘 다 바꾸기'): 이모지를 없애고 이야기마다 앱이 직접 그린 그림 한 장 (sheets/kids_art.dart 도구·KidsScene(id) + kids_scenes_1~4.dart, 120×90 그림판, 그림 파일·인터넷 없음).
+  그림 규칙: 하나님·예수님·성령님·천사를 사람으로 그리지 않음(빛·빈 십자가·열린 무덤·떡과 물고기 등 본문에 나오는 것으로), 예수님 자리에 홀로 선 사람도 두지 않음, 다른 사람은 얼굴 없는 단순한 모습, 본문에 있는 것만, 글자 없음.
+  그림 보기: KIDS_ART_SHEET=1|2|3|4|all flutter test test/kids_art_sheet_test.dart → build/kids_art/sheet_*.png, 화면 보기: KIDS_PAGE_SHOT=1 flutter test test/kids_bible_page_test.dart
+  목록 = 이어서 읽기 큰 카드 + 별 n/64 + 구약|신약 + 그림 카드 두 줄, 이야기 = 큰 그림 + 아래 막대 [앞 이야기][들려주기][다음 이야기] + 끝에 다음 이야기 카드. 단추는 TIcon (TG.star·heart·talk·pray·play·pause 등). json의 emoji 칸은 남겨 두되 화면에서 안 씀
+- 사람 감수 아직 (교회 교사·부모가 한 번 읽어 보면 좋음 — 이야기 글과 그림 64장). test/kids_bible_test.dart · kids_bible_page_test.dart · kids_art_test.dart
 
 ### 말씀메모 (2026-11-26 북마크·형광펜·묵상 노트 통합)
 - 이름은 앱 전체에서 '말씀메모' 하나 (본문 액션바, ⋮ 메뉴, 홈 단축, 활동 내 기록, 사전 탭 아이콘)

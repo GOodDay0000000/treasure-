@@ -325,7 +325,7 @@ void main() {
           home: KidsStoryPage(stories: [story('a', 'genesis'), story('b', 'exodus')], index: 0)));
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.textContaining('이야기 b →'));
+      await tester.tap(find.text('다음 이야기'));
       await tester.pump();
       await tester.pump();
 

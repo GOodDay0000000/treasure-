@@ -5,9 +5,12 @@
 // tools/kids_bible/). 다른 어린이 성경을 옮기지 않아 저작권 걱정이 없다.
 // 외울 말씀은 개역한글(공개 도메인) 본문에서 그대로 불러온다.
 // 들려주기는 음성 성경(AudioBible, 기기 음성)을 그대로 쓴다.
+// 그림은 앱이 직접 그린다 (sheets/kids_art.dart KidsScene) — 이모지·그림 파일 없음.
+// 아이콘은 보물 아이콘(TIcon). 화살표만 Material.
 // SharedPreferences 'kids_read' = 다 읽은 이야기 id 목록
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +21,8 @@ import '../models/verse_ref.dart';
 import '../services/audio_bible_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
+import 'sheets/kids_art.dart';
+import 'sheets/treasure_icons.dart';
 
 class KidsStory {
   final String id;
@@ -80,8 +85,48 @@ class KidsStory {
   }
 }
 
+
 const _kidsGold = Color(0xFFC9A84C);
 const _sky = Color(0xFF5BA4D9);
+const _navy = Color(0xFF0D1B2A);
+const _rose = Color(0xFFE57373);
+
+// 두 화면이 함께 쓰는 색 (밝은 화면·어두운 화면)
+class _Pal {
+  final bool dark;
+  const _Pal(this.dark);
+  Color get text => dark ? const Color(0xFFE8E3D8) : const Color(0xFF3A2E1F);
+  Color get sub => dark ? const Color(0xFF9AAEC0) : const Color(0xFF7A6A52);
+  Color get card => dark ? const Color(0xFF1B2D3F) : Colors.white;
+  Color get line => dark ? const Color(0xFF2B4058) : const Color(0xFFEFE6D2);
+
+  /// 밝은 종이 위에서도 읽히는 글자색 (금색·하늘색은 그대로 쓰면 흐리다)
+  Color deep(Color c) => dark ? c : Color.lerp(c, const Color(0xFF3A2E1F), 0.42)!;
+
+  /// 옅게 물든 바탕
+  Color wash(Color c) => c.withValues(alpha: dark ? 0.14 : 0.11);
+}
+
+Color _tintOf(KidsStory s) => s.newTestament ? _sky : _kidsGold;
+
+/// 제목이 낱말 가운데에서 끊기지 않게 ('만 / 드셨어요') 낱말 안 글자 사이에
+/// 보이지 않는 이음 표(U+2060)를 넣는다 → 줄은 띄어 쓴 자리에서만 바뀐다.
+/// 화면 읽어 주기에는 원래 글을 넘긴다 (semanticsLabel).
+String kidsKeepWords(String s) {
+  final out = StringBuffer();
+  int? prev;
+  for (final r in s.runes) {
+    final space = r == 0x20 || r == 0x0A;
+    if (prev != null && !space && prev != 0x20 && prev != 0x0A) out.writeCharCode(0x2060);
+    out.writeCharCode(r);
+    prev = r;
+  }
+  return out.toString();
+}
+
+/// 그림(4:3)이 화면 높이의 0.45를 넘지 않는 폭 — 낮고 넓은 창에서 그림만 보이지 않게
+double _sceneMaxWidth(BuildContext context) =>
+    math.min(520.0, MediaQuery.sizeOf(context).height * 0.45 * 4 / 3);
 
 // ── 이야기 목록 ─────────────────────────────────────────────
 class KidsBiblePage extends StatefulWidget {
@@ -93,14 +138,16 @@ class KidsBiblePage extends StatefulWidget {
 class _KidsBiblePageState extends State<KidsBiblePage> {
   List<KidsStory> _stories = [];
   Set<String> _read = {};
+  bool _failed = false;
+
+  /// 보고 있는 쪽 (구약·신약). 저장하지 않고, 처음엔 이어 읽을 이야기가 있는 쪽.
+  bool? _nt;
 
   @override
   void initState() {
     super.initState();
     _load();
   }
-
-  bool _failed = false;
 
   Future<void> _load() async {
     List<KidsStory> s;
@@ -115,6 +162,10 @@ class _KidsBiblePageState extends State<KidsBiblePage> {
     setState(() {
       _stories = s;
       _read = (prefs.getStringList('kids_read') ?? <String>[]).toSet();
+      if (_nt == null) {
+        final next = s.indexWhere((e) => !_read.contains(e.id));
+        _nt = next >= 0 && s[next].newTestament;
+      }
     });
   }
 
@@ -125,206 +176,404 @@ class _KidsBiblePageState extends State<KidsBiblePage> {
     ).then((_) => _load());
   }
 
+  void _info() => showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('어린이 성경 이야기'),
+          content: const Text(
+            '성경 본문을 바탕으로 이 앱을 위해 새로 쓴 이야기예요. '
+            '다른 어린이 성경 책을 옮기지 않았어요.\n\n'
+            '이야기마다 성경 어디에 나오는지 적혀 있으니, 아이와 함께 본문도 펼쳐 보세요. '
+            '외울 말씀은 개역한글 성경 그대로예요.\n\n'
+            '들려주기는 기기에 있는 음성으로 읽어 줘요.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('알겠어요')),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pal = _Pal(isDark);
     final bg = isDark ? const Color(0xFF0D1B2A) : const Color(0xFFFFFBF2);
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF3A2E1F);
-    final sub = isDark ? const Color(0xFF7A90A4) : const Color(0xFF8A7A62);
-    final ot = _stories.where((s) => !s.newTestament).toList();
-    final nt = _stories.where((s) => s.newTestament).toList();
+    final nt = _nt ?? false;
+    final list = _stories.where((s) => s.newTestament == nt).toList();
     final nextIdx = _stories.indexWhere((s) => !_read.contains(s.id));
-
-    Widget grid(List<KidsStory> list) => SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 200,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.92,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              (_, i) {
-                final s = list[i];
-                return _StoryCard(
-                  story: s,
-                  read: _read.contains(s.id),
-                  isDark: isDark,
-                  onTap: () => _open(_stories.indexOf(s)),
-                );
-              },
-              childCount: list.length,
-            ),
-          ),
-        );
-
-    Widget header(String t, String note) => SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(t, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: text)),
-              const SizedBox(width: 8),
-              Text(note, style: TextStyle(fontSize: 12.5, color: sub)),
-            ]),
-          ),
-        );
+    final ts = MediaQuery.textScalerOf(context);
 
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
         backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('어린이 성경', style: TextStyle(fontWeight: FontWeight.w900, color: text)),
+        title: Text('어린이 성경', style: TextStyle(fontWeight: FontWeight.w900, color: pal.text)),
         centerTitle: true,
         actions: [
           IconButton(
             tooltip: '이 이야기들은',
-            icon: Icon(Icons.info_outline_rounded, color: sub),
-            onPressed: () => showDialog(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('어린이 성경 이야기'),
-                content: const Text(
-                  '성경 본문을 바탕으로 이 앱을 위해 새로 쓴 이야기예요. '
-                  '다른 어린이 성경 책을 옮기지 않았어요.\n\n'
-                  '이야기마다 성경 어디에 나오는지 적혀 있으니, 아이와 함께 본문도 펼쳐 보세요. '
-                  '외울 말씀은 개역한글 성경 그대로예요.\n\n'
-                  '들려주기는 기기에 있는 음성으로 읽어 줘요.',
-                ),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('알겠어요')),
-                ],
-              ),
-            ),
+            icon: TIcon(TG.help, color: pal.sub),
+            onPressed: _info,
           ),
         ],
       ),
       body: _stories.isEmpty
           ? Center(
               child: _failed
-                  ? Text('이야기를 불러오지 못했어요', style: TextStyle(color: sub))
+                  ? Text('이야기를 불러오지 못했어요', style: TextStyle(color: pal.sub))
                   : const CircularProgressIndicator())
           : CustomScrollView(slivers: [
               SliverToBoxAdapter(
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? const [Color(0xFF1B2D3F), Color(0xFF243B55)]
-                          : const [Color(0xFFFFF1CC), Color(0xFFDDEEFF)],
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Row(children: [
-                    const Text('⛵', style: TextStyle(fontSize: 40)),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('성경 이야기 보물찾기',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: text)),
-                        const SizedBox(height: 4),
-                        Text('${_read.length} / ${_stories.length}개 이야기를 찾았어요',
-                            style: TextStyle(fontSize: 13, color: sub)),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: _read.length / _stories.length,
-                            minHeight: 8,
-                            backgroundColor: Colors.white.withValues(alpha: isDark ? 0.08 : 0.7),
-                            valueColor: const AlwaysStoppedAnimation(_kidsGold),
-                          ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        if (nextIdx >= 0)
+                          _ContinueCard(
+                              story: _stories[nextIdx], pal: pal, onTap: () => _open(nextIdx))
+                        else
+                          _AllFoundCard(pal: pal),
+                        const SizedBox(height: 14),
+                        _Progress(read: _read.length, total: _stories.length, pal: pal),
+                        const SizedBox(height: 18),
+                        _TestamentSwitch(
+                          nt: nt,
+                          pal: pal,
+                          onChanged: (v) => setState(() => _nt = v),
                         ),
-                        if (nextIdx >= 0) ...[
-                          const SizedBox(height: 10),
-                          FilledButton.icon(
-                            onPressed: () => _open(nextIdx),
-                            icon: const Icon(Icons.auto_stories_rounded, size: 18),
-                            label: Text('${_stories[nextIdx].order}. ${_stories[nextIdx].title}',
-                                overflow: TextOverflow.ellipsis),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _kidsGold,
-                              foregroundColor: const Color(0xFF0D1B2A),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                        ],
+                        const SizedBox(height: 10),
+                        Text(
+                          nt ? '${list.length}편 · 예수님과 교회' : '${list.length}편 · 창조부터 요나까지',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12.5, color: pal.sub),
+                        ),
+                        const SizedBox(height: 12),
                       ]),
                     ),
-                  ]),
+                  ),
                 ),
               ),
-              header('구약 이야기', '${ot.length}편 · 창조부터 요나까지'),
-              grid(ot),
-              header('신약 이야기', '${nt.length}편 · 예수님과 교회'),
-              grid(nt),
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                sliver: SliverLayoutBuilder(builder: (context, c) {
+                  // 폰은 두 칸, 넓은 화면은 칸을 늘린다
+                  final w = c.crossAxisExtent;
+                  final cols = w < 640 ? 2 : (w / 250).floor();
+                  final cw = (w - 12 * (cols - 1)) / cols;
+                  // 그림(4:3) + 제목 세 줄 + 구절 한 줄 — 글자 크기 설정만큼 높이를 늘린다
+                  final extent = 6 + (cw - 12) * 0.75 + 8 +
+                      ts.scale(15) * 1.3 * 3 + 4 + ts.scale(11.5) * 1.3 + 14;
+                  return SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: extent,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) {
+                        final s = list[i];
+                        return _StoryCard(
+                          key: ValueKey('kids-card-${s.id}'),
+                          story: s,
+                          read: _read.contains(s.id),
+                          pal: pal,
+                          onTap: () => _open(_stories.indexOf(s)),
+                        );
+                      },
+                      childCount: list.length,
+                    ),
+                  );
+                }),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 36)),
             ]),
     );
   }
 }
 
+// 맨 위 큰 카드: 아직 안 읽은 다음 이야기
+class _ContinueCard extends StatelessWidget {
+  final KidsStory story;
+  final _Pal pal;
+  final VoidCallback onTap;
+  const _ContinueCard({required this.story, required this.pal, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = _tintOf(story);
+    return Material(
+      key: const ValueKey('kids-continue'),
+      color: pal.card,
+      borderRadius: BorderRadius.circular(26),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: tint.withValues(alpha: 0.45), width: 1.4),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: _sceneMaxWidth(context)),
+                child: KidsScene(id: story.id, radius: 18),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 4, 4),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('이어서 읽기',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w800, color: pal.deep(tint))),
+                    const SizedBox(height: 2),
+                    Text('${story.order}. ${kidsKeepWords(story.title)}',
+                        semanticsLabel: '${story.order}. ${story.title}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: pal.text,
+                            height: 1.3)),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: const BoxDecoration(color: _kidsGold, shape: BoxShape.circle),
+                  child: const TIcon(TG.play, size: 30, color: _navy, accent: _navy),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _AllFoundCard extends StatelessWidget {
+  final _Pal pal;
+  const _AllFoundCard({required this.pal});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: pal.card,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: _kidsGold.withValues(alpha: 0.5), width: 1.4),
+        ),
+        child: Row(children: [
+          const TIcon(TG.starOn, size: 40, color: _kidsGold, accent: _kidsGold),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('이야기를 모두 찾았어요',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: pal.text)),
+              const SizedBox(height: 4),
+              Text('다시 읽고 싶은 이야기를 골라 보세요',
+                  style: TextStyle(fontSize: 13, color: pal.sub)),
+            ]),
+          ),
+        ]),
+      );
+}
+
+// 별 n / 64 + 얇은 금색 줄
+class _Progress extends StatelessWidget {
+  final int read, total;
+  final _Pal pal;
+  const _Progress({required this.read, required this.total, required this.pal});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(children: [
+          const TIcon(TG.starOn, size: 20, color: _kidsGold, accent: _kidsGold),
+          const SizedBox(width: 6),
+          Text('별 $read / $total',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pal.text)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 0 : read / total,
+                minHeight: 5,
+                backgroundColor: pal.line,
+                valueColor: const AlwaysStoppedAnimation(_kidsGold),
+              ),
+            ),
+          ),
+        ]),
+      );
+}
+
+// 구약 | 신약
+class _TestamentSwitch extends StatelessWidget {
+  final bool nt;
+  final _Pal pal;
+  final ValueChanged<bool> onChanged;
+  const _TestamentSwitch({required this.nt, required this.pal, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(String label, bool value, Color tint) {
+      final on = nt == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: on ? tint : Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onChanged(value),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 46),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: on ? _navy : pal.sub)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: pal.card,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: pal.line),
+      ),
+      child: Row(children: [seg('구약', false, _kidsGold), seg('신약', true, _sky)]),
+    );
+  }
+}
+
+// 그림 카드 한 장
 class _StoryCard extends StatelessWidget {
   final KidsStory story;
   final bool read;
-  final bool isDark;
+  final _Pal pal;
   final VoidCallback onTap;
   const _StoryCard({
+    super.key,
     required this.story,
     required this.read,
-    required this.isDark,
+    required this.pal,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF3A2E1F);
-    final sub = isDark ? const Color(0xFF7A90A4) : const Color(0xFF8A7A62);
-    final tint = story.newTestament ? _sky : _kidsGold;
+    final tint = _tintOf(story);
     return Material(
-      color: isDark ? const Color(0xFF1B2D3F) : Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      color: pal.card,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
-                color: read ? _kidsGold : tint.withValues(alpha: isDark ? 0.25 : 0.3),
-                width: read ? 1.6 : 1),
+                color: read ? _kidsGold : pal.line, width: read ? 1.6 : 1),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Stack(children: [
+              KidsScene(id: story.id, radius: 14),
+              Positioned(
+                left: 6,
+                top: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: pal.card.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Text('${story.order}',
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w900, color: pal.deep(tint))),
                 ),
-                child: Text('${story.order}',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: tint)),
               ),
-              const Spacer(),
-              if (read) const Icon(Icons.star_rounded, color: _kidsGold, size: 20),
+              if (read)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Semantics(
+                    label: '다 읽었어요',
+                    child: Container(
+                      key: ValueKey('kids-star-${story.id}'),
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                          color: _navy.withValues(alpha: 0.78), shape: BoxShape.circle),
+                      child: const TIcon(TG.starOn, size: 18, color: _kidsGold, accent: _kidsGold),
+                    ),
+                  ),
+                ),
             ]),
+            // 높이는 격자가 글자 크기에 맞춰 정해 준다 — 넘치면 잘라 낸다
             Expanded(
-              child: Center(child: Text(story.emoji, style: const TextStyle(fontSize: 42))),
+              child: ClipRect(
+                child: OverflowBox(
+                  minHeight: 0,
+                  alignment: Alignment.topLeft,
+                  maxHeight: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(kidsKeepWords(story.title),
+                              semanticsLabel: story.title,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              strutStyle: const StrutStyle(
+                                  fontSize: 15, height: 1.3, forceStrutHeight: true),
+                              style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: pal.text,
+                                  height: 1.3)),
+                          const SizedBox(height: 4),
+                          Text(story.refLabel(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              strutStyle: const StrutStyle(
+                                  fontSize: 11.5, height: 1.3, forceStrutHeight: true),
+                              style: TextStyle(fontSize: 11.5, color: pal.sub, height: 1.3)),
+                        ]),
+                  ),
+                ),
+              ),
             ),
-            Text(story.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w800, color: text, height: 1.3)),
-            const SizedBox(height: 3),
-            Text(story.refLabel(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: sub)),
           ]),
         ),
       ),
@@ -425,7 +674,11 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
     if (!mounted) return;
     if (s.id == _s.id) setState(() => _read = true);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('⭐ 「${s.title}」 보물을 찾았어요!'),
+      content: Row(children: [
+        const TIcon(TG.starOn, size: 20, color: _kidsGold, accent: _kidsGold),
+        const SizedBox(width: 8),
+        Expanded(child: Text('「${s.title}」 보물을 찾았어요!')),
+      ]),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 2),
     ));
@@ -487,30 +740,38 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pal = _Pal(isDark);
     final bg = isDark ? const Color(0xFF1A2535) : const Color(0xFFFFFBF2);
-    final text = isDark ? const Color(0xFFE8E3D8) : const Color(0xFF3A2E1F);
-    final sub = isDark ? const Color(0xFF7A90A4) : const Color(0xFF8A7A62);
-    final card = isDark ? const Color(0xFF1B2D3F) : Colors.white;
+    final text = pal.text, sub = pal.sub;
     final s = _s;
-    final tint = s.newTestament ? _sky : _kidsGold;
+    final tint = _tintOf(s);
     final speaking = _speaking;
+    final last = widget.stories.length - 1;
 
-    Widget box(String title, IconData icon, Color color, Widget child) => Container(
-          margin: const EdgeInsets.only(top: 18),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+    // 옅게 물든 상자: 동그란 아이콘 + 제목 + 내용
+    Widget box(String title, TG glyph, Color color, Widget child) => Container(
+          margin: const EdgeInsets.only(top: 16),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
           decoration: BoxDecoration(
-            color: card,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: color.withValues(alpha: 0.35)),
+            color: pal.wash(color),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 6),
-              Text(title,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: color)),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: pal.card, shape: BoxShape.circle),
+                child: TIcon(glyph, size: 20, color: pal.deep(color), accent: _kidsGold),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(title,
+                    style: TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w900, color: pal.deep(color))),
+              ),
             ]),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             child,
           ]),
         );
@@ -520,47 +781,102 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
       appBar: AppBar(
         backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
-        title: Text('${s.order} / ${widget.stories.length}',
+        title: Text('${_index + 1} / ${widget.stories.length}',
             style: TextStyle(fontSize: 15, color: sub, fontWeight: FontWeight.w700)),
         centerTitle: true,
         actions: [
           IconButton(
             tooltip: '글자 작게',
-            icon: Icon(Icons.text_decrease_rounded, color: sub),
+            icon: TIcon(TG.textDown, color: sub),
             onPressed: () => _setFont(-2),
           ),
           IconButton(
             tooltip: '글자 크게',
-            icon: Icon(Icons.text_increase_rounded, color: sub),
+            icon: TIcon(TG.textUp, color: sub),
             onPressed: () => _setFont(2),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _listen,
-        backgroundColor: _kidsGold,
-        foregroundColor: const Color(0xFF0D1B2A),
-        icon: Icon(speaking > 0 && _audio.playing ? Icons.pause_rounded : Icons.headphones_rounded),
-        label: Text(speaking > 0 ? (_audio.playing ? '멈추기' : '이어 듣기') : '들려주기'),
+      // 아래 막대 하나: 앞 이야기 · 들려주기 · 다음 이야기
+      bottomNavigationBar: Material(
+        color: isDark ? const Color(0xFF15202E) : Colors.white,
+        child: Container(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: pal.line))),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+              child: Row(children: [
+                Expanded(
+                  child: _NavButton(
+                    key: const ValueKey('kids-nav-prev'),
+                    label: '앞 이야기',
+                    hint: _index > 0 ? widget.stories[_index - 1].title : null,
+                    back: true,
+                    color: text,
+                    onTap: _index > 0 ? () => _go(_index - 1) : null,
+                  ),
+                ),
+                _ListenButton(
+                  label: speaking > 0 ? (_audio.playing ? '멈추기' : '이어 듣기') : '들려주기',
+                  glyph: speaking > 0 ? (_audio.playing ? TG.pause : TG.play) : TG.listen,
+                  color: text,
+                  onTap: _listen,
+                ),
+                Expanded(
+                  child: _NavButton(
+                    key: const ValueKey('kids-nav-next'),
+                    label: '다음 이야기',
+                    hint: _index < last ? widget.stories[_index + 1].title : null,
+                    back: false,
+                    color: text,
+                    onTap: _index < last ? () => _go(_index + 1) : null,
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
       ),
       body: ListView(
         controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
         children: [
-          Center(child: Text(s.emoji, style: const TextStyle(fontSize: 64))),
-          const SizedBox(height: 8),
-          Text(s.title,
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: _sceneMaxWidth(context)),
+              child: KidsScene(id: s.id, radius: 24),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(kidsKeepWords(s.title),
+              semanticsLabel: s.title,
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontSize: _fontSize + 5, fontWeight: FontWeight.w900, color: text, height: 1.3)),
-          const SizedBox(height: 8),
+                  fontSize: _fontSize + 6, fontWeight: FontWeight.w900, color: text, height: 1.3)),
+          const SizedBox(height: 10),
           Center(
-            child: ActionChip(
-              avatar: Icon(Icons.menu_book_rounded, size: 16, color: tint),
-              label: Text('성경에서 읽기 · ${s.refLabel()}'),
-              onPressed: _openBible,
-              side: BorderSide(color: tint.withValues(alpha: 0.4)),
-              backgroundColor: tint.withValues(alpha: 0.08),
+            child: Material(
+              color: pal.wash(tint),
+              borderRadius: BorderRadius.circular(22),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _openBible,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    TIcon(TG.bible, size: 18, color: pal.deep(tint), accent: _kidsGold),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text('성경에서 읽기 · ${s.refLabel()}',
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: pal.deep(tint))),
+                    ),
+                  ]),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -568,19 +884,19 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
             AnimatedContainer(
               key: _paraKeys.putIfAbsent(i + 1, () => GlobalKey()),
               duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: speaking == i + 1 ? _kidsGold.withValues(alpha: isDark ? 0.18 : 0.16) : null,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Text(s.story[i],
-                  style: TextStyle(fontSize: _fontSize, height: 1.75, color: text)),
+                  style: TextStyle(fontSize: _fontSize, height: 1.8, color: text)),
             ),
           if (s.keyVerses.isNotEmpty)
             box(
               '성경은 이렇게 말해요',
-              Icons.menu_book_rounded,
+              TG.bible,
               tint,
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 for (var i = 0; i < s.keyVerses.length; i++)
@@ -600,13 +916,13 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
                   ),
                 const SizedBox(height: 8),
                 Text('개역한글 성경 그대로예요',
-                    style: TextStyle(fontSize: 11, color: sub.withValues(alpha: 0.8))),
+                    style: TextStyle(fontSize: 11, color: sub.withValues(alpha: 0.85))),
               ]),
             ),
           box(
             '외울 말씀',
-            Icons.favorite_rounded,
-            const Color(0xFFE57373),
+            TG.heart,
+            _rose,
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(_memText ?? '…',
                   style: TextStyle(
@@ -621,14 +937,18 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
           ),
           box(
             '이야기 나눠요',
-            Icons.forum_rounded,
+            TG.talk,
             _sky,
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final q in s.think)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('💬 ', style: TextStyle(fontSize: _fontSize - 3)),
+                    Padding(
+                      padding: EdgeInsets.only(top: (_fontSize - 3) * 0.3, right: 8),
+                      child: TIcon(TG.talk,
+                          size: _fontSize - 3, color: pal.deep(_sky), accent: _kidsGold),
+                    ),
                     Expanded(
                       child: Text(q,
                           style: TextStyle(fontSize: _fontSize - 3, height: 1.6, color: text)),
@@ -639,55 +959,222 @@ class _KidsStoryPageState extends State<KidsStoryPage> {
           ),
           box(
             '함께 기도해요',
-            Icons.volunteer_activism_rounded,
+            TG.pray,
             _kidsGold,
             Text(s.prayer, style: TextStyle(fontSize: _fontSize - 3, height: 1.7, color: text)),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           Center(
             child: _read
-                ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.star_rounded, color: _kidsGold, size: 26),
-                    const SizedBox(width: 6),
-                    Text('보물을 찾았어요', style: TextStyle(color: sub, fontWeight: FontWeight.w700)),
-                  ])
-                : FilledButton.icon(
-                    onPressed: _markRead,
-                    icon: const Icon(Icons.star_rounded),
-                    label: const Text('다 읽었어요'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tint,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                ? Container(
+                    key: const ValueKey('kids-found'),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: pal.wash(_kidsGold),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const TIcon(TG.starOn, size: 28, color: _kidsGold, accent: _kidsGold),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text('보물을 찾았어요',
+                            style: TextStyle(
+                                fontSize: 16,
+                                color: pal.deep(_kidsGold),
+                                fontWeight: FontWeight.w900)),
+                      ),
+                    ]),
+                  )
+                : Material(
+                    color: _kidsGold,
+                    borderRadius: BorderRadius.circular(32),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _markRead,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 60, minWidth: 200),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+                          child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const TIcon(TG.star, size: 28, color: _navy, accent: _navy),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Text('다 읽었어요',
+                                      style: TextStyle(
+                                          fontSize: 18,
+                                          color: _navy,
+                                          fontWeight: FontWeight.w900)),
+                                ),
+                              ]),
+                        ),
+                      ),
                     ),
                   ),
           ),
-          const SizedBox(height: 18),
-          Row(children: [
-            if (_index > 0)
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _go(_index - 1),
-                  child: Text('← ${widget.stories[_index - 1].title}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+          // 다음에 무엇이 나오는지: 작은 그림 + 제목 (마지막 이야기에는 없음)
+          if (_index < last) ...[
+            const SizedBox(height: 22),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: _NextCard(
+                  story: widget.stories[_index + 1],
+                  pal: pal,
+                  onTap: () => _go(_index + 1),
                 ),
-              )
-            else
-              const Spacer(),
-            const SizedBox(width: 10),
-            if (_index < widget.stories.length - 1)
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _go(_index + 1),
-                  child: Text('${widget.stories[_index + 1].title} →',
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              )
-            else
-              const Spacer(),
-          ]),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+// 이야기 끝의 '다음 이야기' 카드 — 아래 막대의 다음 이야기와 같은 일을 한다
+class _NextCard extends StatelessWidget {
+  final KidsStory story;
+  final _Pal pal;
+  final VoidCallback onTap;
+  const _NextCard({required this.story, required this.pal, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = _tintOf(story);
+    return Material(
+      key: const ValueKey('kids-next-card'),
+      color: pal.card,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: pal.line),
+          ),
+          child: Row(children: [
+            SizedBox(width: 104, child: KidsScene(id: story.id, radius: 15)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('다음 이야기는',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w800, color: pal.deep(tint))),
+                    const SizedBox(height: 3),
+                    Text(kidsKeepWords(story.title),
+                        semanticsLabel: story.title,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w900,
+                            color: pal.text,
+                            height: 1.3)),
+                  ]),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.arrow_forward_rounded, size: 22, color: pal.sub),
+            const SizedBox(width: 4),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// 아래 막대의 앞·다음 이야기 (없으면 흐리게)
+class _NavButton extends StatelessWidget {
+  final String label;
+  final String? hint;
+  final bool back;
+  final Color color;
+  final VoidCallback? onTap;
+  const _NavButton({
+    super.key,
+    required this.label,
+    required this.hint,
+    required this.back,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = onTap == null ? color.withValues(alpha: 0.28) : color;
+    final arrow = Icon(back ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+        size: 20, color: c);
+    final button = InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (back) ...[arrow, const SizedBox(width: 4)],
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: c)),
+              ),
+            ),
+            if (!back) ...[const SizedBox(width: 4), arrow],
+          ]),
+        ),
+      ),
+    );
+    return hint == null ? button : Tooltip(message: hint!, child: button);
+  }
+}
+
+// 가운데 큰 동그란 단추: 들려주기 · 멈추기 · 이어 듣기
+class _ListenButton extends StatelessWidget {
+  final String label;
+  final TG glyph;
+  final Color color;
+  final VoidCallback onTap;
+  const _ListenButton({
+    required this.label,
+    required this.glyph,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        key: const ValueKey('kids-listen'),
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: const BoxDecoration(color: _kidsGold, shape: BoxShape.circle),
+              child: TIcon(glyph, size: 30, color: _navy, accent: _navy),
+            ),
+            const SizedBox(height: 3),
+            SizedBox(
+              width: 84,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: color)),
+              ),
+            ),
+          ]),
+        ),
+      );
 }
