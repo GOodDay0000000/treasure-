@@ -8,6 +8,8 @@
 //   tracker_manual_done  손으로 체크한 장 ["book:ch", ...] (이 플랜 동안)
 // 진행 = 시작일 이후 읽기 기록(reading_log)에 있는 장 + 손으로 체크한 장.
 
+import '../pages/sheets/treasure_icons.dart';
+
 typedef Chapter = (String book, int chapter);
 
 class PlanBooks {
@@ -57,7 +59,8 @@ class PlanBooks {
 
 class ReadingPlan {
   final String id;
-  final String emoji;
+  /// 플랜 그림 (앱이 직접 그린 아이콘 — 저장하지 않는다, 플랜은 id로만 저장)
+  final TG icon;
   final String name;
   final String desc;
   final int days;
@@ -67,7 +70,7 @@ class ReadingPlan {
 
   const ReadingPlan({
     required this.id,
-    required this.emoji,
+    required this.icon,
     required this.name,
     required this.desc,
     required this.days,
@@ -76,38 +79,38 @@ class ReadingPlan {
 
   static const presets = <ReadingPlan>[
     ReadingPlan(
-      id: 'bible365', emoji: '📖', name: '1년 성경 통독',
+      id: 'bible365', icon: TG.bible, name: '1년 성경 통독',
       desc: '창세기부터 요한계시록까지 차례대로 · 하루 3~4장',
       days: 365, tracks: [[...PlanBooks.ot, ...PlanBooks.nt]],
     ),
     ReadingPlan(
-      id: 'otnt365', emoji: '🔀', name: '1년 구약·신약 함께',
+      id: 'otnt365', icon: TG.books, name: '1년 구약·신약 함께',
       // 신약은 260장이라 365일 가운데 105일은 신약 분량이 없다 → 설명도 그렇게 적는다
       desc: '날마다 구약 2~3장 · 신약은 1장씩 (신약이 없는 날도 있어요)',
       days: 365, tracks: [PlanBooks.ot, PlanBooks.nt],
     ),
     ReadingPlan(
-      id: 'core90', emoji: '🧭', name: '90일 신구약 핵심',
+      id: 'core90', icon: TG.compass, name: '90일 신구약 핵심',
       desc: '창세기·출애굽기·시편·잠언·이사야·다니엘 + 신약 전체',
       days: 90, tracks: [PlanBooks.core],
     ),
     ReadingPlan(
-      id: 'nt90', emoji: '✝️', name: '90일 신약 통독',
+      id: 'nt90', icon: TG.cross, name: '90일 신약 통독',
       desc: '신약 27권을 하루 3장씩',
       days: 90, tracks: [PlanBooks.nt],
     ),
     ReadingPlan(
-      id: 'nt30', emoji: '⚡', name: '30일 신약 완독',
+      id: 'nt30', icon: TG.bolt, name: '30일 신약 완독',
       desc: '신약 27권을 한 달에 · 하루 8~9장',
       days: 30, tracks: [PlanBooks.nt],
     ),
     ReadingPlan(
-      id: 'gospels40', emoji: '🕊️', name: '40일 사복음서',
+      id: 'gospels40', icon: TG.dove, name: '40일 사복음서',
       desc: '마태·마가·누가·요한복음으로 예수님의 생애를',
       days: 40, tracks: [PlanBooks.gospels],
     ),
     ReadingPlan(
-      id: 'wisdom60', emoji: '🎵', name: '60일 시편·잠언',
+      id: 'wisdom60', icon: TG.hymn, name: '60일 시편·잠언',
       desc: '시편 150편과 잠언 31장을 하루 3장씩',
       days: 60, tracks: [['psalms', 'proverbs']],
     ),
@@ -124,7 +127,7 @@ class ReadingPlan {
 
   static ReadingPlan custom(List<String> books, int days, {String? name}) => ReadingPlan(
         id: 'custom',
-        emoji: '✏️',
+        icon: TG.pen,
         name: name ?? '직접 만든 플랜',
         desc: '${PlanBooks.expand(books).length}장을 $days일에',
         days: days,

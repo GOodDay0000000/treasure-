@@ -206,7 +206,7 @@ class Memo {
     final hasImage = blocks.any((b) =>
         b.type == MemoBlockType.text &&
         b.textContent.startsWith('__IMAGE__:'));
-    if (hasImage) return '📷 사진';
+    if (hasImage) return '사진';
     final verseLabels = verses
         .map((b) => b.verseRef?.label ?? '')
         .where((s) => s.isNotEmpty)

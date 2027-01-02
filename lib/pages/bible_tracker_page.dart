@@ -22,6 +22,7 @@ import '../services/reading_log_service.dart';
 import '../services/reading_plan_service.dart';
 import 'bible_read_page.dart';
 import 'book_select_page.dart';
+import 'sheets/treasure_icons.dart';
 
 const _gold = Color(0xFFC9A84C);
 const _flame = Color(0xFFFF6B35);
@@ -29,12 +30,12 @@ const _flame = Color(0xFFFF6B35);
 // ── 퀘스트 ───────────────────────────────────────────────────
 class TrackerQuest {
   final String id;
-  final String emoji;
+  final TG icon;
   final String title;
   final bool Function(TrackerSnapshot s) done;
   const TrackerQuest({
     required this.id,
-    required this.emoji,
+    required this.icon,
     required this.title,
     required this.done,
   });
@@ -48,23 +49,23 @@ class TrackerQuest {
       });
 
   static final List<TrackerQuest> all = [
-    TrackerQuest(id: 'first_chapter', emoji: '⚓', title: '첫 장 읽기',
+    TrackerQuest(id: 'first_chapter', icon: TG.anchor, title: '첫 장 읽기',
         done: (s) => s.readChapters.isNotEmpty),
-    TrackerQuest(id: 'streak_7', emoji: '🔥', title: '7일 연속 읽기',
+    TrackerQuest(id: 'streak_7', icon: TG.flame, title: '7일 연속 읽기',
         done: (s) => s.longest >= 7),
-    TrackerQuest(id: 'streak_30', emoji: '🔥', title: '30일 연속 읽기',
+    TrackerQuest(id: 'streak_30', icon: TG.flame, title: '30일 연속 읽기',
         done: (s) => s.longest >= 30),
-    TrackerQuest(id: 'plan_done', emoji: '🏁', title: '읽기 플랜 하나 끝내기',
+    TrackerQuest(id: 'plan_done', icon: TG.flag, title: '읽기 플랜 하나 끝내기',
         done: (s) => s.plansFinished > 0),
-    TrackerQuest(id: 'gospels_complete', emoji: '🕊️', title: '사복음서 완독',
+    TrackerQuest(id: 'gospels_complete', icon: TG.dove, title: '사복음서 완독',
         done: (s) => _allRead(s, PlanBooks.gospels)),
-    TrackerQuest(id: 'psalms_complete', emoji: '🎵', title: '시편 150편 완독',
+    TrackerQuest(id: 'psalms_complete', icon: TG.hymn, title: '시편 150편 완독',
         done: (s) => _allRead(s, ['psalms'])),
-    TrackerQuest(id: 'nt_complete', emoji: '✝️', title: '신약 완독',
+    TrackerQuest(id: 'nt_complete', icon: TG.cross, title: '신약 완독',
         done: (s) => _allRead(s, PlanBooks.nt)),
-    TrackerQuest(id: 'ot_complete', emoji: '📜', title: '구약 완독',
+    TrackerQuest(id: 'ot_complete', icon: TG.scroll, title: '구약 완독',
         done: (s) => _allRead(s, PlanBooks.ot)),
-    TrackerQuest(id: 'bible_complete', emoji: '👑', title: '66권 완독',
+    TrackerQuest(id: 'bible_complete', icon: TG.crown, title: '66권 완독',
         done: (s) => _allRead(s, [...PlanBooks.ot, ...PlanBooks.nt])),
   ];
 }
@@ -177,7 +178,7 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
         changed = true;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${q.emoji} ${q.title} 달성'),
+            content: _snackLine(q.icon, '${q.title} 달성'),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
           ));
@@ -200,7 +201,8 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${plan.emoji} ${plan.name} 시작! 오늘 분량은 ${plan.schedule().first.length}장이에요'),
+      content: _snackLine(
+          plan.icon, '${plan.name} 시작! 오늘 분량은 ${plan.schedule().first.length}장이에요'),
       behavior: SnackBarBehavior.floating,
     ));
   }
@@ -400,7 +402,7 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
     final sub = isDark ? Colors.grey.shade500 : Colors.grey.shade600;
     final lead = p.lead;
     final status = p.finished
-        ? '🎉 플랜을 끝까지 읽었어요!'
+        ? '플랜을 끝까지 읽었어요!'
         : lead >= 0
             ? (lead == 0 ? '일정대로 읽고 있어요' : '$lead장 앞서 있어요')
             : '${-lead}장 밀렸어요 · 천천히 따라잡아요';
@@ -417,7 +419,7 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
               borderRadius: BorderRadius.circular(12),
             ),
             alignment: Alignment.center,
-            child: Text(p.plan.emoji, style: const TextStyle(fontSize: 22)),
+            child: TIcon(p.plan.icon, size: 24, color: text),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -592,12 +594,14 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
       if (d != null && !d.isBefore(weekStart)) week += e.value.length;
     }
     final pct = s.readChapters.length / 1189 * 100;
-    Widget stat(String emoji, String value, String label) => Expanded(
+    Widget stat(TG icon, String value, String label) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: _card(isDark),
             child: Column(children: [
-              Text(emoji, style: const TextStyle(fontSize: 18)),
+              TIcon(icon,
+                  size: 22,
+                  color: isDark ? const Color(0xFFE8E3D8) : const Color(0xFF1A1A1A)),
               const SizedBox(height: 4),
               Text(value,
                   style: TextStyle(
@@ -612,13 +616,13 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
           ),
         );
     return Row(children: [
-      stat('🔥', '${s.streak}일', '연속 읽기'),
+      stat(TG.flame, '${s.streak}일', '연속 읽기'),
       const SizedBox(width: 8),
-      stat('🏅', '${s.longest}일', '최장 연속'),
+      stat(TG.medal, '${s.longest}일', '최장 연속'),
       const SizedBox(width: 8),
-      stat('📅', '$week장', '이번 주'),
+      stat(TG.calendar, '$week장', '이번 주'),
       const SizedBox(width: 8),
-      stat('📖', '${pct.toStringAsFixed(pct < 10 ? 1 : 0)}%', '성경 전체'),
+      stat(TG.bible, '${pct.toStringAsFixed(pct < 10 ? 1 : 0)}%', '성경 전체'),
     ]);
   }
 
@@ -703,6 +707,18 @@ class _BibleTrackerPageState extends State<BibleTrackerPage> {
 }
 
 // ── 작은 위젯들 ─────────────────────────────────────────────
+/// 알림 줄: 아이콘 + 글. 알림 바탕은 화면과 반대 밝기라 글자색(onInverseSurface)을 따른다.
+Widget _snackLine(TG icon, String text) => Builder(
+      builder: (context) => Row(children: [
+        TIcon(icon,
+            size: 20,
+            color: DefaultTextStyle.of(context).style.color ??
+                Theme.of(context).colorScheme.onInverseSurface),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text)),
+      ]),
+    );
+
 class _StreakChip extends StatelessWidget {
   final int streak;
   const _StreakChip({required this.streak});
@@ -714,7 +730,7 @@ class _StreakChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(children: [
-          const Text('🔥', style: TextStyle(fontSize: 14)),
+          const TIcon(TG.flame, size: 17, color: _flame, accent: _flame),
           const SizedBox(width: 3),
           Text('$streak',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _flame)),
@@ -753,7 +769,7 @@ class _PlanRow extends StatelessWidget {
                   : (isDark ? const Color(0xFF2C3E50) : const Color(0xFFE5E5EA))),
         ),
         child: Row(children: [
-          Text(plan.emoji, style: const TextStyle(fontSize: 20)),
+          TIcon(plan.icon, size: 24, color: text),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -851,8 +867,12 @@ class _PlanPickerSheetState extends State<_PlanPickerSheet> {
                 onTap: () => widget.onPick(p, null),
               ),
             const SizedBox(height: 16),
-            Text('✏️ 직접 만들기',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: text)),
+            Row(children: [
+              TIcon(TG.pen, size: 20, color: text),
+              const SizedBox(width: 6),
+              Text('직접 만들기',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: text)),
+            ]),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final e in _scopes.entries)
@@ -969,9 +989,15 @@ class _ScheduleSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
             child: Row(children: [
-              Text('${p.plan.emoji} ${p.plan.name}',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: text)),
-              const Spacer(),
+              TIcon(p.plan.icon, size: 22, color: text),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(p.plan.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: text)),
+              ),
+              const SizedBox(width: 8),
               Text('${p.doneCount}/${p.total}장', style: TextStyle(fontSize: 12.5, color: sub)),
             ]),
           ),
@@ -1055,7 +1081,7 @@ class _QuestTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(children: [
-        Text(quest.emoji, style: const TextStyle(fontSize: 20)),
+        TIcon(quest.icon, size: 24, color: completed ? sub : text),
         const SizedBox(width: 10),
         Expanded(
           child: Text(quest.title,
@@ -1066,8 +1092,12 @@ class _QuestTile extends StatelessWidget {
                   decoration: completed ? TextDecoration.lineThrough : null)),
         ),
         if (completed)
-          const Text('✓ 달성',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _gold)),
+          const Row(mainAxisSize: MainAxisSize.min, children: [
+            TIcon(TG.check, size: 15, color: _gold),
+            SizedBox(width: 3),
+            Text('달성',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _gold)),
+          ]),
       ]),
     );
   }

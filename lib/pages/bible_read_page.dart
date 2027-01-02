@@ -1639,11 +1639,31 @@ class _BibleReadPageState extends State<BibleReadPage>
           ],
         );
 
-    Widget bullet(String t) => Padding(
+    // 그림이 있으면 점 대신 앱이 직접 그린 아이콘을 앞에 둔다 (이모지는 쓰지 않음)
+    Widget bullet(String t, [TG? g]) => Padding(
           padding: const EdgeInsets.only(left: 16, bottom: 4),
-          child: Text('• $t',
-              style: TextStyle(
-                  fontSize: 12.5, color: textColor, height: 1.55)),
+          child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    g == null
+                        ? SizedBox(
+                            width: 16,
+                            child: Text('•',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: 12.5, color: textColor, height: 1.55)))
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: TIcon(g, size: 16, color: textColor),
+                          ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(t,
+                          style: TextStyle(
+                              fontSize: 12.5, color: textColor, height: 1.55)),
+                    ),
+                  ],
+                ),
         );
 
     Widget note(String t) => Padding(
@@ -1683,23 +1703,23 @@ class _BibleReadPageState extends State<BibleReadPage>
                 const SizedBox(height: 16),
                 section('읽기', [
                   bullet('← → 좌우 스와이프로 장 이동, 장 끝의 \'다음 장 계속 읽기\''),
-                  bullet('👆 읽는 동안엔 버튼이 숨고 아래에 지금 자리(28:12)만 보여요. 본문 여백을 탭하거나 위로 조금 올리면 막대가 나와요'),
-                  bullet('📖 위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기'),
-                  bullet('📜 클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (더 보기 → 보기 설정 → 보기 방식)'),
-                  bullet('🔍 검색: 더 보기 → 검색. 말씀·사전·원어·찬송·내 메모를 한 번에 찾고, \'요 3:16\'처럼 적으면 그 절로 가요'),
-                  bullet('🔤 글자 크기: 더 보기 → 보기 설정'),
-                  bullet('🌙 어두운 화면: 더 보기 → 보기 설정, 또는 홈 맨 위 달 아이콘'),
-                  bullet('🎧 듣기: 막대의 듣기 → 바로 위에 재생목록(이 장부터 다음 장들). 누르면 그 장부터, \'절 골라 듣기\'로 원하는 절부터. 본문에서 절을 누르고 \'여기부터 듣기\'도 돼요. 빠르기 · 목소리 · 타이머는 바로 아래 줄에서'),
-                bullet('💬 주석: 막대의 주석(숫자 = 이 장 주석 수) · 🎵 찬송: 듣기 재생목록 맨 아래. 절 옆 금빛 점·음표나 장 끝 \'이 장과 함께\'로도 → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)'),
+                  bullet('읽는 동안엔 버튼이 숨고 아래에 지금 자리(28:12)만 보여요. 본문 여백을 탭하거나 위로 조금 올리면 막대가 나와요', TG.tap),
+                  bullet('위쪽 제목(창세기 28:1–8)이나 막대의 \'성경\'을 누르면 책·장 고르기', TG.bible),
+                  bullet('클래식(기본): 종이 성경처럼 문단으로 이어 읽기 / 절마다: 한 절씩 줄 바꿔 읽기 (더 보기 → 보기 설정 → 보기 방식)', TG.verses),
+                  bullet('검색: 더 보기 → 검색. 말씀·사전·원어·찬송·내 메모를 한 번에 찾고, \'요 3:16\'처럼 적으면 그 절로 가요', TG.find),
+                  bullet('글자 크기: 더 보기 → 보기 설정', TG.text),
+                  bullet('어두운 화면: 더 보기 → 보기 설정, 또는 홈 맨 위 달 아이콘', TG.moon),
+                  bullet('듣기: 막대의 듣기 → 바로 위에 재생목록(이 장부터 다음 장들). 누르면 그 장부터, \'절 골라 듣기\'로 원하는 절부터. 본문에서 절을 누르고 \'여기부터 듣기\'도 돼요. 빠르기 · 목소리 · 타이머는 바로 아래 줄에서', TG.listen),
+                bullet('주석: 막대의 주석(숫자 = 이 장 주석 수) · 찬송: 듣기 재생목록 맨 아래. 절 옆 금빛 점·음표나 장 끝 \'이 장과 함께\'로도 → 오른쪽에서 열림 (오른쪽으로 밀면 닫힘)', TG.commentary),
                 ]),
                 section('펜으로 쓰기', [
-                  bullet('✏️ 더 보기 → 펜 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)'),
+                  bullet('더 보기 → 펜 → 본문 위에 바로 쓰기 (펜 · 형광펜 · 지우개 · 되돌리기)', TG.pen),
                   bullet('필기 중엔 한 손가락으로 쓰고, 두 손가락으로 위아래 넘기기'),
                   note('필기는 쓸 때의 글씨 크기·글꼴에 맞춰 있어요. 크기를 바꾸면 잠시 숨겨지고, "그 보기로"를 누르면 다시 보여요'),
-                  bullet('🗒 여백 노트: 더 보기 또는 화면 오른쪽 끝을 밀어서 (절에 붙는 글·손글씨 메모)'),
+                  bullet('여백 노트: 더 보기 또는 화면 오른쪽 끝을 밀어서 (절에 붙는 글·손글씨 메모)', TG.margin),
                 ]),
                 section('건너뛰고 돌아오기', [
-                  bullet('🔖 책갈피: 막대의 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기'),
+                  bullet('책갈피: 막대의 책갈피 → 끈 세 가닥을 꽂아 두고 바로 넘어가기', TG.ribbon),
                   bullet('← 뒤로: 참조·성경 전체·책갈피로 건너뛰면 왼쪽 아래에 이전 자리 버튼이 생겨요 (폰의 뒤로 버튼도 같아요)'),
                 ]),
                 section('복사하는 법', [

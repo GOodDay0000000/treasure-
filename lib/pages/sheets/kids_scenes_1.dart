@@ -19,6 +19,33 @@ Paint _st(Color color, double width) => Paint()
 // 밤 그림의 땅 색 (낮 색을 밤하늘 쪽으로 가라앉힘)
 Color _night(KidsArt a, Color color) => Color.lerp(color, a.nightTop, 0.55)!;
 
+// 벗어 둔 신 한 짝, 위에서 본 모습. 가운데 (x, y), 길이 18. mirror = 오른발
+void _sandal(Canvas c, KidsArt a, double x, double y, double tilt, bool mirror) {
+  Path sole(double k) => Path()
+    ..moveTo(0.4 * k, -8.5 * k)
+    ..cubicTo(3.8 * k, -8.5 * k, 4.9 * k, -5.4 * k, 4.5 * k, -2.4 * k)
+    ..cubicTo(4.1 * k, 0.4 * k, 2.7 * k, 2.4 * k, 2.7 * k, 5.2 * k)
+    ..cubicTo(2.7 * k, 7.4 * k, 1.7 * k, 8.5 * k, 0, 8.5 * k)
+    ..cubicTo(-1.8 * k, 8.5 * k, -2.8 * k, 7.4 * k, -2.8 * k, 5.2 * k)
+    ..cubicTo(-2.8 * k, 2.6 * k, -4.4 * k, 0.4 * k, -4.6 * k, -2.8 * k)
+    ..cubicTo(-4.8 * k, -6.0 * k, -3.0 * k, -8.5 * k, 0.4 * k, -8.5 * k)
+    ..close();
+  c.save();
+  c.translate(x, y);
+  c.rotate(tilt);
+  c.scale(mirror ? -1.06 : 1.06, 1.06);
+  c.drawPath(sole(1), a.fill(a.woodDark));
+  c.drawPath(sole(0.82), a.fill(a.cream));
+  // Y자 끈: 발가락 사이 기둥에서 양옆으로
+  final strap = Path()
+    ..moveTo(-3.7, 1.2)
+    ..quadraticBezierTo(-1.8, -2.4, 0.5, -4.4)
+    ..quadraticBezierTo(2.4, -2.2, 3.5, 1.4);
+  c.drawPath(strap, _st(a.red, 1.6));
+  c.drawCircle(const Offset(0.5, -4.7), 1.1, a.fill(a.red));
+  c.restore();
+}
+
 // 곡식 단. 밑 가운데 (x, y), 높이 h, tilt = 기울기
 void _sheaf(Canvas c, KidsArt a, double x, double y, double h, [double tilt = 0]) {
   c.save();
@@ -448,18 +475,9 @@ final Map<String, KidsScenePaint> kidsScenes1 = {
     a.flame(c, 57, 68, 13);
     a.flame(c, 67, 76, 11);
     a.rock(c, 14, 84, 14);
-    // 벗어 둔 신 한 켤레: 납작한 밑창 + 발등 끈 V자 + 뒤꿈치 끈, 나란히
-    for (final o in const [Offset(88, 76), Offset(92, 84)]) {
-      c.save();
-      c.translate(o.dx, o.dy);
-      c.rotate(-0.18);
-      a.box(c, -8, -3.2, 16, 6.4, a.woodDark, 3.2);
-      a.box(c, -7, -2.2, 14, 4.4, a.wood, 2.2);
-      a.line(c, 5, 0, -0.5, -2.2, a.woodDark, 1.2);
-      a.line(c, 5, 0, -0.5, 2.2, a.woodDark, 1.2);
-      a.line(c, -4.5, -2.2, -4.5, 2.2, a.woodDark, 1.2);
-      c.restore();
-    }
+    // 벗어 둔 신 한 켤레 (출 3:5): 위에서 본 모습 — 발 모양 밑창(앞이 넓고 뒤꿈치가 좁음) + 발가락 사이 Y자 끈
+    _sandal(c, a, 92, 76.5, -0.16, false);
+    _sandal(c, a, 106, 76.5, 0.16, true);
   },
 
   // 출 12:7, 22 — 밤, 문 기둥과 문 위에 피를 바른 집

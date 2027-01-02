@@ -7,6 +7,7 @@ import '../l10n/app_strings.dart';
 import 'book_select_page.dart';
 import '../models/verse_ref.dart';
 import 'sheets/open_bible_home.dart';
+import 'sheets/lang_badge.dart';
 
 class MyPage extends StatefulWidget {
   const MyPage({super.key});
@@ -205,8 +206,8 @@ class _MyPageState extends State<MyPage> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 14),
                         child: Row(children: [
-                          Text(lang.flag,
-                              style: const TextStyle(fontSize: 24)),
+                          LangBadge(lang,
+                              size: 28, selected: sel, color: primary),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Text(lang.label,
@@ -376,8 +377,10 @@ class _MyPageState extends State<MyPage> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  LangBadge(AppLocale.current, size: 20, color: sub),
+                  const SizedBox(width: 6),
                   Text(
-                    '${AppLocale.current.flag} ${AppLocale.current.label}',
+                    AppLocale.current.label,
                     style: TextStyle(fontSize: 13, color: sub),
                   ),
                   const SizedBox(width: 4),

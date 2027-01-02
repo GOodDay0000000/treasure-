@@ -129,7 +129,7 @@ class DictionaryCatalog {
       if (s == 0) continue;
       hits.add(SearchHit(
         kind: '배경 백과 · ${b.categoryTitle}',
-        title: '${b.emoji} ${b.title}',
+        title: b.title,
         subtitle: b.summary,
         detail: '${b.summary}\n${b.content}',
         score: s,
@@ -380,13 +380,13 @@ class _AllTimelineSheet extends StatelessWidget {
 
 // ── 배경 백과 ────────────────────────────────────────────────
 class _BackgroundItem {
-  final String id, title, category, categoryTitle, emoji;
+  final String id, title, category, categoryTitle;
   final String summary, content, significance, funFact;
   final List<String> relatedVerses;
   final String? relatedRegion;
   const _BackgroundItem({
     required this.id, required this.title, required this.category,
-    required this.categoryTitle, required this.emoji,
+    required this.categoryTitle,
     required this.summary, required this.content,
     required this.significance, required this.funFact,
     required this.relatedVerses, this.relatedRegion,
@@ -396,7 +396,6 @@ class _BackgroundItem {
         title: m['title'] as String,
         category: m['category'] as String,
         categoryTitle: m['categoryTitle'] as String,
-        emoji: m['emoji'] as String,
         summary: m['summary'] as String? ?? '',
         content: m['content'] as String,
         significance: m['significance'] as String? ?? '',
@@ -405,7 +404,45 @@ class _BackgroundItem {
             (m['relatedVerses'] as List?)?.cast<String>() ?? const [],
         relatedRegion: m['relatedRegion'] as String?,
       );
+
+  /// 항목 옆에 그리는 보물 아이콘. 자료(background.json)의 emoji 값은 화면에 쓰지 않는다
+  /// (기기마다 모양이 다르고 웹에서는 잠깐 빈 네모로 보임).
+  TG get glyph => _backgroundGlyphById[id] ?? _backgroundGlyphByCategory[category] ?? TG.books;
 }
+
+// 갈래마다 하나
+const _backgroundGlyphByCategory = <String, TG>{
+  'hebrew_culture': TG.menorah,
+  'greco_roman': TG.column,
+  'geography': TG.mountain,
+  'history': TG.scroll,
+  'temple': TG.temple,
+};
+
+// 갈래 그림보다 더 잘 맞는 그림이 있는 항목만
+const _backgroundGlyphById = <String, TG>{
+  'synagogue': TG.scroll,
+  'sacrifices': TG.flame,
+  'five_sacrifices': TG.flame,
+  'maccabean': TG.flame,
+  'temple_destruction_70': TG.flame,
+  'jubilee': TG.calendar,
+  'exodus_dating': TG.calendar,
+  'rabbi': TG.bible,
+  'roman_citizenship': TG.scroll,
+  'sailing': TG.sail,
+  'emperor_cult': TG.crown,
+  'persia': TG.crown,
+  'jordan_river': TG.wave,
+  'dead_sea': TG.wave,
+  'mediterranean': TG.wave,
+  'galilee_sea': TG.wave,
+  'nile_delta': TG.wave,
+  'levites': TG.hymn,
+  'babylon': TG.column,
+  'greece': TG.column,
+  'rome_empire': TG.column,
+};
 
 Future<List<_BackgroundItem>>? _backgroundCache;
 Future<List<_BackgroundItem>> _loadBackground() {
@@ -439,7 +476,7 @@ class _BackgroundCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            Text(item.emoji, style: const TextStyle(fontSize: 26)),
+            TIcon(item.glyph, size: 26, color: text),
             const SizedBox(width: 12),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,7 +620,7 @@ class _BackgroundSheet extends StatelessWidget {
             )),
             const SizedBox(height: 16),
             Row(children: [
-              Text(item.emoji, style: const TextStyle(fontSize: 36)),
+              TIcon(item.glyph, size: 36, color: text),
               const SizedBox(width: 12),
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

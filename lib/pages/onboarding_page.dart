@@ -16,6 +16,7 @@ import 'main_navigation_page.dart';
 import '../models/verse_ref.dart';
 import 'sheets/paper_background.dart';
 import 'sheets/theme_toggle.dart';
+import 'sheets/lang_badge.dart';
 
 class OnboardingPage extends StatefulWidget {
   /// 다 마쳤을 때 할 일 (없으면 앱 첫 화면으로 넘어간다)
@@ -301,9 +302,15 @@ class _LanguageStep extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(lang.flag,
-                            style: const TextStyle(fontSize: 26)),
-                        const SizedBox(height: 4),
+                        LangBadge(lang,
+                            size: 28,
+                            selected: sel,
+                            color: sel
+                                ? gold
+                                : (isDark
+                                    ? const Color(0xFF7A90A4)
+                                    : const Color(0xFF1B4F72))),
+                        const SizedBox(height: 6),
                         Padding(
                           padding:
                               const EdgeInsets.symmetric(horizontal: 4),

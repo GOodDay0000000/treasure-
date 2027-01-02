@@ -5,26 +5,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // ── 지원 언어 (15개) ──────────────────────────────────────────
 enum AppLanguage {
-  ko('한국어',            '🇰🇷', Locale('ko')),
-  en('English',           '🇺🇸', Locale('en')),
-  zhCN('中文 简体',       '🇨🇳', Locale('zh', 'CN')),
-  zhTW('中文 繁體',       '🇹🇼', Locale('zh', 'TW')),
-  ja('日本語',            '🇯🇵', Locale('ja')),
-  es('Español',           '🇪🇸', Locale('es')),
-  fr('Français',          '🇫🇷', Locale('fr')),
-  de('Deutsch',           '🇩🇪', Locale('de')),
-  pt('Português',         '🇧🇷', Locale('pt')),
-  ru('Русский',           '🇷🇺', Locale('ru')),
-  id('Bahasa Indonesia',  '🇮🇩', Locale('id')),
-  vi('Tiếng Việt',        '🇻🇳', Locale('vi')),
-  th('ภาษาไทย',           '🇹🇭', Locale('th')),
-  tl('Filipino',          '🇵🇭', Locale('fil')),
-  sw('Kiswahili',         '🇰🇪', Locale('sw'));
+  ko('한국어',            'KO', Locale('ko')),
+  en('English',           'EN', Locale('en')),
+  zhCN('中文 简体',       '简', Locale('zh', 'CN')),
+  zhTW('中文 繁體',       '繁', Locale('zh', 'TW')),
+  ja('日本語',            'JA', Locale('ja')),
+  es('Español',           'ES', Locale('es')),
+  fr('Français',          'FR', Locale('fr')),
+  de('Deutsch',           'DE', Locale('de')),
+  pt('Português',         'PT', Locale('pt')),
+  ru('Русский',           'RU', Locale('ru')),
+  id('Bahasa Indonesia',  'ID', Locale('id')),
+  vi('Tiếng Việt',        'VI', Locale('vi')),
+  th('ภาษาไทย',           'TH', Locale('th')),
+  tl('Filipino',          'TL', Locale('fil')),
+  sw('Kiswahili',         'SW', Locale('sw'));
 
   final String label;
-  final String flag;
+  /// 언어 약자 — 딱지(LangBadge)에 적는 글자. 언어는 나라가 아니라서 국기는 쓰지 않는다.
+  final String code;
   final Locale locale;
-  const AppLanguage(this.label, this.flag, this.locale);
+  const AppLanguage(this.label, this.code, this.locale);
 }
 
 // ── 현재 언어 상태 ────────────────────────────────────────────
