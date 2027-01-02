@@ -313,6 +313,7 @@ assets/
 - 2단계(폰 안에서 도는 진짜 AI 모델)는 아직 안 함: 파일 1~2GB, 교리를 지어낼 위험 → 넣더라도 우리 자료를 읽어 풀어 주는 일만
 ### 보물 아이콘 (2026-12-16, sheets/treasure_icons.dart)
 - 이모지 없앰 (2027-01-02): 앱 화면 어디에도 이모지를 쓰지 않는다 (웹에서 네모로 보이고 폰마다 달라서). 트래커 플랜·퀘스트, 본문 도움말, 배경 백과(갈래별 아이콘), 메모를 TIcon으로, 언어 고르기는 국기 대신 글자 딱지(sheets/lang_badge.dart — 언어는 나라가 아님). test/no_emoji_test.dart가 lib 전체를 검사, 아이콘 모아 보기: TICON_SHEET=1 flutter test test/treasure_icons_test.dart → build/ticons/. 자료 파일의 emoji 칸은 남아 있으나 화면에 안 씀
+- 화면 글자 고딕 (2027-01-02): 웹에서만 NanumGothic(OFL, assets/fonts, google/fonts 저장소)을 글자 대신 쓰는 글꼴로 (main.dart _uiFallback) — 처음 몇 초 한글이 네모로 보이던 것 막음. 폰은 기기 글꼴 그대로
 - TIcon(TG.이름): 둥근 선 + 금빛 한 획, 직접 그린 벡터. 새 버튼은 Material 아이콘 대신 이것을 쓴다 (닫기·화살표 같은 기본 기호만 Icons)
 ### 성경 지도 (2026-12-21, bible_map_page.dart + services/map_service.dart) — 찾기 탭 책장 '성경지도'
 - 바깥 지도(타일) 없이 앱에 든 땅 모양으로 직접 그림 → 인터넷 없이 됨. 두 손가락으로 당기면 이름이 더 보임(단계 1~3), 겹치면 이름은 빼고 점만

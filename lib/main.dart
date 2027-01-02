@@ -1,5 +1,6 @@
 // lib/main.dart
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -57,6 +58,10 @@ void main() async {
 }
 
 /// 둘 중 고르기 단추: 고른 쪽을 또렷하게 채운다 (어두운 화면에서 안 보이던 것).
+/// 웹에서는 한글 글자를 인터넷에서 늦게 받아 처음 몇 초 네모로 보였다.
+/// 앱에 든 나눔고딕을 먼저 쓰게 한다. 폰은 기기 글꼴 그대로 둔다.
+const List<String>? _uiFallback = kIsWeb ? ['NanumGothic'] : null;
+
 SegmentedButtonThemeData _segmented(Color fill, Color onFill) =>
     SegmentedButtonThemeData(
       style: ButtonStyle(
@@ -141,6 +146,7 @@ class _BibleAppState extends State<BibleApp> {
 
       theme: ThemeData(
         useMaterial3: true,
+        fontFamilyFallback: _uiFallback,
         segmentedButtonTheme: _segmented(const Color(0xFF1B4F72), Colors.white),
         brightness: Brightness.light,
         colorScheme: ColorScheme(
@@ -194,6 +200,7 @@ class _BibleAppState extends State<BibleApp> {
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
+        fontFamilyFallback: _uiFallback,
         segmentedButtonTheme: _segmented(const Color(0xFFC9A84C), const Color(0xFF0D1B2A)),
         brightness: Brightness.dark,
         colorScheme: ColorScheme(
